@@ -1,54 +1,47 @@
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Carregando, ErroAoCarregar } from './src/componentes/Tela';
+import { Rotas } from './src/navegacao';
+import { BebeScreen } from './src/screens/BebeScreen';
+import { BebesScreen } from './src/screens/BebesScreen';
+import { CadastroScreen } from './src/screens/CadastroScreen';
+import { EditarDadosScreen } from './src/screens/EditarDadosScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
-import { ErroApi } from './src/services/api';
-import { Usuario, buscarUsuarioLogado, sair } from './src/services/sessao';
+import { MeuCadastroScreen } from './src/screens/MeuCadastroScreen';
+import { SaudeScreen } from './src/screens/SaudeScreen';
+import { ErroApi, definirAoEncerrarSessao } from './src/services/api';
+import { buscarUsuarioLogado, sair } from './src/services/sessao';
+import { SessaoProvider, useSessao } from './src/sessao/SessaoContext';
 import { cores } from './src/theme';
+import { Usuario } from './src/tipos';
 
 /**
- * Decide qual tela mostrar. Com só duas telas, um estado simples basta. A biblioteca de
- * navegação entra quando houver mais telas (próximos módulos), e não antes por antecipação.
- *
  * Ao abrir o app, se já existe token guardado, pergunta à API quem é o usuário:
- * - token válido → Home direto (não precisa digitar a senha de novo);
- * - 401 (token expirado ou inválido) → apaga o token e mostra o Login;
- * - 403 (cadastro arquivado) → apaga o token e mostra o Login com o aviso do motivo;
- * - sem conexão ou erro do servidor → mostra aviso com "Tentar de novo", SEM apagar o token.
+ * - token válido → entra direto (não precisa digitar a senha de novo);
+ * - 401/403 (token vencido ou cadastro inativo) → apaga o token e mostra o Login com o motivo;
+ * - sem conexão ou erro do servidor → aviso com "Tentar de novo", SEM apagar o token.
  *   Cair a internet não é motivo para deslogar a pessoa.
  */
-type Estado =
-  | { tipo: 'carregando' }
-  | { tipo: 'deslogado'; aviso?: string }
-  | { tipo: 'logado'; usuario: Usuario }
-  | { tipo: 'semConexao'; mensagem: string };
+type Inicio = { tipo: 'verificando' } | { tipo: 'pronto'; usuario: Usuario | null; aviso?: string } | { tipo: 'falhou'; mensagem: string };
 
 export default function App() {
-  const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
+  const [inicio, setInicio] = useState<Inicio>({ tipo: 'verificando' });
 
   const verificarSessao = useCallback(async () => {
-    setEstado({ tipo: 'carregando' });
+    setInicio({ tipo: 'verificando' });
     try {
-      const usuario = await buscarUsuarioLogado();
-      setEstado(usuario ? { tipo: 'logado', usuario } : { tipo: 'deslogado' });
+      setInicio({ tipo: 'pronto', usuario: await buscarUsuarioLogado() });
     } catch (e) {
-      // Só o 401 quer dizer "esta sessão não vale mais". Falha de conexão ou erro momentâneo
-      // do servidor (500) mostram o aviso com "Tentar de novo" e mantêm o token guardado.
-      if (e instanceof ErroApi && e.status === 401) {
+      if (e instanceof ErroApi && (e.status === 401 || e.status === 403)) {
         await sair();
-        setEstado({ tipo: 'deslogado' });
+        setInicio({ tipo: 'pronto', usuario: null, aviso: e.status === 403 ? e.message : undefined });
         return;
       }
-      // 403 = cadastro arquivado pela equipe (regra de negócio): desloga e explica o motivo.
-      if (e instanceof ErroApi && e.status === 403) {
-        await sair();
-        setEstado({ tipo: 'deslogado', aviso: e.message });
-        return;
-      }
-      const mensagem = e instanceof ErroApi ? e.message : 'Ocorreu um erro inesperado. Tente novamente.';
-      setEstado({ tipo: 'semConexao', mensagem });
+      setInicio({ tipo: 'falhou', mensagem: e instanceof ErroApi ? e.message : 'Ocorreu um erro inesperado. Tente novamente.' });
     }
   }, []);
 
@@ -56,38 +49,63 @@ export default function App() {
     void verificarSessao();
   }, [verificarSessao]);
 
-  async function encerrarSessao() {
-    await sair();
-    setEstado({ tipo: 'deslogado' });
-  }
-
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {estado.tipo === 'carregando' && (
-        <View style={estilos.centro}>
-          <ActivityIndicator size="large" color={cores.rosaForte} />
-        </View>
+      {inicio.tipo === 'verificando' && <Carregando />}
+      {inicio.tipo === 'falhou' && <ErroAoCarregar mensagem={inicio.mensagem} aoTentarDeNovo={verificarSessao} />}
+      {inicio.tipo === 'pronto' && (
+        <SessaoProvider inicial={inicio.usuario}>
+          <Navegacao avisoInicial={inicio.aviso} />
+        </SessaoProvider>
       )}
-      {estado.tipo === 'semConexao' && (
-        <View style={estilos.centro}>
-          <Text style={estilos.mensagem}>{estado.mensagem}</Text>
-          <Pressable onPress={verificarSessao} style={estilos.botao} accessibilityRole="button">
-            <Text style={estilos.textoBotao}>Tentar de novo</Text>
-          </Pressable>
-        </View>
-      )}
-      {estado.tipo === 'deslogado' && (
-        <LoginScreen aviso={estado.aviso} onEntrou={(usuario) => setEstado({ tipo: 'logado', usuario })} />
-      )}
-      {estado.tipo === 'logado' && <HomeScreen usuario={estado.usuario} onSair={encerrarSessao} />}
     </SafeAreaProvider>
   );
 }
 
-const estilos = StyleSheet.create({
-  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: cores.creme, padding: 24 },
-  mensagem: { fontSize: 15, color: cores.tinta, textAlign: 'center', lineHeight: 22, marginBottom: 20 },
-  botao: { backgroundColor: cores.rosaForte, borderRadius: 999, paddingHorizontal: 28, height: 48, justifyContent: 'center' },
-  textoBotao: { color: cores.branco, fontWeight: '600', fontSize: 15 },
-});
+const Pilha = createNativeStackNavigator<Rotas>();
+
+const tema = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: cores.creme, primary: cores.rosaForte, text: cores.tinta } };
+const cabecalho = {
+  headerStyle: { backgroundColor: cores.creme },
+  headerTintColor: cores.rosaForte,
+  headerTitleStyle: { color: cores.tinta },
+  headerShadowVisible: false,
+};
+
+/**
+ * O conjunto de telas depende de quem está logado. Quando a sessão muda (entrar, sair,
+ * sessão expirada), a navegação troca inteira. Não existe tela logada acessível sem sessão,
+ * e mesmo que existisse, a API recusaria sem token.
+ */
+function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
+  const { usuario, encerrar } = useSessao();
+
+  useEffect(() => {
+    if (avisoInicial) void encerrar(avisoInicial);
+    // Qualquer chamada autenticada que receber 401/403 de sessão encerrada cai aqui.
+    definirAoEncerrarSessao((motivo) => void encerrar(motivo));
+  }, []); // só ao montar: avisoInicial e encerrar não mudam depois disso
+
+  return (
+    <NavigationContainer theme={tema}>
+      <Pilha.Navigator screenOptions={cabecalho}>
+        {usuario === null ? (
+          <>
+            <Pilha.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+            <Pilha.Screen name="Cadastro" component={CadastroScreen} options={{ title: 'Criar cadastro' }} />
+          </>
+        ) : (
+          <>
+            <Pilha.Screen name="Inicio" component={HomeScreen} options={{ title: 'Banco de Leite HU-FURG' }} />
+            <Pilha.Screen name="MeuCadastro" component={MeuCadastroScreen} options={{ title: 'Meu cadastro' }} />
+            <Pilha.Screen name="EditarDados" component={EditarDadosScreen} options={{ title: 'Dados pessoais e endereço' }} />
+            <Pilha.Screen name="Saude" component={SaudeScreen} options={{ title: 'Dados de saúde' }} />
+            <Pilha.Screen name="Bebes" component={BebesScreen} options={{ title: 'Bebês' }} />
+            <Pilha.Screen name="Bebe" component={BebeScreen} options={({ route }) => ({ title: route.params.lactente ? 'Editar bebê' : 'Adicionar bebê' })} />
+          </>
+        )}
+      </Pilha.Navigator>
+    </NavigationContainer>
+  );
+}

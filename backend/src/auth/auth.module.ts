@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { DoadorasModule } from '../doadoras/doadoras.module';
 import { AuthController, UM_MINUTO } from './auth.controller';
 import { AuthService } from './auth.service';
 
 @Module({
   imports: [
+    DoadorasModule, // o autocadastro usa o DoadorasService para criar a doadora
     // global: true deixa o JwtService disponível para o JwtAuthGuard, que é registrado no
     // AppModule (guard global) e não dentro deste módulo.
     JwtModule.registerAsync({

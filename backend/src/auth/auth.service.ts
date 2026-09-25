@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -6,6 +6,7 @@ import { Perfil } from '../common/decorators/roles.decorator';
 import { MENSAGEM_CADASTRO_INATIVO } from '../common/guards/jwt-auth.guard';
 import { PayloadJwt } from '../common/guards/usuario-autenticado';
 import { somenteDigitos } from '../common/validators/cpf.validator';
+import { DoadorasService } from '../doadoras/doadoras.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CadastroDto } from './dto/cadastro.dto';
 import { LoginDto } from './dto/login.dto';
@@ -44,41 +45,22 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly doadoras: DoadorasService,
   ) {}
 
   /**
-   * Autocadastro da doadora. Cria usuario + doadora numa única gravação: o Prisma executa
-   * os dois INSERTs numa transação, então nunca sobra um "usuario" sem "doadora".
-   *
-   * Não se preenchem matricula nem os status. matricula fica null até a equipe aprovar (RN).
-   * statusAptidao = pendente e statusCadastro = ativo vêm do @default do schema.
+   * Autocadastro da doadora (ficha completa + senha). A criação em si (validações de e-mail/CPF,
+   * distância, gravação atômica de usuario + doadora + saúde + bebês) é do DoadorasService, o
+   * mesmo usado no cadastro presencial pela equipe. Aqui fica só o que é de autenticação:
+   * gerar o hash da senha e já abrir a sessão, para ela entrar direto no app.
    */
   async cadastrar(dto: CadastroDto): Promise<SessaoDto> {
-    await this.garantirEmailECpfLivres(dto.email, dto.cpf);
+    const { senha, ...ficha } = dto;
+    const senhaHash = await bcrypt.hash(senha, CUSTO_BCRYPT);
 
-    const senhaHash = await bcrypt.hash(dto.senha, CUSTO_BCRYPT);
+    const id = await this.doadoras.criar(ficha, senhaHash);
 
-    const usuario = await this.prisma.usuario.create({
-      data: {
-        nome: dto.nome,
-        email: dto.email,
-        senhaHash,
-        telefone: dto.telefone ?? null,
-        tipo: 'doadora',
-        doadora: {
-          create: {
-            cpf: dto.cpf,
-            dataNascimento: new Date(`${dto.dataNascimento}T00:00:00Z`),
-            aguaEncanada: dto.aguaEncanada,
-            redeEsgoto: dto.redeEsgoto,
-            possuiFreezer: dto.possuiFreezer,
-            energiaEletrica: dto.energiaEletrica,
-          },
-        },
-      },
-      select: selecaoUsuario,
-    });
-
+    const usuario = await this.prisma.usuario.findUniqueOrThrow({ where: { id }, select: selecaoUsuario });
     return this.abrirSessao(usuario);
   }
 
@@ -126,18 +108,6 @@ export class AuthService {
   }
 
   // ---------------------------------------------------------------------------
-
-  private async garantirEmailECpfLivres(email: string, cpf: string): Promise<void> {
-    const [emailEmUso, cpfEmUso] = await Promise.all([
-      this.prisma.usuario.findUnique({ where: { email }, select: { id: true } }),
-      this.prisma.doadora.findUnique({ where: { cpf }, select: { id: true } }),
-    ]);
-
-    if (emailEmUso) throw new ConflictException('Este e-mail já está cadastrado.');
-    if (cpfEmUso) throw new ConflictException('Este CPF já está cadastrado.');
-    // Se dois cadastros iguais chegarem ao mesmo tempo, os dois passam por aqui, e o segundo
-    // INSERT falha no índice único do banco (P2002). O HttpExceptionFilter transforma isso em 409.
-  }
 
   /** Com "@" é e-mail. Sem "@", 11 dígitos é CPF, com ou sem pontuação. Qualquer outra coisa não encontra ninguém. */
   private async buscarParaLogin(emailOuCpf: string) {

@@ -1,0 +1,325 @@
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
+import { PrismaService } from '../prisma/prisma.service';
+import { DoadorasService, MENSAGEM_SO_PROPRIO_CADASTRO } from './doadoras.service';
+import { FichaDoadoraDto } from './dto/ficha.dto';
+import { GeocodificacaoService } from './geocodificacao.service';
+
+const EQUIPE: UsuarioAutenticado = { id: 1, perfil: 'equipe' };
+const MARIA: UsuarioAutenticado = { id: 2, perfil: 'doadora' };
+
+const fichaMinima: FichaDoadoraDto = {
+  nome: 'Maria da Silva',
+  email: 'maria@email.com',
+  cpf: '52998224725',
+  dataNascimento: '1995-04-20',
+  aguaEncanada: true,
+  redeEsgoto: true,
+  possuiFreezer: true,
+  energiaEletrica: true,
+};
+
+/** Linha de doadora como o Prisma devolveria (select de selecaoDoadora). */
+function doadoraNoBanco(extra: Record<string, unknown> = {}) {
+  return {
+    id: 2,
+    cpf: '52998224725',
+    matricula: '0142',
+    nomeMae: null,
+    prontuario: null,
+    cns: null,
+    corRaca: null,
+    estadoCivil: null,
+    escolaridade: null,
+    profissao: null,
+    naturalidade: null,
+    dataNascimento: new Date('1995-04-20T00:00:00Z'),
+    cep: '96200-000',
+    endereco: 'Rua General Osório, 320',
+    complemento: null,
+    bairro: 'Centro',
+    cidade: 'Rio Grande/RS',
+    pontoReferencia: null,
+    rendaFamiliar: null,
+    aguaEncanada: true,
+    redeEsgoto: true,
+    possuiFreezer: true,
+    energiaEletrica: true,
+    distanciaKmBlh: new Prisma.Decimal('0.42'),
+    jaDoouAntes: false,
+    dataDoacaoAnterior: null,
+    dataValidadeExames: null,
+    statusAptidao: 'apta',
+    statusCadastro: 'ativo',
+    usuario: { nome: 'Maria da Silva', email: 'maria@email.com', telefone: null },
+    ...extra,
+  };
+}
+
+function criarPrismaFalso() {
+  return {
+    usuario: { findUnique: jest.fn(), create: jest.fn() },
+    doadora: { findUnique: jest.fn(), update: jest.fn(), count: jest.fn(), findMany: jest.fn() },
+    historicoSaude: { findUnique: jest.fn(), upsert: jest.fn() },
+    lactente: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+    $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+  };
+}
+
+describe('DoadorasService', () => {
+  let prisma: ReturnType<typeof criarPrismaFalso>;
+  let geocodificacao: { calcularDistanciaKm: jest.Mock };
+  let service: DoadorasService;
+
+  beforeEach(() => {
+    prisma = criarPrismaFalso();
+    geocodificacao = { calcularDistanciaKm: jest.fn().mockResolvedValue(1.5) };
+    service = new DoadorasService(prisma as unknown as PrismaService, geocodificacao as unknown as GeocodificacaoService);
+  });
+
+  // -------------------------------------------------------------------------
+  describe('criar (autocadastro e cadastro pela equipe)', () => {
+    beforeEach(() => {
+      prisma.usuario.findUnique.mockResolvedValue(null);
+      prisma.doadora.findUnique.mockResolvedValue(null);
+      prisma.usuario.create.mockResolvedValue({ id: 2 });
+    });
+
+    it('grava usuario + doadora + saúde + bebês numa única operação, com a distância calculada', async () => {
+      const id = await service.criar(
+        {
+          ...fichaMinima,
+          endereco: 'Rua General Osório, 320',
+          cidade: 'Rio Grande/RS',
+          historicoSaude: { tipoParto: 'cesarea', altura: 1.65 },
+          lactentes: [{ nome: 'Helena' }, { nome: 'Heitor' }],
+        },
+        'hash-bcrypt',
+      );
+
+      expect(id).toBe(2);
+      expect(prisma.usuario.create).toHaveBeenCalledTimes(1); // uma gravação só (transação do Prisma)
+      const data = prisma.usuario.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({ tipo: 'doadora', senhaHash: 'hash-bcrypt' });
+      expect(data.doadora.create.distanciaKmBlh).toBe(1.5);
+      expect(data.doadora.create.historicoSaude.create).toMatchObject({ tipoParto: 'cesarea', altura: 1.65, tabagismo: null });
+      expect(data.doadora.create.lactentes.create).toHaveLength(2);
+    });
+
+    it('não preenche matrícula nem status: matrícula nula até a aprovação (RN), status pelos defaults', async () => {
+      await service.criar(fichaMinima, null);
+
+      const doadora = prisma.usuario.create.mock.calls[0][0].data.doadora.create;
+      expect(doadora.matricula).toBeUndefined();
+      expect(doadora.statusAptidao).toBeUndefined();
+      expect(doadora.statusCadastro).toBeUndefined();
+    });
+
+    it('cadastro pela equipe (UC08) grava sem senha', async () => {
+      await service.criar(fichaMinima, null);
+      expect(prisma.usuario.create.mock.calls[0][0].data.senhaHash).toBeNull();
+    });
+
+    it('409 quando o e-mail já existe, sem gravar nada', async () => {
+      prisma.usuario.findUnique.mockResolvedValue({ id: 9 });
+      await expect(service.criar(fichaMinima, null)).rejects.toThrow(new ConflictException('Este e-mail já está cadastrado.'));
+      expect(prisma.usuario.create).not.toHaveBeenCalled();
+    });
+
+    it('409 quando o CPF já existe, sem gravar nada', async () => {
+      prisma.doadora.findUnique.mockResolvedValue({ id: 9 });
+      await expect(service.criar(fichaMinima, null)).rejects.toThrow(new ConflictException('Este CPF já está cadastrado.'));
+      expect(prisma.usuario.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('buscar', () => {
+    it('equipe consulta qualquer cadastro; datas e decimais saem no formato da API', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco());
+
+      const doadora = await service.buscar(2, EQUIPE);
+
+      expect(doadora).toMatchObject({ id: 2, nome: 'Maria da Silva', dataNascimento: '1995-04-20', distanciaKmBlh: 0.42 });
+      expect(doadora).not.toHaveProperty('historicoSaude'); // dado de saúde nunca vem no cadastro
+      expect(doadora).not.toHaveProperty('usuario');
+    });
+
+    it('doadora consulta o próprio cadastro', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco());
+      await expect(service.buscar(2, MARIA)).resolves.toMatchObject({ id: 2 });
+    });
+
+    it('403 quando a doadora tenta ver outro cadastro, antes mesmo de consultar o banco', async () => {
+      await expect(service.buscar(3, MARIA)).rejects.toThrow(new ForbiddenException(MENSAGEM_SO_PROPRIO_CADASTRO));
+      expect(prisma.doadora.findUnique).not.toHaveBeenCalled(); // não revela se o id 3 existe
+    });
+
+    it('404 quando o id não existe', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(null);
+      await expect(service.buscar(99, EQUIPE)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('atualizar', () => {
+    beforeEach(() => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco());
+      prisma.doadora.update.mockImplementation(async ({ data }) => doadoraNoBanco({ ...data, usuario: doadoraNoBanco().usuario }));
+      prisma.usuario.findUnique.mockResolvedValue(null);
+    });
+
+    it('doadora edita o próprio telefone e complemento', async () => {
+      await service.atualizar(2, { telefone: '53999998888', complemento: 'Casa 2' }, MARIA);
+
+      const data = prisma.doadora.update.mock.calls[0][0].data;
+      expect(data.complemento).toBe('Casa 2');
+      expect(data.usuario.update.telefone).toBe('53999998888');
+    });
+
+    it('403 quando a doadora tenta editar outro cadastro', async () => {
+      await expect(service.atualizar(3, { telefone: '53999998888' }, MARIA)).rejects.toThrow(ForbiddenException);
+      expect(prisma.doadora.update).not.toHaveBeenCalled();
+    });
+
+    it('403 quando a doadora tenta trocar o próprio CPF ou data de nascimento (só a equipe corrige)', async () => {
+      await expect(service.atualizar(2, { cpf: '11144477735' }, MARIA)).rejects.toThrow(ForbiddenException);
+      await expect(service.atualizar(2, { dataNascimento: '1990-01-01' }, MARIA)).rejects.toThrow(ForbiddenException);
+    });
+
+    it('equipe corrige o CPF; 409 se o novo CPF já pertence a outra doadora', async () => {
+      prisma.doadora.findUnique
+        .mockResolvedValueOnce(doadoraNoBanco()) // cadastro atual
+        .mockResolvedValueOnce({ id: 7 }); // CPF novo já em uso
+      await expect(service.atualizar(2, { cpf: '11144477735' }, EQUIPE)).rejects.toThrow(
+        new ConflictException('Este CPF já está cadastrado.'),
+      );
+    });
+
+    it('400 ao tentar apagar um campo obrigatório (ex.: nome: null)', async () => {
+      await expect(service.atualizar(2, { nome: null as unknown as string }, EQUIPE)).rejects.toThrow(BadRequestException);
+    });
+
+    it('RF26: recalcula a distância quando a rua muda', async () => {
+      await service.atualizar(2, { endereco: 'Rua Nova, 10' }, MARIA);
+
+      expect(geocodificacao.calcularDistanciaKm).toHaveBeenCalledWith({ endereco: 'Rua Nova, 10', cidade: 'Rio Grande/RS' });
+      expect(prisma.doadora.update.mock.calls[0][0].data.distanciaKmBlh).toBe(1.5);
+    });
+
+    it('RF26: NÃO recalcula quando o endereço não mudou (só em gravação de endereço)', async () => {
+      await service.atualizar(2, { complemento: 'Casa 2', endereco: 'Rua General Osório, 320' }, MARIA);
+
+      expect(geocodificacao.calcularDistanciaKm).not.toHaveBeenCalled();
+      expect(prisma.doadora.update.mock.calls[0][0].data).not.toHaveProperty('distanciaKmBlh');
+    });
+
+    it('não mexe em status nem em matrícula (UC15: editar não dispara nova validação)', async () => {
+      await service.atualizar(2, { bairro: 'Cassino' }, EQUIPE);
+
+      const data = prisma.doadora.update.mock.calls[0][0].data;
+      expect(data).not.toHaveProperty('statusAptidao');
+      expect(data).not.toHaveProperty('statusCadastro');
+      expect(data).not.toHaveProperty('matricula');
+    });
+
+    it('400 para data de doação anterior quando ela nunca doou', async () => {
+      await expect(service.atualizar(2, { dataDoacaoAnterior: '2024-01-10' }, MARIA)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('arquivar e reativar', () => {
+    it('doadora arquiva o próprio cadastro (RF28): só muda statusCadastro, nada é excluído', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco());
+      prisma.doadora.update.mockResolvedValue(doadoraNoBanco({ statusCadastro: 'arquivado' }));
+
+      const doadora = await service.arquivar(2, MARIA);
+
+      expect(prisma.doadora.update.mock.calls[0][0].data).toEqual({ statusCadastro: 'arquivado' });
+      expect(doadora).toMatchObject({ statusCadastro: 'arquivado', matricula: '0142' }); // matrícula preservada
+    });
+
+    it('403 quando a doadora tenta arquivar outro cadastro', async () => {
+      await expect(service.arquivar(3, MARIA)).rejects.toThrow(ForbiddenException);
+    });
+
+    it('409 ao arquivar um cadastro já inativo', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco({ statusCadastro: 'arquivado' }));
+      await expect(service.arquivar(2, EQUIPE)).rejects.toThrow(new ConflictException('Este cadastro já está inativo.'));
+    });
+
+    it('reativar (UC15): volta a ativo com a MESMA matrícula e aptidão pendente (exige novos exames)', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco({ statusCadastro: 'arquivado', statusAptidao: 'apta' }));
+      prisma.doadora.update.mockResolvedValue(doadoraNoBanco({ statusCadastro: 'ativo', statusAptidao: 'pendente' }));
+
+      const doadora = await service.reativar(2);
+
+      const data = prisma.doadora.update.mock.calls[0][0].data;
+      expect(data).toEqual({ statusCadastro: 'ativo', statusAptidao: 'pendente' });
+      expect(data).not.toHaveProperty('matricula');
+      expect(doadora.matricula).toBe('0142');
+    });
+
+    it('409 ao reativar um cadastro que já está ativo', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco());
+      await expect(service.reativar(2)).rejects.toThrow(new ConflictException('Este cadastro já está ativo.'));
+    });
+
+    it('404 ao reativar id inexistente', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(null);
+      await expect(service.reativar(99)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('histórico de saúde (dado sensível)', () => {
+    it('doadora lê o próprio histórico; null quando ainda não preencheu (estado vazio)', async () => {
+      prisma.doadora.findUnique.mockResolvedValue({ id: 2 });
+      prisma.historicoSaude.findUnique.mockResolvedValue(null);
+
+      await expect(service.buscarHistorico(2, MARIA)).resolves.toBeNull();
+    });
+
+    it('403 quando a doadora tenta ler o histórico de outra', async () => {
+      await expect(service.buscarHistorico(3, MARIA)).rejects.toThrow(ForbiddenException);
+      expect(prisma.historicoSaude.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('PUT substitui o histórico inteiro: campo não enviado vira null', async () => {
+      prisma.doadora.findUnique.mockResolvedValue({ id: 2 });
+      prisma.historicoSaude.upsert.mockImplementation(async ({ update }) => ({ id: 1, doadoraId: 2, ...update }));
+
+      await service.salvarHistorico(2, { tabagismo: false }, MARIA);
+
+      const { update, create } = prisma.historicoSaude.upsert.mock.calls[0][0];
+      expect(update).toMatchObject({ tabagismo: false, etilismo: null, exameHiv: null });
+      expect(create.doadoraId).toBe(2);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('lactentes', () => {
+    it('404 ao editar um bebê que não pertence à doadora do id (evita trocar o id na URL)', async () => {
+      prisma.lactente.findFirst.mockResolvedValue(null);
+
+      await expect(service.atualizarLactente(2, 50, { nome: 'X' }, MARIA)).rejects.toThrow(
+        new NotFoundException('Bebê não encontrado.'),
+      );
+      expect(prisma.lactente.findFirst).toHaveBeenCalledWith({ where: { id: 50, doadoraId: 2 }, select: { id: true } });
+      expect(prisma.lactente.update).not.toHaveBeenCalled();
+    });
+
+    it('edição de bebê só altera os campos enviados', async () => {
+      prisma.lactente.findFirst.mockResolvedValue({ id: 50 });
+      prisma.lactente.update.mockResolvedValue({ id: 50, doadoraId: 2, nome: 'Helena', dataNascimento: null, pesoNascer: null, comprimento: null });
+
+      await service.atualizarLactente(2, 50, { nome: 'Helena' }, MARIA);
+
+      const data = prisma.lactente.update.mock.calls[0][0].data;
+      expect(data.nome).toBe('Helena');
+      expect(data.sexo).toBeUndefined(); // undefined = o Prisma não altera a coluna
+    });
+  });
+});

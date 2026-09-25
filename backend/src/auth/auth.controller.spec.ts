@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import { AppModule } from '../app.module';
 import { criarValidationPipe } from '../common/pipes/validation.pipe';
+import { GeocodificacaoService } from '../doadoras/geocodificacao.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -14,7 +15,7 @@ describe('Rotas /auth (integração)', () => {
   let app: INestApplication;
   let url: string;
   const prisma = {
-    usuario: { findUnique: jest.fn(), create: jest.fn() },
+    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn() },
     doadora: { findUnique: jest.fn() },
     $connect: jest.fn(),
     $disconnect: jest.fn(),
@@ -53,6 +54,9 @@ describe('Rotas /auth (integração)', () => {
     const modulo = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue(prisma)
+      // Sem chamadas reais ao serviço de mapas durante os testes.
+      .overrideProvider(GeocodificacaoService)
+      .useValue({ calcularDistanciaKm: jest.fn().mockResolvedValue(null) })
       .compile();
 
     app = modulo.createNestApplication({ logger: false });
@@ -67,7 +71,8 @@ describe('Rotas /auth (integração)', () => {
   it('cadastro válido → 201 com { data: { token, usuario }, message }', async () => {
     prisma.usuario.findUnique.mockResolvedValue(null);
     prisma.doadora.findUnique.mockResolvedValue(null);
-    prisma.usuario.create.mockResolvedValue(doadora);
+    prisma.usuario.create.mockResolvedValue({ id: 1 });
+    prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadora);
 
     const resposta = await post('/auth/cadastro', cadastroValido);
     const corpo = await resposta.json();

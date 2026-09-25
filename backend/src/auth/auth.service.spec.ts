@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, UnauthorizedException } from '@n
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { MENSAGEM_CADASTRO_INATIVO } from '../common/guards/jwt-auth.guard';
+import { DoadorasService } from '../doadoras/doadoras.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService, MENSAGEM_CREDENCIAIS_INVALIDAS } from './auth.service';
 import { CadastroDto } from './dto/cadastro.dto';
@@ -10,7 +11,7 @@ const jwt = new JwtService({ secret: 'segredo-de-teste-com-mais-de-32-caracteres
 
 function criarPrismaFalso() {
   return {
-    usuario: { findUnique: jest.fn(), create: jest.fn() },
+    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn() },
     doadora: { findUnique: jest.fn() },
   };
 }
@@ -38,6 +39,7 @@ const doadoraNoBanco = {
 
 describe('AuthService', () => {
   let prisma: ReturnType<typeof criarPrismaFalso>;
+  let doadoras: { criar: jest.Mock };
   let service: AuthService;
   let senhaHash: string;
 
@@ -47,54 +49,33 @@ describe('AuthService', () => {
 
   beforeEach(() => {
     prisma = criarPrismaFalso();
-    service = new AuthService(prisma as unknown as PrismaService, jwt);
+    doadoras = { criar: jest.fn() };
+    service = new AuthService(prisma as unknown as PrismaService, jwt, doadoras as unknown as DoadorasService);
   });
 
   describe('cadastrar', () => {
-    it('cria usuario + doadora, guarda a senha só como hash bcrypt e devolve token', async () => {
-      prisma.usuario.findUnique.mockResolvedValue(null);
-      prisma.doadora.findUnique.mockResolvedValue(null);
-      prisma.usuario.create.mockResolvedValue(doadoraNoBanco);
+    // A criação da doadora (409, matrícula nula, gravação atômica) é testada em doadoras.service.spec.
+    // Aqui: só o que é do Auth (hash da senha e abertura da sessão).
+    it('entrega a ficha ao DoadorasService com a senha só como hash bcrypt, e já devolve token', async () => {
+      doadoras.criar.mockResolvedValue(1);
+      prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadoraNoBanco);
 
       const sessao = await service.cadastrar(dadosCadastro);
 
-      const gravado = prisma.usuario.create.mock.calls[0][0].data;
-      expect(gravado.senhaHash).not.toBe('senhaSegura123');
-      await expect(bcrypt.compare('senhaSegura123', gravado.senhaHash)).resolves.toBe(true);
-      expect(gravado.tipo).toBe('doadora');
-      expect(gravado).not.toHaveProperty('senha');
+      const [ficha, hashRecebido] = doadoras.criar.mock.calls[0];
+      expect(ficha).not.toHaveProperty('senha'); // a senha pura não segue adiante
+      expect(hashRecebido).not.toBe('senhaSegura123');
+      await expect(bcrypt.compare('senhaSegura123', hashRecebido)).resolves.toBe(true);
 
       expect(sessao.usuario.perfil).toBe('doadora');
       expect(await jwt.verifyAsync(sessao.token)).toMatchObject({ sub: 1, perfil: 'doadora' });
     });
 
-    it('não preenche matrícula nem status: ficam para a aprovação da equipe e os defaults do banco', async () => {
-      prisma.usuario.findUnique.mockResolvedValue(null);
-      prisma.doadora.findUnique.mockResolvedValue(null);
-      prisma.usuario.create.mockResolvedValue(doadoraNoBanco);
+    it('conflito (e-mail/CPF já cadastrado) chega ao cliente como 409, sem abrir sessão', async () => {
+      doadoras.criar.mockRejectedValue(new ConflictException('Este CPF já está cadastrado.'));
 
-      await service.cadastrar(dadosCadastro);
-
-      const doadora = prisma.usuario.create.mock.calls[0][0].data.doadora.create;
-      expect(doadora).not.toHaveProperty('matricula');
-      expect(doadora).not.toHaveProperty('statusAptidao');
-      expect(doadora).not.toHaveProperty('statusCadastro');
-    });
-
-    it('409 com mensagem específica quando o e-mail já está cadastrado, sem gravar nada', async () => {
-      prisma.usuario.findUnique.mockResolvedValue({ id: 99 });
-      prisma.doadora.findUnique.mockResolvedValue(null);
-
-      await expect(service.cadastrar(dadosCadastro)).rejects.toThrow(new ConflictException('Este e-mail já está cadastrado.'));
-      expect(prisma.usuario.create).not.toHaveBeenCalled();
-    });
-
-    it('409 com mensagem específica quando o CPF já está cadastrado, sem gravar nada', async () => {
-      prisma.usuario.findUnique.mockResolvedValue(null);
-      prisma.doadora.findUnique.mockResolvedValue({ id: 99 });
-
-      await expect(service.cadastrar(dadosCadastro)).rejects.toThrow(new ConflictException('Este CPF já está cadastrado.'));
-      expect(prisma.usuario.create).not.toHaveBeenCalled();
+      await expect(service.cadastrar(dadosCadastro)).rejects.toThrow(ConflictException);
+      expect(prisma.usuario.findUniqueOrThrow).not.toHaveBeenCalled();
     });
   });
 

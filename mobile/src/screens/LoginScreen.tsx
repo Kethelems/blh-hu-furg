@@ -11,15 +11,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PropsTela } from '../navegacao';
 import { ErroApi } from '../services/api';
-import { Usuario, entrar } from '../services/sessao';
+import { entrar } from '../services/sessao';
+import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
-
-interface Props {
-  onEntrou: (usuario: Usuario) => void;
-  /** Mensagem mostrada ao abrir a tela (ex.: sessão encerrada porque o cadastro foi arquivado). */
-  aviso?: string;
-}
 
 /**
  * Tela "Entrar" (UC01), baseada no protótipo.
@@ -28,7 +24,9 @@ interface Props {
  * tabela em que a conta existe. Um seletor na tela só confundiria, porque o app não decide perfil
  * (docs/convencoes-tecnicas.md: toda permissão é reforçada no backend).
  */
-export function LoginScreen({ onEntrou, aviso }: Props) {
+export function LoginScreen({ navigation }: PropsTela<'Login'>) {
+  // aviso = motivo de uma sessão encerrada (ex.: expirou, cadastro inativado).
+  const { entrou: onEntrou, aviso } = useSessao();
   const [emailOuCpf, setEmailOuCpf] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -131,6 +129,12 @@ export function LoginScreen({ onEntrou, aviso }: Props) {
           >
             {enviando ? <ActivityIndicator color={cores.branco} /> : <Text style={estilos.textoBotao}>Entrar</Text>}
           </Pressable>
+
+          <Pressable onPress={() => navigation.navigate('Cadastro')} disabled={enviando} accessibilityRole="button" style={estilos.criarCadastro}>
+            <Text style={estilos.textoCriar}>
+              Ainda não é doadora cadastrada? <Text style={estilos.link}>Criar cadastro</Text>
+            </Text>
+          </Pressable>
         </ScrollView>
         <Text style={estilos.rodape}>Seus dados de saúde são protegidos conforme a LGPD.</Text>
       </KeyboardAvoidingView>
@@ -197,5 +201,8 @@ const estilos = StyleSheet.create({
   },
   botaoPressionado: { opacity: 0.75 },
   textoBotao: { color: cores.branco, fontSize: 15, fontWeight: '600' },
+  criarCadastro: { paddingVertical: 16, alignItems: 'center' },
+  textoCriar: { fontSize: 14, color: cores.tintaSuave, textAlign: 'center' },
+  link: { color: cores.rosaForte, fontWeight: '600' },
   rodape: { textAlign: 'center', fontSize: 12, color: cores.tintaSuave, paddingBottom: 12, paddingHorizontal: 24 },
 });

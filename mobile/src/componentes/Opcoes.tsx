@@ -1,0 +1,83 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { cores } from '../theme';
+
+interface Opcao<T> {
+  valor: T;
+  rotulo: string;
+}
+
+interface Props<T> {
+  rotulo: string;
+  opcoes: readonly Opcao<T>[] | readonly string[];
+  valor: T | null;
+  aoMudar: (valor: T | null) => void;
+  erro?: string;
+  obrigatorio?: boolean;
+}
+
+/**
+ * Escolha única entre poucas opções, em "chips" (como no protótipo). Tocar de novo na opção
+ * marcada desmarca, o que só vale para campo opcional: volta a "não informado".
+ * Aceita lista simples de textos (valor = rótulo) ou pares { valor, rotulo } (enums do banco).
+ */
+export function Opcoes<T extends string | boolean>({ rotulo, opcoes, valor, aoMudar, erro, obrigatorio }: Props<T>) {
+  const lista = opcoes.map((o) => (typeof o === 'string' ? { valor: o as unknown as T, rotulo: o } : o)) as Opcao<T>[];
+
+  return (
+    <View style={estilos.bloco} accessibilityRole="radiogroup" accessibilityLabel={rotulo}>
+      <Text style={estilos.rotulo}>
+        {rotulo}
+        {obrigatorio && <Text style={estilos.obrigatorio}> *</Text>}
+      </Text>
+      <View style={estilos.linha}>
+        {lista.map((opcao) => {
+          const marcada = opcao.valor === valor;
+          return (
+            <Pressable
+              key={String(opcao.valor)}
+              onPress={() => aoMudar(marcada && !obrigatorio ? null : opcao.valor)}
+              style={[estilos.chip, marcada && estilos.chipMarcado, erro ? estilos.chipComErro : null]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: marcada }}
+              accessibilityLabel={opcao.rotulo}
+            >
+              <Text style={[estilos.textoChip, marcada && estilos.textoChipMarcado]}>{opcao.rotulo}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {erro && <Text style={estilos.erro}>{erro}</Text>}
+    </View>
+  );
+}
+
+const SIM_NAO = [
+  { valor: true, rotulo: 'Sim' },
+  { valor: false, rotulo: 'Não' },
+] as const;
+
+/** Pergunta de sim/não (condições de moradia, hábitos). */
+export function SimNao(props: Omit<Props<boolean>, 'opcoes'>) {
+  return <Opcoes<boolean> {...props} opcoes={SIM_NAO} />;
+}
+
+const estilos = StyleSheet.create({
+  bloco: { marginBottom: 14 },
+  rotulo: { fontSize: 13, fontWeight: '600', color: cores.tinta, marginBottom: 8 },
+  obrigatorio: { color: cores.rosaForte },
+  linha: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    paddingHorizontal: 14,
+    minHeight: 40,
+    justifyContent: 'center',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: cores.borda,
+    backgroundColor: cores.branco,
+  },
+  chipMarcado: { backgroundColor: cores.rosaForte, borderColor: cores.rosaForte },
+  chipComErro: { borderColor: cores.rosaForte },
+  textoChip: { color: cores.tinta, fontSize: 14 },
+  textoChipMarcado: { color: cores.branco, fontWeight: '600' },
+  erro: { color: cores.rosaForte, fontSize: 13, marginTop: 6 },
+});
