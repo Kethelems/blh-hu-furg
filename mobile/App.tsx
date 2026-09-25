@@ -7,6 +7,7 @@ import { Carregando, ErroAoCarregar } from './src/componentes/Tela';
 import { Rotas } from './src/navegacao';
 import { BebeScreen } from './src/screens/BebeScreen';
 import { BebesScreen } from './src/screens/BebesScreen';
+import { BoasVindasScreen } from './src/screens/BoasVindasScreen';
 import { CadastroScreen } from './src/screens/CadastroScreen';
 import { EditarDadosScreen } from './src/screens/EditarDadosScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -79,7 +80,7 @@ const cabecalho = {
  * e mesmo que existisse, a API recusaria sem token.
  */
 function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
-  const { usuario, encerrar } = useSessao();
+  const { usuario, aviso, encerrar } = useSessao();
 
   useEffect(() => {
     if (avisoInicial) void encerrar(avisoInicial);
@@ -89,10 +90,20 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
 
   return (
     <NavigationContainer theme={tema}>
-      <Pilha.Navigator screenOptions={cabecalho}>
+      {/*
+        key: ao entrar ou sair, a pilha é recriada do zero (não sobra tela da sessão anterior
+        para o "voltar"). Deslogado começa na boas-vindas, exceto quando a sessão caiu com um
+        aviso (ex.: cadastro inativado): aí abre direto no Login, onde o motivo aparece.
+      */}
+      <Pilha.Navigator
+        key={usuario ? 'logado' : 'deslogado'}
+        screenOptions={cabecalho}
+        initialRouteName={usuario ? 'Inicio' : aviso ? 'Login' : 'BoasVindas'}
+      >
         {usuario === null ? (
           <>
-            <Pilha.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+            <Pilha.Screen name="BoasVindas" component={BoasVindasScreen} options={{ headerShown: false }} />
+            <Pilha.Screen name="Login" component={LoginScreen} options={{ title: '' }} />
             <Pilha.Screen name="Cadastro" component={CadastroScreen} options={{ title: 'Criar cadastro' }} />
           </>
         ) : (

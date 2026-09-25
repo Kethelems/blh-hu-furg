@@ -7,6 +7,7 @@ import { Lactente } from './tipos';
  */
 export type Rotas = {
   // Deslogado
+  BoasVindas: undefined;
   Login: undefined;
   Cadastro: undefined;
   // Logado

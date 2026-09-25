@@ -56,7 +56,8 @@ export function LoginScreen({ navigation }: PropsTela<'Login'>) {
   }
 
   return (
-    <SafeAreaView style={estilos.tela}>
+    // edges bottom: o topo já é tratado pelo cabeçalho da navegação (seta de voltar).
+    <SafeAreaView style={estilos.tela} edges={['bottom']}>
       <KeyboardAvoidingView style={estilos.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={estilos.conteudo} keyboardShouldPersistTaps="handled">
           <View style={estilos.cabecalho}>
