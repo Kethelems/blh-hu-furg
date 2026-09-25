@@ -17,6 +17,8 @@ import { cores, raio } from '../theme';
 
 interface Props {
   onEntrou: (usuario: Usuario) => void;
+  /** Mensagem mostrada ao abrir a tela (ex.: sessão encerrada porque o cadastro foi arquivado). */
+  aviso?: string;
 }
 
 /**
@@ -26,12 +28,13 @@ interface Props {
  * tabela em que a conta existe. Um seletor na tela só confundiria, porque o app não decide perfil
  * (docs/convencoes-tecnicas.md: toda permissão é reforçada no backend).
  */
-export function LoginScreen({ onEntrou }: Props) {
+export function LoginScreen({ onEntrou, aviso }: Props) {
   const [emailOuCpf, setEmailOuCpf] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  // Erros da API chegam prontos para exibir: 401 (senha), 403 (cadastro inativo), 429 (muitas tentativas).
+  const [erro, setErro] = useState<string | null>(aviso ?? null);
   const campoSenha = useRef<TextInput>(null);
 
   async function enviar() {

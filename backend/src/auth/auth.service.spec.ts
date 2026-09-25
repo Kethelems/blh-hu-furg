@@ -1,6 +1,7 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { MENSAGEM_CADASTRO_INATIVO } from '../common/guards/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService, MENSAGEM_CREDENCIAIS_INVALIDAS } from './auth.service';
 import { CadastroDto } from './dto/cadastro.dto';
@@ -141,6 +142,40 @@ describe('AuthService', () => {
       await expect(service.login({ emailOuCpf: 'maria@email.com', senha })).rejects.toThrow(
         new UnauthorizedException(MENSAGEM_CREDENCIAIS_INVALIDAS),
       );
+    });
+
+    describe('doadora com cadastro arquivado (RN)', () => {
+      const arquivada = {
+        ...doadoraNoBanco,
+        doadora: { ...doadoraNoBanco.doadora, statusCadastro: 'arquivado' },
+      };
+
+      it('403 com a senha correta: não recebe token', async () => {
+        prisma.usuario.findUnique.mockResolvedValue({ ...arquivada, senhaHash });
+
+        await expect(service.login({ emailOuCpf: 'maria@email.com', senha: 'senhaSegura123' })).rejects.toThrow(
+          new ForbiddenException(MENSAGEM_CADASTRO_INATIVO),
+        );
+      });
+
+      it('401 genérico com a senha errada: não revela que o cadastro está arquivado', async () => {
+        prisma.usuario.findUnique.mockResolvedValue({ ...arquivada, senhaHash });
+
+        await expect(service.login({ emailOuCpf: 'maria@email.com', senha: 'senhaErrada99' })).rejects.toThrow(
+          new UnauthorizedException(MENSAGEM_CREDENCIAIS_INVALIDAS),
+        );
+      });
+
+      it('doadora "não apta" mas com cadastro ativo continua entrando (status independentes)', async () => {
+        prisma.usuario.findUnique.mockResolvedValue({
+          ...doadoraNoBanco,
+          doadora: { ...doadoraNoBanco.doadora, statusAptidao: 'nao_apta' },
+          senhaHash,
+        });
+
+        const sessao = await service.login({ emailOuCpf: 'maria@email.com', senha: 'senhaSegura123' });
+        expect(sessao.usuario.doadora?.statusAptidao).toBe('nao_apta');
+      });
     });
 
     it('401 genérico para texto que não é e-mail nem CPF, sem consultar o banco', async () => {

@@ -135,12 +135,45 @@ describe('Rotas /auth (integração)', () => {
     expect(login.status).toBe(200);
 
     prisma.usuario.findUnique.mockResolvedValue(doadora);
+    prisma.doadora.findUnique.mockResolvedValue({ statusCadastro: 'ativo' }); // consulta do JwtAuthGuard
     const me = await fetch(`${url}/auth/me`, { headers: { Authorization: `Bearer ${data.token}` } });
     const corpo = await me.json();
 
     expect(me.status).toBe(200);
     expect(corpo.data).toMatchObject({ id: 1, perfil: 'doadora', email: 'maria@email.com' });
     expect(corpo.data).not.toHaveProperty('senhaHash');
+  });
+
+  it('sessão aberta e depois o cadastro é arquivado → GET /auth/me responde 403', async () => {
+    prisma.usuario.findUnique.mockResolvedValue({ ...doadora, senhaHash: await bcrypt.hash('senhaSegura123', 4) });
+    const login = await post('/auth/login', { emailOuCpf: 'maria@email.com', senha: 'senhaSegura123' });
+    const { data } = await login.json();
+    expect(login.status).toBe(200);
+
+    // A equipe arquiva o cadastro enquanto o token ainda é válido.
+    prisma.doadora.findUnique.mockResolvedValue({ statusCadastro: 'arquivado' });
+    const me = await fetch(`${url}/auth/me`, { headers: { Authorization: `Bearer ${data.token}` } });
+
+    expect(me.status).toBe(403);
+    expect((await me.json()).message).toContain('cadastro está inativo');
+  });
+
+  it('6ª tentativa de login seguida na mesma conta → 429; outra conta no mesmo IP continua liberada', async () => {
+    prisma.usuario.findUnique.mockResolvedValue(null);
+    const tentar = (conta: string) => post('/auth/login', { emailOuCpf: conta, senha: 'chute12345' });
+
+    for (let i = 0; i < 5; i++) {
+      expect((await tentar('alvo@email.com')).status).toBe(401);
+    }
+    const bloqueada = await tentar('ALVO@email.com'); // maiúsculas contam como a mesma conta
+    expect(bloqueada.status).toBe(429);
+    expect(await bloqueada.json()).toEqual({
+      statusCode: 429,
+      error: 'TOO_MANY_REQUESTS',
+      message: 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.',
+    });
+
+    expect((await tentar('outra.pessoa@email.com')).status).toBe(401);
   });
 
   it('GET /auth/me sem token → 401', async () => {

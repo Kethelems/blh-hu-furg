@@ -1,8 +1,9 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { Perfil } from '../common/decorators/roles.decorator';
+import { MENSAGEM_CADASTRO_INATIVO } from '../common/guards/jwt-auth.guard';
 import { PayloadJwt } from '../common/guards/usuario-autenticado';
 import { somenteDigitos } from '../common/validators/cpf.validator';
 import { PrismaService } from '../prisma/prisma.service';
@@ -96,6 +97,14 @@ export class AuthService {
 
     if (!encontrado || !encontrado.senhaHash || !senhaConfere) {
       throw new UnauthorizedException(MENSAGEM_CREDENCIAIS_INVALIDAS);
+    }
+
+    // RN: doadora arquivada não acessa o app até a equipe reativar (UC15). Esta checagem vem
+    // DEPOIS da senha, de propósito: só quem acertou a senha fica sabendo que o cadastro está
+    // inativo. Com a senha errada, a resposta continua sendo o 401 genérico.
+    // Só statusCadastro bloqueia; statusAptidao (ex.: nao_apta) não impede o acesso.
+    if (encontrado.doadora?.statusCadastro === 'arquivado') {
+      throw new ForbiddenException(MENSAGEM_CADASTRO_INATIVO);
     }
 
     const { senhaHash: _descartado, ...usuario } = encontrado;

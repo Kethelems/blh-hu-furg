@@ -8,6 +8,7 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 - RN — `matricula` só é preenchida quando a equipe aprova o cadastro; enquanto pendente, permanece `null`. `matricula` e `cpf` são únicos.
 - RN — A cada 6 meses, os exames devem ser revalidados; essa regra altera apenas `statusAptidao`, nunca `statusCadastro` (inativação/reativação é um fluxo separado, sempre com envolvimento da equipe).
 - RN — A doadora pode solicitar a própria inativação (RF28): isso arquiva o cadastro preservando matrícula e histórico (sem excluir), e é reversível por reativação feita pela equipe (UC15), que exige reenvio de exames atualizados e nova validação de aptidão.
+- RN — Doadora com `statusCadastro = arquivado` não acessa o app: o login é recusado mesmo com a senha correta, e sessões já abertas deixam de valer. O acesso volta com a reativação feita pela equipe (UC15). O bloqueio depende só de `statusCadastro`. Doadora com `statusAptidao = nao_apta` continua acessando, porque precisa ver a mensagem da equipe sobre as pendências (UC16).
 - RN — `senha_hash` é opcional (nullable), pois a doadora pode se autenticar só por conta Google (RF27). Doadora já cadastrada que nunca acessou o app pode criar senha confirmando CPF + data de nascimento, sem repetir o cadastro completo.
 - RN — `distancia_km_blh` é recalculada via chamada a serviço externo de geocodificação sempre que o endereço é gravado — não recalcular a cada consulta.
 

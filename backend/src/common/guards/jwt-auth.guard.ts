@@ -1,12 +1,15 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
+import { PrismaService } from '../../prisma/prisma.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { PayloadJwt, UsuarioAutenticado } from './usuario-autenticado';
 
 const MENSAGEM_SEM_TOKEN = 'Você precisa entrar na sua conta para continuar.';
 const MENSAGEM_TOKEN_INVALIDO = 'Sua sessão expirou. Entre novamente.';
+export const MENSAGEM_CADASTRO_INATIVO =
+  'Seu cadastro está inativo. Para voltar a doar, entre em contato com a equipe do BLH.';
 
 /**
  * Guard GLOBAL de autenticação: roda antes de toda rota.
@@ -15,6 +18,7 @@ const MENSAGEM_TOKEN_INVALIDO = 'Sua sessão expirou. Entre novamente.';
  * - Qualquer outra: exige "Authorization: Bearer <token>" com um JWT assinado pelo nosso
  *   JWT_SECRET e ainda não expirado. Se estiver tudo certo, preenche request.user com
  *   { id, perfil } para o RolesGuard e os controllers. Senão, 401.
+ * - Doadora com cadastro arquivado: 403, mesmo com token válido (ver garantirCadastroAtivo).
  *
  * Continua "falhando fechado": uma rota nova sem @Public() já nasce exigindo login.
  */
@@ -23,6 +27,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -49,8 +54,29 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException(MENSAGEM_TOKEN_INVALIDO);
     }
 
+    if (payload.perfil === 'doadora') {
+      await this.garantirCadastroAtivo(payload.sub);
+    }
+
     requisicao.user = { id: payload.sub, perfil: payload.perfil };
     return true;
+  }
+
+  /**
+   * RN: doadora arquivada não acessa o app. O token sozinho não basta: ele vale por 1 dia, e se
+   * a equipe arquivar o cadastro nesse meio-tempo, o token continuaria aceito. Por isso o status
+   * é conferido no banco a cada requisição de doadora (consulta por chave primária, rápida).
+   *
+   * A equipe não passa por aqui: a conta dela não tem status (sem coluna "ativo", por regra).
+   */
+  private async garantirCadastroAtivo(doadoraId: number): Promise<void> {
+    const doadora = await this.prisma.doadora.findUnique({
+      where: { id: doadoraId },
+      select: { statusCadastro: true },
+    });
+
+    if (!doadora) throw new UnauthorizedException(MENSAGEM_TOKEN_INVALIDO);
+    if (doadora.statusCadastro === 'arquivado') throw new ForbiddenException(MENSAGEM_CADASTRO_INATIVO);
   }
 }
 

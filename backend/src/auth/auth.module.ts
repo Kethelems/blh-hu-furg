@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
-import { AuthController } from './auth.controller';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthController, UM_MINUTO } from './auth.controller';
 import { AuthService } from './auth.service';
 
 @Module({
@@ -20,6 +21,14 @@ import { AuthService } from './auth.service';
           expiresIn: config.get<string>('JWT_EXPIRES_IN') ?? '1d',
         } as JwtModuleOptions['signOptions'],
       }),
+    }),
+    // Limite de tentativas (LimiteTentativasGuard). Padrão: 10 requisições por minuto.
+    // O login tem limite próprio, mais rígido (ver @Throttle no AuthController).
+    // O contador fica na memória da API e zera se ela reiniciar. Para uma API de instância
+    // única, como esta, é suficiente e dispensa um banco extra (Redis), que está fora do escopo.
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: UM_MINUTO, limit: 10 }],
+      errorMessage: 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.',
     }),
   ],
   controllers: [AuthController],

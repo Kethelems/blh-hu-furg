@@ -1,9 +1,11 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, NotImplementedException, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, NotImplementedException, Post, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -21,6 +23,9 @@ import { AuthService } from './auth.service';
 import { CadastroDto } from './dto/cadastro.dto';
 import { LoginDto } from './dto/login.dto';
 import { SessaoDto, UsuarioAutenticadoDto } from './dto/sessao.dto';
+import { LimiteTentativasGuard } from './limite-tentativas.guard';
+
+export const UM_MINUTO = 60_000;
 
 const emData = (modelo: new () => unknown) => ({
   schema: { properties: { data: { $ref: getSchemaPath(modelo) }, message: { type: 'string' } } },
@@ -38,7 +43,9 @@ export class AuthController {
 
   @Public()
   @Post('cadastro')
+  @UseGuards(LimiteTentativasGuard) // limite padrão: 10 por minuto por IP (evita contas em massa)
   @ApiOperation({ summary: 'Autocadastro de doadora (cria a conta e já devolve o token)' })
+  @ApiResponse({ status: 429, type: RespostaErro, description: 'Muitas tentativas seguidas.' })
   @ApiCreatedResponse({ description: 'Cadastro criado.', ...emData(SessaoDto) })
   @ApiBadRequestResponse({ type: RespostaErro, description: 'Dado inválido (CPF, e-mail, senha curta...).' })
   @ApiConflictResponse({ type: RespostaErro, description: 'E-mail ou CPF já cadastrado.' })
@@ -53,9 +60,15 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK) // login não cria recurso, então 200 e não o 201 padrão do POST
+  // 5 tentativas por minuto para a mesma conta a partir do mesmo IP; passou disso, bloqueio de 5 min.
+  // Somado ao custo do bcrypt, torna inviável adivinhar uma senha por tentativa e erro.
+  @UseGuards(LimiteTentativasGuard)
+  @Throttle({ default: { limit: 5, ttl: UM_MINUTO, blockDuration: 5 * UM_MINUTO } })
   @ApiOperation({ summary: 'Entrar com e-mail ou CPF e senha' })
   @ApiOkResponse({ ...emData(SessaoDto) })
   @ApiUnauthorizedResponse({ type: RespostaErro, description: 'E-mail/CPF ou senha incorretos.' })
+  @ApiForbiddenResponse({ type: RespostaErro, description: 'Cadastro da doadora está inativo (arquivado).' })
+  @ApiResponse({ status: 429, type: RespostaErro, description: 'Muitas tentativas. Aguarde alguns minutos.' })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
@@ -65,6 +78,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Dados e perfil do usuário logado' })
   @ApiOkResponse({ ...emData(UsuarioAutenticadoDto) })
   @ApiUnauthorizedResponse({ type: RespostaErro, description: 'Token ausente, inválido ou expirado.' })
+  @ApiForbiddenResponse({ type: RespostaErro, description: 'Cadastro da doadora está inativo (arquivado).' })
   me(@UsuarioAtual() usuario: UsuarioAutenticado) {
     return this.authService.buscarUsuarioAtual(usuario.id);
   }

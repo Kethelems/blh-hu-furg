@@ -15,12 +15,13 @@ import { cores } from './src/theme';
  * Ao abrir o app, se já existe token guardado, pergunta à API quem é o usuário:
  * - token válido → Home direto (não precisa digitar a senha de novo);
  * - 401 (token expirado ou inválido) → apaga o token e mostra o Login;
+ * - 403 (cadastro arquivado) → apaga o token e mostra o Login com o aviso do motivo;
  * - sem conexão ou erro do servidor → mostra aviso com "Tentar de novo", SEM apagar o token.
  *   Cair a internet não é motivo para deslogar a pessoa.
  */
 type Estado =
   | { tipo: 'carregando' }
-  | { tipo: 'deslogado' }
+  | { tipo: 'deslogado'; aviso?: string }
   | { tipo: 'logado'; usuario: Usuario }
   | { tipo: 'semConexao'; mensagem: string };
 
@@ -38,6 +39,12 @@ export default function App() {
       if (e instanceof ErroApi && e.status === 401) {
         await sair();
         setEstado({ tipo: 'deslogado' });
+        return;
+      }
+      // 403 = cadastro arquivado pela equipe (regra de negócio): desloga e explica o motivo.
+      if (e instanceof ErroApi && e.status === 403) {
+        await sair();
+        setEstado({ tipo: 'deslogado', aviso: e.message });
         return;
       }
       const mensagem = e instanceof ErroApi ? e.message : 'Ocorreu um erro inesperado. Tente novamente.';
@@ -70,7 +77,9 @@ export default function App() {
           </Pressable>
         </View>
       )}
-      {estado.tipo === 'deslogado' && <LoginScreen onEntrou={(usuario) => setEstado({ tipo: 'logado', usuario })} />}
+      {estado.tipo === 'deslogado' && (
+        <LoginScreen aviso={estado.aviso} onEntrou={(usuario) => setEstado({ tipo: 'logado', usuario })} />
+      )}
       {estado.tipo === 'logado' && <HomeScreen usuario={estado.usuario} onSair={encerrarSessao} />}
     </SafeAreaProvider>
   );
