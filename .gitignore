@@ -1,0 +1,29 @@
+# Dependências e arquivos gerados (recriados com npm install / npm run build)
+node_modules/
+dist/
+coverage/
+.expo/
+web-build/
+*.tsbuildinfo
+
+# Variáveis de ambiente: contêm senhas e segredos. Use os arquivos .env.example como modelo.
+.env
+.env.*
+!.env.example
+
+# Sistema operacional / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
+# Ferramentas de apoio ao desenvolvimento (fora do escopo do repositório)
+.claude/
+CLAUDE.md
+docs/prompts-por-modulo.md
+*.bat
+
+# Arquivos de referência de grande porte (entregues à banca por outro meio)
+docs/*.pdf
+docs/blh-prototipo-v3.html

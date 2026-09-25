@@ -1,0 +1,65 @@
+# App BLH — Banco de Leite Humano HU-FURG
+
+Aplicativo de gestão de doações de leite humano para o Banco de Leite Humano do Hospital Universitário da FURG (Rio Grande/RS), desenvolvido como Trabalho de Conclusão de Curso (IFRS/FURG).
+
+## Arquitetura
+
+```
+App mobile (React Native + Expo + TypeScript)
+        ↓ HTTP/REST (JSON)
+API (NestJS + TypeScript)  →  Controller → Service → Prisma
+        ↓
+PostgreSQL
+```
+
+| Camada | Tecnologias |
+|---|---|
+| Mobile | React Native, Expo, TypeScript |
+| Backend | NestJS, TypeScript, Prisma, JWT + bcrypt, Swagger |
+| Banco de dados | PostgreSQL |
+| Testes | Jest |
+
+## Estrutura
+
+```
+backend/   API NestJS (módulos, Prisma schema e migrations, testes)
+mobile/    App Expo
+docs/      Regras de negócio, convenções técnicas e diagramas (casos de uso, classes, modelo relacional)
+```
+
+## Como rodar
+
+Pré-requisitos: Node.js 20+, PostgreSQL 15+ e, para o app, o Expo Go no celular ou um emulador Android.
+
+### Backend
+
+```bash
+cd backend
+npm install
+cp .env.example .env          # preencha DATABASE_URL, JWT_SECRET e os dados da conta da equipe
+npx prisma migrate dev        # cria as tabelas
+npx prisma db seed            # cria a conta única da equipe do BLH
+npm run start:dev             # API em http://localhost:3000
+```
+
+- Documentação da API (Swagger): http://localhost:3000/docs
+- Testes: `npm test`
+
+### Mobile
+
+```bash
+cd mobile
+npm install
+cp .env.example .env          # ajuste EXPO_PUBLIC_API_URL (veja os comentários no arquivo)
+npx expo start
+```
+
+## Funcionalidades implementadas
+
+- [x] Fundação: schema completo do modelo relacional, tratamento de erros padronizado, validação global, Swagger
+- [x] Autenticação: cadastro de doadora, login por e-mail ou CPF, sessão com JWT, tela de login
+- [ ] Doadora: cadastro completo e gestão
+- [ ] Documentos e aptidão
+- [ ] Coletas
+- [ ] Orientações e comunicação
+- [ ] Indicadores

@@ -1,0 +1,472 @@
+// =============================================================================
+// Schema do App BLH — fonte da verdade: docs/diagramas/relacional-BLH.pdf
+//
+// Regras de mapeamento usadas neste arquivo:
+// - Tabelas e colunas no banco: exatamente como no modelo relacional (snake_case),
+//   via @@map (tabela) e @map (coluna).
+// - No TypeScript: camelCase (ex.: statusAptidao ↔ status_aptidao).
+// - Tipos: varchar(n) → @db.VarChar(n), decimal(p,s) → @db.Decimal(p,s),
+//   date → @db.Date, timestamptz → @db.Timestamptz(6), time → @db.Time(6),
+//   text → @db.Text, bytea → Bytes.
+// - NN no diagrama → campo obrigatório; sem NN → campo opcional (?).
+// - Ícone de "único" no diagrama → @unique.
+// - Valores dos enums: seção do diagrama de classes no TCC.
+//
+// Nenhuma tabela ou coluna foi adicionada ou removida em relação ao modelo.
+// Os @default abaixo não criam colunas: definem apenas o valor inicial de colunas
+// que já existem, e cada um corresponde a um estado inicial descrito nas regras de negócio.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS (o nome do tipo no PostgreSQL segue o diagrama: *_enum)
+// -----------------------------------------------------------------------------
+
+enum StatusAptidao {
+  apta
+  nao_apta
+  pendente
+
+  @@map("status_aptidao_enum")
+}
+
+enum StatusCadastro {
+  ativo
+  arquivado
+
+  @@map("status_cadastro_enum")
+}
+
+enum TipoParto {
+  vaginal
+  cesarea
+  domiciliar
+
+  @@map("tipo_parto_enum")
+}
+
+enum ResultadoExame {
+  negativo
+  positivo
+  nao_informado
+
+  @@map("resultado_exame_enum")
+}
+
+enum MotivoBusca {
+  doacao
+  ordenha
+  orientacao
+  estimulo
+  complicacao
+  ignorado
+
+  @@map("motivo_busca_enum")
+}
+
+enum Sexo {
+  feminino
+  masculino
+
+  @@map("sexo_enum")
+}
+
+enum TipoDocumento {
+  carteira_gestante
+  exame_laboratorial
+  outro
+
+  @@map("tipo_documento_enum")
+}
+
+enum StatusAnalise {
+  pendente
+  analisado
+
+  @@map("status_analise_enum")
+}
+
+enum TipoColeta {
+  coleta_leite
+  entrega_kit
+
+  @@map("tipo_coleta_enum")
+}
+
+enum Periodo {
+  manha
+  tarde
+
+  @@map("periodo_enum")
+}
+
+enum LocalColeta {
+  domiciliar
+  posto
+
+  @@map("local_coleta_enum")
+}
+
+enum StatusColeta {
+  solicitada
+  agendada
+  realizada
+  cancelada
+
+  @@map("status_coleta_enum")
+}
+
+enum TipoFrasco {
+  plastico
+  vidro
+
+  @@map("tipo_frasco_enum")
+}
+
+enum Freezer {
+  freezer1
+
+  @@map("freezer_enum")
+}
+
+enum Gaveta {
+  gaveta1
+  gaveta2
+  gaveta3
+  gaveta4
+
+  @@map("gaveta_enum")
+}
+
+enum StatusConformidade {
+  conforme
+  descartado
+
+  @@map("status_conformidade_enum")
+}
+
+enum ResultadoLab {
+  aguardando
+  aproveitado
+  descartado
+
+  @@map("resultado_lab_enum")
+}
+
+// Sem tipo de "reprovação": reprovação de aptidão é explicada por mensagem manual (UC16).
+enum TipoNotificacao {
+  confirmacao
+  cancelamento
+  lembrete_vespera
+  lembrete_dia
+  agradecimento
+  nova_mensagem
+  cadastro_aprovado
+  kit_entregue
+  resultado_laboratorio
+  exames_vencendo
+  exames_vencidos
+  manual
+
+  @@map("tipo_notificacao_enum")
+}
+
+enum Remetente {
+  doadora
+  equipe
+
+  @@map("remetente_enum")
+}
+
+// -----------------------------------------------------------------------------
+// USUÁRIOS (generalização: usuario → doadora | profissional_blh)
+// doadora.id e profissional_blh.id são ao mesmo tempo PK e FK para usuario.id.
+// -----------------------------------------------------------------------------
+
+model Usuario {
+  id        Int      @id @default(autoincrement())
+  nome      String   @db.VarChar(150)
+  email     String   @unique @db.VarChar(160)
+  senhaHash String?  @map("senha_hash") @db.VarChar(255) // opcional: login só com Google (RF27)
+  telefone  String?  @db.VarChar(20)
+  tipo      String   @db.VarChar(20)
+  criadoEm  DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+
+  doadora         Doadora?
+  profissionalBlh ProfissionalBlh?
+
+  @@map("usuario")
+}
+
+model Doadora {
+  id                 Int            @id
+  cpf                String         @unique @db.VarChar(11)
+  matricula          String?        @unique @db.VarChar(20) // null até a equipe aprovar o cadastro
+  nomeMae            String?        @map("nome_mae") @db.VarChar(150)
+  prontuario         String?        @db.VarChar(30)
+  cns                String?        @db.VarChar(20)
+  corRaca            String?        @map("cor_raca") @db.VarChar(30)
+  estadoCivil        String?        @map("estado_civil") @db.VarChar(30)
+  escolaridade       String?        @db.VarChar(50)
+  profissao          String?        @db.VarChar(100)
+  naturalidade       String?        @db.VarChar(100)
+  dataNascimento     DateTime       @map("data_nascimento") @db.Date
+  cep                String?        @db.VarChar(9)
+  endereco           String?        @db.VarChar(255)
+  complemento        String?        @db.VarChar(100)
+  bairro             String?        @db.VarChar(100)
+  cidade             String?        @db.VarChar(100)
+  pontoReferencia    String?        @map("ponto_referencia") @db.VarChar(150)
+  rendaFamiliar      String?        @map("renda_familiar") @db.VarChar(50)
+  aguaEncanada       Boolean        @map("agua_encanada")
+  redeEsgoto         Boolean        @map("rede_esgoto")
+  possuiFreezer      Boolean        @map("possui_freezer")
+  energiaEletrica    Boolean        @map("energia_eletrica")
+  distanciaKmBlh     Decimal?       @map("distancia_km_blh") @db.Decimal(6, 2)
+  jaDoouAntes        Boolean?       @map("ja_doou_antes")
+  dataDoacaoAnterior DateTime?      @map("data_doacao_anterior") @db.Date
+  dataValidadeExames DateTime?      @map("data_validade_exames") @db.Date
+  statusAptidao      StatusAptidao  @default(pendente) @map("status_aptidao")
+  statusCadastro     StatusCadastro @default(ativo) @map("status_cadastro")
+
+  usuario        Usuario           @relation(fields: [id], references: [id])
+  historicoSaude HistoricoSaude?
+  lactentes      Lactente[]
+  documentos     DocumentoExame[]
+  coletas        Coleta[]
+  notificacoes   Notificacao[]
+  mensagens      Mensagem[]
+
+  @@map("doadora")
+}
+
+// Conta de equipe única/compartilhada: sem coluna "ativo" (decisão da equipe do BLH).
+model ProfissionalBlh {
+  id        Int     @id
+  matricula String? @unique @db.VarChar(20)
+  cargo     String? @db.VarChar(50)
+
+  usuario              Usuario       @relation(fields: [id], references: [id])
+  notificacoesEnviadas Notificacao[]
+  mensagens            Mensagem[]
+
+  @@map("profissional_blh")
+}
+
+// -----------------------------------------------------------------------------
+// SAÚDE (dado sensível isolado em tabela própria — RNF08)
+// -----------------------------------------------------------------------------
+
+model HistoricoSaude {
+  id                       Int             @id @default(autoincrement())
+  doadoraId                Int             @unique @map("doadora_id") // 1:1 com doadora
+  tipoParto                TipoParto?      @map("tipo_parto")
+  dataParto                DateTime?       @map("data_parto") @db.Date
+  localPreNatal            String?         @map("local_pre_natal") @db.VarChar(150)
+  numeroConsultasPreNatal  Int?            @map("numero_consultas_pre_natal")
+  redePreNatal             String?         @map("rede_pre_natal") @db.VarChar(100)
+  idadeGestacionalParto    String?         @map("idade_gestacional_parto") @db.VarChar(20)
+  altura                   Decimal?        @db.Decimal(4, 2)
+  pesoGestacionalInicial   Decimal?        @map("peso_gestacional_inicial") @db.Decimal(5, 2)
+  pesoGestacionalFinal     Decimal?        @map("peso_gestacional_final") @db.Decimal(5, 2)
+  tabagismo                Boolean?
+  etilismo                 Boolean?
+  drogasIlicitas           Boolean?        @map("drogas_ilicitas")
+  medicacaoUso             Boolean?        @map("medicacao_uso")
+  transfusaoSanguinea      Boolean?        @map("transfusao_sanguinea")
+  intercorrenciasGestacao  Boolean?        @map("intercorrencias_gestacao")
+  exameHiv                 ResultadoExame? @map("exame_hiv")
+  exameSifilis             ResultadoExame? @map("exame_sifilis")
+  exameHbsag               ResultadoExame? @map("exame_hbsag")
+  exameHtlv                ResultadoExame? @map("exame_htlv")
+  hemoglobina              Decimal?        @db.Decimal(4, 1)
+  hematocrito              Decimal?        @db.Decimal(4, 1)
+  testeRapidoCo            ResultadoExame? @map("teste_rapido_co")
+  ftaAbs                   ResultadoExame? @map("fta_abs")
+  motivoBusca              MotivoBusca?    @map("motivo_busca")
+  declaraLeiteExcedente    Boolean?        @map("declara_leite_excedente")
+
+  doadora Doadora @relation(fields: [doadoraId], references: [id])
+
+  @@map("historico_saude")
+}
+
+model Lactente {
+  id                 Int       @id @default(autoincrement())
+  doadoraId          Int       @map("doadora_id")
+  nome               String?   @db.VarChar(150)
+  dataNascimento     DateTime? @map("data_nascimento") @db.Date
+  sexo               Sexo?
+  idadeGestacional   String?   @map("idade_gestacional") @db.VarChar(20)
+  pesoNascer         Decimal?  @map("peso_nascer") @db.Decimal(5, 3)
+  comprimento        Decimal?  @db.Decimal(4, 1)
+  amamentacaoMaterna Boolean?  @map("amamentacao_materna")
+  cns                String?   @db.VarChar(20)
+  po                 String?   @db.VarChar(30)
+
+  doadora Doadora @relation(fields: [doadoraId], references: [id])
+
+  @@map("lactente")
+}
+
+// Arquivo guardado em bytea no próprio banco: decisão consciente do MVP (ver regras de negócio).
+model DocumentoExame {
+  id            Int           @id @default(autoincrement())
+  doadoraId     Int           @map("doadora_id")
+  arquivo       Bytes
+  tipoDocumento TipoDocumento @map("tipo_documento")
+  dataEnvio     DateTime      @default(now()) @map("data_envio") @db.Timestamptz(6)
+  statusAnalise StatusAnalise @default(pendente) @map("status_analise")
+
+  doadora Doadora @relation(fields: [doadoraId], references: [id])
+
+  @@map("documento_exame")
+}
+
+// -----------------------------------------------------------------------------
+// COLETAS
+// -----------------------------------------------------------------------------
+
+model Coleta {
+  id                Int          @id @default(autoincrement())
+  doadoraId         Int          @map("doadora_id")
+  tipo              TipoColeta
+  dataAgendada      DateTime?    @map("data_agendada") @db.Date
+  periodo           Periodo?
+  localColeta       LocalColeta  @map("local_coleta")
+  postoSelecionado  String?      @map("posto_selecionado") @db.VarChar(100)
+  endereco          String?      @db.VarChar(255) // duplicado de propósito: preserva o endereço usado nesta coleta
+  bairro            String?      @db.VarChar(100)
+  quantidadeFrascos Int?         @map("quantidade_frascos")
+  statusColeta      StatusColeta @default(solicitada) @map("status_coleta")
+  observacoes       String?      @db.Text
+  criadoEm          DateTime     @default(now()) @map("criado_em") @db.Timestamptz(6)
+
+  doadora        Doadora         @relation(fields: [doadoraId], references: [id])
+  registroColeta RegistroColeta?
+
+  @@map("coleta")
+}
+
+model RegistroColeta {
+  id                   Int                 @id @default(autoincrement())
+  coletaId             Int                 @unique @map("coleta_id") // 1:1 com coleta
+  dataRealizada        DateTime?           @map("data_realizada") @db.Timestamptz(6)
+  dataPrimeiraColeta   DateTime?           @map("data_primeira_coleta") @db.Date
+  volumeMl             Decimal?            @map("volume_ml") @db.Decimal(6, 1)
+  numeroFrasco         String?             @map("numero_frasco") @db.VarChar(20)
+  tipoFrasco           TipoFrasco?         @map("tipo_frasco")
+  numeroAtendimento    String?             @map("numero_atendimento") @db.VarChar(30)
+  freezer              Freezer?
+  gaveta               Gaveta?
+  numeroCaixa          String?             @map("numero_caixa") @db.VarChar(20)
+  statusConformidade   StatusConformidade? @map("status_conformidade")
+  volumeDescartadoMl   Decimal?            @map("volume_descartado_ml") @db.Decimal(6, 1)
+  dataPasteurizacao    DateTime?           @map("data_pasteurizacao") @db.Date
+  resultadoLaboratorio ResultadoLab?       @map("resultado_laboratorio") // preenchido depois (UC17)
+  observacoes          String?             @db.Text
+
+  coleta Coleta @relation(fields: [coletaId], references: [id])
+
+  @@map("registro_coleta")
+}
+
+// -----------------------------------------------------------------------------
+// LOGÍSTICA (independente de coleta)
+// -----------------------------------------------------------------------------
+
+model RelatorioRota {
+  id                        Int       @id @default(autoincrement())
+  data                      DateTime  @db.Date
+  placaVeiculo              String?   @map("placa_veiculo") @db.VarChar(10)
+  profissional1             String?   @map("profissional_1") @db.VarChar(150)
+  profissional2             String?   @map("profissional_2") @db.VarChar(150)
+  kmInicial                 Int?      @map("km_inicial")
+  kmFinal                   Int?      @map("km_final")
+  horaSaida                 DateTime? @map("hora_saida") @db.Time(6)
+  horaRetorno               DateTime? @map("hora_retorno") @db.Time(6)
+  temperaturaSaidaVeiculo   Decimal?  @map("temperatura_saida_veiculo") @db.Decimal(4, 1)
+  temperaturaChegadaVeiculo Decimal?  @map("temperatura_chegada_veiculo") @db.Decimal(4, 1)
+  totalVisitasEfetuadas     Int?      @map("total_visitas_efetuadas")
+  volumeTotalLeiteMl        Decimal?  @map("volume_total_leite_ml") @db.Decimal(7, 1)
+  observacoes               String?   @db.Text
+
+  caixasTermicas CaixaTermica[]
+
+  @@map("relatorio_rota")
+}
+
+model CaixaTermica {
+  id                 Int      @id @default(autoincrement())
+  relatorioRotaId    Int      @map("relatorio_rota_id")
+  numero             Int?
+  temperaturaSaida   Decimal? @map("temperatura_saida") @db.Decimal(4, 1)
+  temperaturaChegada Decimal? @map("temperatura_chegada") @db.Decimal(4, 1)
+
+  relatorioRota RelatorioRota @relation(fields: [relatorioRotaId], references: [id])
+
+  @@map("caixa_termica")
+}
+
+// -----------------------------------------------------------------------------
+// CONFIGURAÇÃO (sem FK para doadora)
+// -----------------------------------------------------------------------------
+
+model MetaMensal {
+  id            Int     @id @default(autoincrement())
+  mesReferencia String  @unique @map("mes_referencia") @db.VarChar(7) // formato AAAA-MM
+  litrosMeta    Decimal @map("litros_meta") @db.Decimal(6, 2)
+
+  @@map("meta_mensal")
+}
+
+model BannerCampanha {
+  id        Int     @id @default(autoincrement())
+  texto     String? @db.VarChar(255)
+  imagemUrl String? @map("imagem_url") @db.VarChar(255)
+  ativo     Boolean
+
+  @@map("banner_campanha")
+}
+
+// -----------------------------------------------------------------------------
+// COMUNICAÇÃO
+// -----------------------------------------------------------------------------
+
+model Notificacao {
+  id         Int             @id @default(autoincrement())
+  doadoraId  Int             @map("doadora_id")
+  tipo       TipoNotificacao
+  mensagem   String          @db.Text
+  lida       Boolean         @default(false)
+  dataEnvio  DateTime        @default(now()) @map("data_envio") @db.Timestamptz(6)
+  enviadaPor Int?            @map("enviada_por") // null nas notificações automáticas
+
+  doadora         Doadora          @relation(fields: [doadoraId], references: [id])
+  profissionalBlh ProfissionalBlh? @relation(fields: [enviadaPor], references: [id])
+
+  @@map("notificacao")
+}
+
+model Mensagem {
+  id                Int       @id @default(autoincrement())
+  doadoraId         Int       @map("doadora_id")
+  profissionalBlhId Int       @map("profissional_blh_id")
+  remetente         Remetente
+  conteudo          String    @db.Text
+  lida              Boolean   @default(false)
+  dataEnvio         DateTime  @default(now()) @map("data_envio") @db.Timestamptz(6)
+
+  doadora         Doadora         @relation(fields: [doadoraId], references: [id])
+  profissionalBlh ProfissionalBlh @relation(fields: [profissionalBlhId], references: [id])
+
+  @@map("mensagem")
+}

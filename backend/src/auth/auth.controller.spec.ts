@@ -1,0 +1,162 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import * as bcrypt from 'bcrypt';
+import { AppModule } from '../app.module';
+import { criarValidationPipe } from '../common/pipes/validation.pipe';
+import { PrismaService } from '../prisma/prisma.service';
+
+/**
+ * Integração: sobe a API de verdade (guards, filtro de erro, interceptor e ValidationPipe
+ * globais) numa porta livre e faz requisições HTTP reais. Só o banco é simulado.
+ * Assim o teste confere o que o app mobile recebe, e não só o que o Service devolve.
+ */
+describe('Rotas /auth (integração)', () => {
+  let app: INestApplication;
+  let url: string;
+  const prisma = {
+    usuario: { findUnique: jest.fn(), create: jest.fn() },
+    doadora: { findUnique: jest.fn() },
+    $connect: jest.fn(),
+    $disconnect: jest.fn(),
+  };
+
+  const doadora = {
+    id: 1,
+    nome: 'Maria da Silva',
+    email: 'maria@email.com',
+    telefone: null,
+    doadora: { cpf: '52998224725', matricula: null, statusCadastro: 'ativo', statusAptidao: 'pendente' },
+    profissionalBlh: null,
+  };
+
+  const cadastroValido = {
+    nome: 'Maria da Silva',
+    email: 'maria@email.com',
+    senha: 'senhaSegura123',
+    cpf: '529.982.247-25',
+    dataNascimento: '1995-04-20',
+    aguaEncanada: true,
+    redeEsgoto: true,
+    possuiFreezer: true,
+    energiaEletrica: true,
+  };
+
+  const post = (rota: string, corpo: unknown, cabecalhos: Record<string, string> = {}) =>
+    fetch(`${url}${rota}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...cabecalhos },
+      body: JSON.stringify(corpo),
+    });
+
+  beforeAll(async () => {
+    process.env.JWT_SECRET ??= 'segredo-de-teste-com-mais-de-32-caracteres';
+    const modulo = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useValue(prisma)
+      .compile();
+
+    app = modulo.createNestApplication({ logger: false });
+    app.useGlobalPipes(criarValidationPipe()); // igual ao main.ts
+    await app.listen(0); // porta 0 = o sistema escolhe uma porta livre
+    url = await app.getUrl();
+  });
+
+  afterAll(() => app.close());
+  beforeEach(() => jest.resetAllMocks());
+
+  it('cadastro válido → 201 com { data: { token, usuario }, message }', async () => {
+    prisma.usuario.findUnique.mockResolvedValue(null);
+    prisma.doadora.findUnique.mockResolvedValue(null);
+    prisma.usuario.create.mockResolvedValue(doadora);
+
+    const resposta = await post('/auth/cadastro', cadastroValido);
+    const corpo = await resposta.json();
+
+    expect(resposta.status).toBe(201);
+    expect(corpo.data.token).toEqual(expect.any(String));
+    expect(corpo.data.usuario).toMatchObject({ perfil: 'doadora', doadora: { matricula: null } });
+    expect(corpo.message).toContain('matrícula');
+    // O CPF chega com pontuação e é gravado só com dígitos.
+    expect(prisma.usuario.create.mock.calls[0][0].data.doadora.create.cpf).toBe('52998224725');
+  });
+
+  it('cadastro com CPF inválido e senha curta → 400 no formato padrão, em português', async () => {
+    const resposta = await post('/auth/cadastro', { ...cadastroValido, cpf: '123.456.789-00', senha: '123' });
+    const corpo = await resposta.json();
+
+    expect(resposta.status).toBe(400);
+    expect(corpo).toEqual({ statusCode: 400, error: 'BAD_REQUEST', message: expect.stringContaining('CPF válido') });
+    expect(corpo.message).toContain('pelo menos 8 caracteres');
+    expect(prisma.usuario.create).not.toHaveBeenCalled();
+  });
+
+  it('cadastro tentando se dar perfil de equipe ou matrícula → 400 (campo não permitido)', async () => {
+    const resposta = await post('/auth/cadastro', { ...cadastroValido, tipo: 'equipe', matricula: '123' });
+    const corpo = await resposta.json();
+
+    expect(resposta.status).toBe(400);
+    expect(corpo.message).toContain('"tipo" não é permitido');
+    expect(prisma.usuario.create).not.toHaveBeenCalled();
+  });
+
+  it('cadastro com CPF já existente → 409', async () => {
+    prisma.usuario.findUnique.mockResolvedValue(null);
+    prisma.doadora.findUnique.mockResolvedValue({ id: 5 });
+
+    const resposta = await post('/auth/cadastro', cadastroValido);
+
+    expect(resposta.status).toBe(409);
+    expect(await resposta.json()).toEqual({ statusCode: 409, error: 'CONFLICT', message: 'Este CPF já está cadastrado.' });
+  });
+
+  it('login com senha errada → 401 genérico', async () => {
+    prisma.usuario.findUnique.mockResolvedValue({ ...doadora, senhaHash: await bcrypt.hash('outraSenha', 4) });
+
+    const resposta = await post('/auth/login', { emailOuCpf: 'maria@email.com', senha: 'senhaSegura123' });
+
+    expect(resposta.status).toBe(401);
+    expect(await resposta.json()).toEqual({
+      statusCode: 401,
+      error: 'UNAUTHORIZED',
+      message: 'E-mail/CPF ou senha incorretos.',
+    });
+  });
+
+  it('login sem senha → 400', async () => {
+    const resposta = await post('/auth/login', { emailOuCpf: 'maria@email.com' });
+    expect(resposta.status).toBe(400);
+  });
+
+  it('login válido → 200 com token, e GET /auth/me com esse token devolve o perfil', async () => {
+    prisma.usuario.findUnique.mockResolvedValue({ ...doadora, senhaHash: await bcrypt.hash('senhaSegura123', 4) });
+
+    const login = await post('/auth/login', { emailOuCpf: 'maria@email.com', senha: 'senhaSegura123' });
+    const { data } = await login.json();
+    expect(login.status).toBe(200);
+
+    prisma.usuario.findUnique.mockResolvedValue(doadora);
+    const me = await fetch(`${url}/auth/me`, { headers: { Authorization: `Bearer ${data.token}` } });
+    const corpo = await me.json();
+
+    expect(me.status).toBe(200);
+    expect(corpo.data).toMatchObject({ id: 1, perfil: 'doadora', email: 'maria@email.com' });
+    expect(corpo.data).not.toHaveProperty('senhaHash');
+  });
+
+  it('GET /auth/me sem token → 401', async () => {
+    const resposta = await fetch(`${url}/auth/me`);
+    expect(resposta.status).toBe(401);
+    expect((await resposta.json()).error).toBe('UNAUTHORIZED');
+  });
+
+  it('GET /auth/me com token inválido → 401', async () => {
+    const resposta = await fetch(`${url}/auth/me`, { headers: { Authorization: 'Bearer abc.def.ghi' } });
+    expect(resposta.status).toBe(401);
+  });
+
+  it('POST /auth/google → 501 com aviso claro (stub, não simula login)', async () => {
+    const resposta = await post('/auth/google', {});
+    expect(resposta.status).toBe(501);
+    expect((await resposta.json()).message).toContain('Google ainda não está disponível');
+  });
+});
