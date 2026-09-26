@@ -51,14 +51,17 @@ npm run start:dev             # API em http://localhost:3000
 cd mobile
 npm install
 cp .env.example .env          # ajuste EXPO_PUBLIC_API_URL (veja os comentários no arquivo)
-npx expo start
+npx expo start                # a = emulador Android, w = navegador (versão web da equipe)
 ```
+
+A interface da **equipe** também roda no navegador do PC (Expo for Web, RNF01), com a mesma base de código. A interface da doadora é só para celular.
 
 ## Funcionalidades implementadas
 
 - [x] Fundação: schema completo do modelo relacional, tratamento de erros padronizado, validação global, Swagger
 - [x] Autenticação: cadastro de doadora, login por e-mail ou CPF, primeiro acesso (criar senha por CPF + data de nascimento), sessão com JWT, limite de tentativas
 - [x] Doadora: autocadastro em etapas, cadastro presencial pela equipe, edição, saúde, bebês, inativar/reativar, lista e detalhe para a equipe
+- [x] Versão web da equipe (RNF01): mesma base de código no navegador, layout para telas largas
 - [x] Documentos e aptidão: envio de fotos/PDF, análise pela equipe, definição de aptidão com matrícula e mensagem de motivo
 - [ ] Coletas
 - [ ] Orientações e comunicação
