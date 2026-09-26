@@ -37,6 +37,7 @@ export function Opcoes<T extends string | boolean>({ rotulo, opcoes, valor, aoMu
             <Pressable
               key={String(opcao.valor)}
               onPress={() => aoMudar(marcada && !obrigatorio ? null : opcao.valor)}
+              hitSlop={{ top: 2, bottom: 2 }} // 44 px de altura + 4 px de toque = 48 px (mínimo do Android)
               style={[estilos.chip, marcada && estilos.chipMarcado, erro ? estilos.chipComErro : null]}
               accessibilityRole="radio"
               accessibilityState={{ checked: marcada }}
@@ -65,7 +66,7 @@ export function SimNao(props: Omit<Props<boolean>, 'opcoes'>) {
 const estilos = StyleSheet.create({
   bloco: { marginBottom: 14 },
   rotulo: { ...rotuloMaiusculo, marginBottom: 8 },
-  obrigatorio: { color: cores.rosaForte },
+  obrigatorio: { color: cores.erro },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingHorizontal: 16,
@@ -73,12 +74,12 @@ const estilos = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: cores.borda,
+    borderColor: cores.bordaCampo,
     backgroundColor: cores.cartao,
   },
   chipMarcado: { backgroundColor: cores.rosaForte, borderColor: cores.rosaForte },
-  chipComErro: { borderColor: cores.rosaForte },
+  chipComErro: { borderColor: cores.erro, borderWidth: 2 },
   textoChip: { color: cores.tinta, fontFamily: fontes.texto, fontSize: 14 },
   textoChipMarcado: { color: cores.branco, fontFamily: fontes.semiNegrito },
-  erro: { color: cores.rosaForte, fontFamily: fontes.texto, fontSize: 13, marginTop: 6 },
+  erro: { color: cores.erro, fontFamily: fontes.medio, fontSize: 13, marginTop: 6 },
 });

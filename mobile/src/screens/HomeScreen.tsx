@@ -9,7 +9,7 @@ import { buscarUsuarioLogado } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { TEXTO_APTIDAO } from '../tipos';
-import { fontes } from '../tipografia';
+import { fontes, rotuloMaiusculo } from '../tipografia';
 
 /**
  * Início PROVISÓRIO. Doadora: situação do cadastro, "Meu cadastro" e documentos.
@@ -81,7 +81,7 @@ export function HomeScreen({ navigation }: PropsTela<'Inicio'>) {
 }
 
 const estilos = StyleSheet.create({
-  sobretitulo: { fontFamily: fontes.texto, fontSize: 11, letterSpacing: 1.3, color: cores.tintaSuave, marginTop: 8 },
+  sobretitulo: { ...rotuloMaiusculo, marginTop: 8 },
   titulo: { fontSize: 28, fontFamily: fontes.titulo, color: cores.tinta, marginTop: 4, marginBottom: 20 },
   cartao: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 16, marginBottom: 12 },
   rotulo: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave },

@@ -12,12 +12,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Mensagem } from '../componentes/Mensagem';
 import { PropsTela } from '../navegacao';
 import { ErroApi } from '../services/api';
 import { entrar } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
-import { fontes } from '../tipografia';
+import { fontes, rotuloMaiusculo } from '../tipografia';
 
 /**
  * Textos da tela conforme por onde a pessoa chegou (boas-vindas: "Começar" ou "Sou da equipe").
@@ -57,6 +58,8 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
   // Erros da API chegam prontos para exibir: 401 (senha), 403 (cadastro inativo), 429 (muitas tentativas).
   const [erro, setErro] = useState<string | null>(aviso ?? null);
   const campoSenha = useRef<TextInput>(null);
+  // Indicador de foco: borda vinho no campo em que a pessoa está digitando (acessibilidade).
+  const [focado, setFocado] = useState<'login' | 'senha' | null>(null);
 
   async function enviar() {
     if (enviando) return; // evita login duplicado com dois toques rápidos
@@ -94,7 +97,9 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
 
           <Text style={estilos.rotulo}>{textos.rotulo}</Text>
           <TextInput
-            style={estilos.campo}
+            style={[estilos.campo, focado === 'login' && estilos.focado]}
+            onFocus={() => setFocado('login')}
+            onBlur={() => setFocado(null)}
             value={emailOuCpf}
             onChangeText={setEmailOuCpf}
             placeholder={textos.exemplo}
@@ -110,9 +115,11 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
           />
 
           <Text style={estilos.rotulo}>Senha</Text>
-          <View style={estilos.campoComBotao}>
+          <View style={[estilos.campoComBotao, focado === 'senha' && estilos.focado]}>
             <TextInput
               ref={campoSenha}
+              onFocus={() => setFocado('senha')}
+              onBlur={() => setFocado(null)}
               style={[estilos.campo, estilos.flex, estilos.semBorda]}
               value={senha}
               onChangeText={setSenha}
@@ -136,11 +143,7 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
             </Pressable>
           </View>
 
-          {erro && (
-            <View style={estilos.caixaErro} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              <Text style={estilos.textoErro}>{erro}</Text>
-            </View>
-          )}
+          {erro && <Mensagem texto={erro} />}
 
           <Pressable
             onPress={enviar}
@@ -184,7 +187,8 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sobretitulo: { marginTop: 16, fontFamily: fontes.texto, fontSize: 11, letterSpacing: 1.3, color: cores.tintaSuave },
+  sobretitulo: { ...rotuloMaiusculo, marginTop: 16 },
+  focado: { borderColor: cores.foco, borderWidth: 2 },
   titulo: {
     fontSize: 27,
     color: cores.tinta,
@@ -199,7 +203,7 @@ const estilos = StyleSheet.create({
     height: 50,
     backgroundColor: cores.branco,
     borderWidth: 1,
-    borderColor: cores.borda,
+    borderColor: cores.bordaCampo,
     borderRadius: raio.pequeno,
     paddingHorizontal: 14,
     fontFamily: fontes.texto, fontSize: 15,
@@ -210,14 +214,12 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: cores.branco,
     borderWidth: 1,
-    borderColor: cores.borda,
+    borderColor: cores.bordaCampo,
     borderRadius: raio.pequeno,
   },
   semBorda: { borderWidth: 0 },
   botaoMostrar: { paddingHorizontal: 14, height: 50, justifyContent: 'center' },
   textoMostrar: { color: cores.rosaForte, fontFamily: fontes.semiNegrito, fontSize: 13 },
-  caixaErro: { backgroundColor: cores.erroFundo, borderRadius: raio.pequeno, padding: 12, marginTop: 16 },
-  textoErro: { color: cores.rosaForte, fontFamily: fontes.texto, fontSize: 14, lineHeight: 20 },
   botao: {
     height: 50,
     borderRadius: 999,

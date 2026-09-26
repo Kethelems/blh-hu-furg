@@ -16,7 +16,7 @@ interface Props {
  */
 export function Botao({ titulo, aoPressionar, carregando, desabilitado, variante = 'principal' }: Props) {
   const inativo = carregando || desabilitado;
-  const corTexto = variante === 'principal' ? cores.branco : variante === 'perigo' ? cores.rosaForte : cores.tinta;
+  const corTexto = variante === 'principal' ? cores.branco : variante === 'perigo' ? cores.erro : cores.tinta;
 
   return (
     <Pressable
@@ -35,7 +35,8 @@ const estilos = StyleSheet.create({
   base: { minHeight: 50, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   principal: { backgroundColor: cores.rosaForte },
   secundario: { backgroundColor: cores.cremeEscuro },
-  perigo: { backgroundColor: 'transparent', borderWidth: 1, borderColor: cores.rosaForte },
+  // Ação destrutiva (inativar): vermelho próprio, diferente do vinho das ações principais.
+  perigo: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: cores.erro },
   apagado: { opacity: 0.6 },
   texto: { fontSize: 15, fontFamily: fontes.semiNegrito },
 });

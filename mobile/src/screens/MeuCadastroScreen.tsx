@@ -61,7 +61,7 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
   return (
     <Tela>
       {/* Cartão de destaque do protótipo (.hero-rose): degradê rosa, inicial, nome e situação */}
-      <LinearGradient colors={[cores.rosa, cores.rosaMedio]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={estilos.destaque}>
+      <LinearGradient colors={[cores.rosaClaro, cores.rosa]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={estilos.destaque}>
         <View style={estilos.inicial}>
           <Text style={estilos.textoInicial}>{doadora.nome.charAt(0).toUpperCase()}</Text>
         </View>
@@ -109,7 +109,7 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
         />
         {/* Link discreto, como no protótipo; a confirmação explica o que acontece antes de inativar. */}
         <Pressable onPress={confirmarInativacao} disabled={inativando} style={estilos.inativar} accessibilityRole="button">
-          {inativando ? <ActivityIndicator color={cores.rosaForte} /> : <Text style={estilos.textoInativar}>Não quero mais ser doadora</Text>}
+          {inativando ? <ActivityIndicator color={cores.erro} /> : <Text style={estilos.textoInativar}>Não quero mais ser doadora</Text>}
         </Pressable>
       </View>
     </Tela>
@@ -118,12 +118,14 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
 
 const estilos = StyleSheet.create({
   destaque: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: raio.grande, padding: 20, marginBottom: 8 },
-  inicial: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.28)', alignItems: 'center', justifyContent: 'center' },
-  textoInicial: { fontFamily: fontes.negrito, fontSize: 22, color: cores.branco },
-  nome: { fontFamily: fontes.titulo, fontSize: 20, color: cores.branco },
-  subtitulo: { fontFamily: fontes.texto, fontSize: 13, color: cores.branco, opacity: 0.9 },
+  // Texto marrom escuro (e não branco, como no protótipo): branco sobre rosa ficava com 1,6 a 2,5:1,
+  // bem abaixo do mínimo de 4,5:1. Com o degradê rosa-claro → rosa, o contraste é de no mínimo 4,9:1.
+  inicial: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },
+  textoInicial: { fontFamily: fontes.negrito, fontSize: 22, color: cores.tinta },
+  nome: { fontFamily: fontes.titulo, fontSize: 20, color: cores.tinta },
+  subtitulo: { fontFamily: fontes.texto, fontSize: 13, color: cores.tinta },
   secao: { fontFamily: fontes.titulo, fontSize: 17, color: cores.tinta, marginTop: 16, marginBottom: 8 },
   acoes: { marginTop: 16, gap: 4 },
   inativar: { alignItems: 'center', paddingVertical: 14, minHeight: 48, justifyContent: 'center' },
-  textoInativar: { fontFamily: fontes.semiNegrito, fontSize: 14, color: cores.rosaForte },
+  textoInativar: { fontFamily: fontes.semiNegrito, fontSize: 14, color: cores.erro },
 });

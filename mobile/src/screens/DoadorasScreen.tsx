@@ -99,6 +99,7 @@ export function DoadorasScreen({ navigation }: PropsTela<'Doadoras'>) {
             <Pressable
               key={a.chave}
               onPress={() => setAba(a)}
+              hitSlop={4} // 40 px + 8 px de toque = 48 px
               // Cor do status (protótipo) + o filtro ativo BEM marcado (borda escura e negrito),
               // que no protótipo não dava para distinguir.
               style={[estilos.aba, { backgroundColor: selos[a.cor].fundo }, a.chave === aba.chave && estilos.abaAtiva]}
@@ -151,7 +152,7 @@ function ItemDoadora({ doadora, aoPressionar }: { doadora: DoadoraResumo; aoPres
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
   topo: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  busca: { height: 46, backgroundColor: cores.campo, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 14, fontFamily: fontes.texto, fontSize: 15, color: cores.tinta },
+  busca: { height: 48, backgroundColor: cores.campo, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.bordaCampo, paddingHorizontal: 14, fontFamily: fontes.texto, fontSize: 15, color: cores.tinta },
   abas: { gap: 8, paddingBottom: 8 },
   aba: { paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: 'transparent' },
   abaAtiva: { borderColor: cores.tinta },
