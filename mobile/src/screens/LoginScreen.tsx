@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PropsTela } from '../navegacao';
 import { ErroApi } from '../services/api';
@@ -18,13 +19,34 @@ import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 
 /**
- * Tela "Entrar" (UC01), baseada no protótipo.
- *
- * Não tem seletor "Doadora / Equipe BLH" como no protótipo: o perfil vem da API, conforme a
- * tabela em que a conta existe. Um seletor na tela só confundiria, porque o app não decide perfil
- * (docs/convencoes-tecnicas.md: toda permissão é reforçada no backend).
+ * Textos da tela conforme por onde a pessoa chegou (boas-vindas: "Começar" ou "Sou da equipe").
+ * É SÓ texto: a chamada de login é a mesma, e o perfil de quem entra é decidido pela API, pela
+ * tabela em que a conta existe (doadora ou profissional_blh). Escolher "equipe" aqui não dá
+ * permissão nenhuma (docs/convencoes-tecnicas.md: toda permissão é reforçada no backend).
  */
-export function LoginScreen({ navigation }: PropsTela<'Login'>) {
+const TEXTOS = {
+  doadora: {
+    icone: 'water',
+    titulo: 'Bem-vinda ao\nBanco de Leite',
+    descricao: 'Entre para acompanhar suas coletas, orientações e o cuidado com cada frasco doado.',
+    rotulo: 'E-mail ou CPF',
+    exemplo: 'maria@email.com',
+    preencha: 'Preencha seu e-mail ou CPF e sua senha.',
+  },
+  equipe: {
+    icone: 'medkit-outline',
+    titulo: 'Acesso da equipe',
+    descricao: 'Gestão de doadoras, documentos, coletas e indicadores do BLH.',
+    rotulo: 'E-mail institucional',
+    exemplo: 'equipe@blh.furg.br',
+    preencha: 'Preencha o e-mail e a senha da equipe.',
+  },
+} as const;
+
+/** Tela "Entrar" (UC01), baseada no protótipo. */
+export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
+  const perfil = route.params?.perfil ?? 'doadora';
+  const textos = TEXTOS[perfil];
   // aviso = motivo de uma sessão encerrada (ex.: expirou, cadastro inativado).
   const { entrou: onEntrou, aviso } = useSessao();
   const [emailOuCpf, setEmailOuCpf] = useState('');
@@ -40,7 +62,7 @@ export function LoginScreen({ navigation }: PropsTela<'Login'>) {
 
     // Checagem só de preenchimento, para responder na hora. O resto quem valida é a API.
     if (!emailOuCpf.trim() || !senha) {
-      setErro('Preencha seu e-mail ou CPF e sua senha.');
+      setErro(textos.preencha);
       return;
     }
 
@@ -62,21 +84,19 @@ export function LoginScreen({ navigation }: PropsTela<'Login'>) {
         <ScrollView contentContainerStyle={estilos.conteudo} keyboardShouldPersistTaps="handled">
           <View style={estilos.cabecalho}>
             <View style={estilos.logo}>
-              <Text style={estilos.gota}>💧</Text>
+              <Ionicons name={textos.icone} size={28} color={cores.branco} />
             </View>
             <Text style={estilos.sobretitulo}>HU-FURG · RIO GRANDE/RS</Text>
-            <Text style={estilos.titulo}>Bem-vinda ao{'\n'}Banco de Leite</Text>
+            <Text style={estilos.titulo}>{textos.titulo}</Text>
           </View>
-          <Text style={estilos.descricao}>
-            Entre para acompanhar suas coletas, orientações e o cuidado com cada frasco doado.
-          </Text>
+          <Text style={estilos.descricao}>{textos.descricao}</Text>
 
-          <Text style={estilos.rotulo}>E-mail ou CPF</Text>
+          <Text style={estilos.rotulo}>{textos.rotulo}</Text>
           <TextInput
             style={estilos.campo}
             value={emailOuCpf}
             onChangeText={setEmailOuCpf}
-            placeholder="maria@email.com"
+            placeholder={textos.exemplo}
             placeholderTextColor={cores.tintaSuave}
             autoCapitalize="none"
             autoCorrect={false}
@@ -85,7 +105,7 @@ export function LoginScreen({ navigation }: PropsTela<'Login'>) {
             returnKeyType="next"
             onSubmitEditing={() => campoSenha.current?.focus()}
             editable={!enviando}
-            accessibilityLabel="E-mail ou CPF"
+            accessibilityLabel={textos.rotulo}
           />
 
           <Text style={estilos.rotulo}>Senha</Text>
@@ -131,11 +151,18 @@ export function LoginScreen({ navigation }: PropsTela<'Login'>) {
             {enviando ? <ActivityIndicator color={cores.branco} /> : <Text style={estilos.textoBotao}>Entrar</Text>}
           </Pressable>
 
-          <Pressable onPress={() => navigation.navigate('Cadastro')} disabled={enviando} accessibilityRole="button" style={estilos.criarCadastro}>
-            <Text style={estilos.textoCriar}>
-              Ainda não é doadora cadastrada? <Text style={estilos.link}>Criar cadastro</Text>
-            </Text>
-          </Pressable>
+          {perfil === 'doadora' ? (
+            <Pressable onPress={() => navigation.navigate('Cadastro')} disabled={enviando} accessibilityRole="button" style={estilos.criarCadastro}>
+              <Text style={estilos.textoCriar}>
+                Ainda não é doadora cadastrada? <Text style={estilos.link}>Criar cadastro</Text>
+              </Text>
+            </Pressable>
+          ) : (
+            <View style={estilos.avisoEquipe}>
+              <Ionicons name="information-circle-outline" size={18} color={cores.tintaSuave} />
+              <Text style={estilos.textoAvisoEquipe}>O acesso da equipe é liberado pela coordenação do BLH (conta única, compartilhada pela equipe).</Text>
+            </View>
+          )}
         </ScrollView>
         <Text style={estilos.rodape}>Seus dados de saúde são protegidos conforme a LGPD.</Text>
       </KeyboardAvoidingView>
@@ -156,7 +183,6 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gota: { fontSize: 26 },
   sobretitulo: { marginTop: 16, fontSize: 11, letterSpacing: 1.3, color: cores.tintaSuave },
   titulo: {
     fontSize: 27,
@@ -205,5 +231,7 @@ const estilos = StyleSheet.create({
   criarCadastro: { paddingVertical: 16, alignItems: 'center' },
   textoCriar: { fontSize: 14, color: cores.tintaSuave, textAlign: 'center' },
   link: { color: cores.rosaForte, fontWeight: '600' },
+  avisoEquipe: { flexDirection: 'row', gap: 8, backgroundColor: '#ece7f5', borderRadius: raio.pequeno, padding: 12, marginTop: 16 },
+  textoAvisoEquipe: { flex: 1, fontSize: 13, color: cores.tinta, lineHeight: 19 },
   rodape: { textAlign: 'center', fontSize: 12, color: cores.tintaSuave, paddingBottom: 12, paddingHorizontal: 24 },
 });

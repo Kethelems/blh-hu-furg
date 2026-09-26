@@ -11,7 +11,8 @@ import { Documento, Lactente } from './tipos';
 export type Rotas = {
   // Deslogado
   BoasVindas: undefined;
-  Login: undefined;
+  /** perfil: só ADAPTA os textos da tela (quem decide o perfil é a API, pela conta que entrou). */
+  Login: { perfil?: 'equipe' } | undefined;
   Cadastro: undefined;
   // Logado (doadora e equipe)
   Inicio: undefined;

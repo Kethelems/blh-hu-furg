@@ -1,4 +1,5 @@
 import { Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Botao } from '../componentes/Botao';
@@ -49,6 +50,18 @@ export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {
           <Botao titulo="Começar" aoPressionar={() => navigation.navigate('Login')} />
           <Botao titulo="Quero ser doadora" variante="secundario" aoPressionar={() => navigation.navigate('Cadastro')} />
         </View>
+
+        {/* Porta discreta para a equipe: quase todo mundo que abre o app é doadora. */}
+        <Pressable
+          onPress={() => navigation.navigate('Login', { perfil: 'equipe' })}
+          style={({ pressed }) => [estilos.equipe, pressed && { opacity: 0.6 }]}
+          accessibilityRole="link"
+          accessibilityLabel="Sou da equipe do BLH: entrar com o acesso da equipe"
+        >
+          <Ionicons name="medkit-outline" size={16} color={cores.tintaSuave} />
+          <Text style={estilos.textoEquipe}>Sou da equipe do BLH</Text>
+          <Ionicons name="chevron-forward" size={14} color={cores.tintaSuave} />
+        </Pressable>
       </View>
 
       <View style={estilos.rodape}>
@@ -97,6 +110,8 @@ const estilos = StyleSheet.create({
   },
   texto: { fontSize: 14, color: cores.tintaSuave, textAlign: 'center', lineHeight: 21, maxWidth: 290, marginBottom: 28 },
   botoes: { alignSelf: 'stretch', gap: 10 },
+  equipe: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 18, paddingVertical: 8, paddingHorizontal: 12 },
+  textoEquipe: { fontSize: 14, color: cores.tintaSuave, fontWeight: '500' },
   rodape: { paddingHorizontal: 24, paddingBottom: 16, alignItems: 'center' },
   info: { fontSize: 12, color: cores.tintaSuave, textAlign: 'center', lineHeight: 18 },
   contatos: { flexDirection: 'row', gap: 20, marginTop: 6 },
