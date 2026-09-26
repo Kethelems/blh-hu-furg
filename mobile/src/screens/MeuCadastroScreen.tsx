@@ -61,9 +61,10 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
         />
       </View>
 
-      <Atalho titulo="Dados pessoais e endereço" descricao="Nome, contato, endereço, moradia" aoPressionar={() => navigation.navigate('EditarDados')} />
-      <Atalho titulo="Dados de saúde" descricao="História obstétrica, hábitos e exames do pré-natal" aoPressionar={() => navigation.navigate('Saude')} />
-      <Atalho titulo="Bebês" descricao="Ficha de lactente" aoPressionar={() => navigation.navigate('Bebes')} />
+      <Atalho titulo="Dados pessoais e endereço" descricao="Nome, contato, endereço, moradia" aoPressionar={() => navigation.navigate('EditarDados', { doadoraId: id })} />
+      <Atalho titulo="Dados de saúde" descricao="História obstétrica, hábitos e exames do pré-natal" aoPressionar={() => navigation.navigate('Saude', { doadoraId: id })} />
+      <Atalho titulo="Bebês" descricao="Ficha de lactente" aoPressionar={() => navigation.navigate('Bebes', { doadoraId: id })} />
+      <Atalho titulo="Documentos e exames" descricao="Carteira de gestante e exames para a validação" aoPressionar={() => navigation.navigate('Documentos', { doadoraId: id })} />
 
       {erroInativar && <Mensagem texto={erroInativar} />}
       <View style={estilos.inativar}>

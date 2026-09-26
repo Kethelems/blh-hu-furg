@@ -28,18 +28,19 @@ export function SessaoProvider({ inicial, children }: { inicial: Usuario | null;
     setUsuario(null);
   }, []);
 
+  // useCallback: funções ESTÁVEIS (a mesma a cada render). Uma tela que usa atualizarUsuario como
+  // dependência de efeito não entra em laço (efeito atualiza usuário → função nova → efeito de novo).
+  const entrou = useCallback((u: Usuario) => {
+    setAviso(null);
+    setUsuario(u);
+  }, []);
+  const atualizarUsuario = useCallback((parcial: Partial<Usuario>) => {
+    setUsuario((atual) => (atual ? { ...atual, ...parcial } : atual));
+  }, []);
+
   const valor = useMemo<ValorSessao>(
-    () => ({
-      usuario,
-      aviso,
-      entrou: (u) => {
-        setAviso(null);
-        setUsuario(u);
-      },
-      atualizarUsuario: (parcial) => setUsuario((atual) => (atual ? { ...atual, ...parcial } : atual)),
-      encerrar,
-    }),
-    [usuario, aviso, encerrar],
+    () => ({ usuario, aviso, entrou, atualizarUsuario, encerrar }),
+    [usuario, aviso, entrou, atualizarUsuario, encerrar],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

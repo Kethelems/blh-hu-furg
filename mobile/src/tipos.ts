@@ -94,6 +94,40 @@ export interface Lactente {
   po: string | null;
 }
 
+export type TipoDocumento = 'carteira_gestante' | 'exame_laboratorial' | 'outro';
+
+export interface Documento {
+  id: number;
+  doadoraId: number;
+  tipoDocumento: TipoDocumento;
+  dataEnvio: string;
+  statusAnalise: 'pendente' | 'analisado';
+}
+
+/** Item da listagem de doadoras da equipe (versão resumida). */
+export interface DoadoraResumo {
+  id: number;
+  nome: string;
+  cpf: string;
+  matricula: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  distanciaKmBlh: number | null;
+  statusAptidao: StatusAptidao;
+  statusCadastro: StatusCadastro;
+}
+
+export const TIPOS_DOCUMENTO = [
+  { valor: 'carteira_gestante', rotulo: 'Carteira de gestante' },
+  { valor: 'exame_laboratorial', rotulo: 'Exames laboratoriais' },
+  { valor: 'outro', rotulo: 'Outro documento' },
+] as const;
+export const NOME_TIPO_DOCUMENTO: Record<TipoDocumento, string> = {
+  carteira_gestante: 'Carteira de gestante',
+  exame_laboratorial: 'Exames laboratoriais',
+  outro: 'Outro documento',
+};
+
 // Opções da ficha (valor gravado = texto exibido, como no protótipo).
 export const CORES_RACA = ['Branca', 'Preta', 'Parda', 'Amarela', 'Indígena'];
 export const ESTADOS_CIVIS = ['Solteira', 'Casada/União estável', 'Divorciada', 'Viúva'];

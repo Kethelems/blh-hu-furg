@@ -19,13 +19,14 @@ import { atualizarDoadora, buscarDoadora } from '../services/doadoras';
 import { useSessao } from '../sessao/SessaoContext';
 
 /**
- * Editar dados pessoais e endereço (UC02). CPF e data de nascimento aparecem, mas não podem ser
- * alterados pela doadora: a API recusaria (403), e só a equipe corrige.
+ * Editar dados pessoais e endereço: pela doadora (UC02) ou pela equipe (UC15). CPF e data de
+ * nascimento só a equipe altera; para a doadora eles aparecem bloqueados (e a API recusaria com 403).
  * Se o endereço mudar, a API recalcula a distância até o BLH (RF26).
  */
-export function EditarDadosScreen(_props: PropsTela<'EditarDados'>) {
+export function EditarDadosScreen({ route }: PropsTela<'EditarDados'>) {
   const { usuario, atualizarUsuario } = useSessao();
-  const id = usuario!.id;
+  const id = route.params.doadoraId;
+  const ehEquipe = usuario?.perfil === 'equipe';
   const { dados: doadora, erro, carregando, recarregar } = useCarregar(() => buscarDoadora(id));
 
   const [voce, setVoce] = useState<EstadoVoce | null>(null);
@@ -70,10 +71,11 @@ export function EditarDadosScreen(_props: PropsTela<'EditarDados'>) {
     setErroSalvar(null);
     setSalvando(true);
     try {
-      // CPF e data de nascimento ficam de fora: a doadora não pode alterá-los.
-      const { cpf: _cpf, dataNascimento: _nascimento, ...dadosPessoais } = voceParaApi(voce);
-      const atualizada = await atualizarDoadora(id, { ...dadosPessoais, ...moradiaParaApi(moradia) });
-      atualizarUsuario({ nome: atualizada.nome, email: atualizada.email, telefone: atualizada.telefone });
+      // CPF e data de nascimento só vão quando quem edita é a equipe (a API recusaria da doadora).
+      const { cpf, dataNascimento, ...dadosPessoais } = voceParaApi(voce);
+      const atualizada = await atualizarDoadora(id, { ...dadosPessoais, ...moradiaParaApi(moradia), ...(ehEquipe ? { cpf, dataNascimento } : {}) });
+      // Se a doadora editou o próprio cadastro, atualiza o nome/e-mail mostrados no app.
+      if (id === usuario?.id) atualizarUsuario({ nome: atualizada.nome, email: atualizada.email, telefone: atualizada.telefone });
       setAlterado(false);
       // Fica na tela e confirma, em vez de voltar em silêncio: a pessoa VÊ que salvou.
       setSalvo(atualizada.distanciaKmBlh === null && atualizada.endereco
@@ -90,7 +92,7 @@ export function EditarDadosScreen(_props: PropsTela<'EditarDados'>) {
     <Tela rodape={<Botao titulo="Salvar alterações" aoPressionar={salvar} carregando={salvando} />}>
       {erroSalvar && <Mensagem texto={erroSalvar} />}
       {salvo && !alterado && <Mensagem tipo="sucesso" texto={salvo} />}
-      <FormVoce valores={voce} alterar={alterador(setVoce)} erros={erros} identidadeEditavel={false} />
+      <FormVoce valores={voce} alterar={alterador(setVoce)} erros={erros} identidadeEditavel={ehEquipe} />
       <FormMoradia valores={moradia} alterar={alterador(setMoradia)} erros={erros} />
     </Tela>
   );

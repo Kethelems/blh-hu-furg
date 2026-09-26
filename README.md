@@ -58,8 +58,8 @@ npx expo start
 
 - [x] Fundação: schema completo do modelo relacional, tratamento de erros padronizado, validação global, Swagger
 - [x] Autenticação: cadastro de doadora, login por e-mail ou CPF, sessão com JWT, tela de login
-- [ ] Doadora: cadastro completo e gestão (em andamento: API completa e telas da doadora prontas; faltam as telas da equipe)
-- [ ] Documentos e aptidão
+- [x] Doadora: autocadastro em etapas, cadastro presencial pela equipe, edição, saúde, bebês, inativar/reativar, lista e detalhe para a equipe
+- [x] Documentos e aptidão: envio de fotos/PDF, análise pela equipe, definição de aptidão com matrícula e mensagem de motivo
 - [ ] Coletas
 - [ ] Orientações e comunicação
 - [ ] Indicadores

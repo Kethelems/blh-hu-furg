@@ -8,12 +8,16 @@ import { Rotas } from './src/navegacao';
 import { BebeScreen } from './src/screens/BebeScreen';
 import { BebesScreen } from './src/screens/BebesScreen';
 import { BoasVindasScreen } from './src/screens/BoasVindasScreen';
-import { CadastroScreen } from './src/screens/CadastroScreen';
+import { CadastrarDoadoraScreen, CadastroScreen } from './src/screens/CadastroScreen';
+import { DoadoraDetalheScreen } from './src/screens/DoadoraDetalheScreen';
+import { DoadorasScreen } from './src/screens/DoadorasScreen';
+import { DocumentosScreen } from './src/screens/DocumentosScreen';
 import { EditarDadosScreen } from './src/screens/EditarDadosScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { MeuCadastroScreen } from './src/screens/MeuCadastroScreen';
 import { SaudeScreen } from './src/screens/SaudeScreen';
+import { VerDocumentoScreen } from './src/screens/VerDocumentoScreen';
 import { ErroApi, definirAoEncerrarSessao } from './src/services/api';
 import { buscarUsuarioLogado, sair } from './src/services/sessao';
 import { SessaoProvider, useSessao } from './src/sessao/SessaoContext';
@@ -114,6 +118,16 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
             <Pilha.Screen name="Saude" component={SaudeScreen} options={{ title: 'Dados de saúde' }} />
             <Pilha.Screen name="Bebes" component={BebesScreen} options={{ title: 'Bebês' }} />
             <Pilha.Screen name="Bebe" component={BebeScreen} options={({ route }) => ({ title: route.params.lactente ? 'Editar bebê' : 'Adicionar bebê' })} />
+            <Pilha.Screen name="Documentos" component={DocumentosScreen} options={{ title: 'Documentos e exames' }} />
+            <Pilha.Screen name="VerDocumento" component={VerDocumentoScreen} options={{ title: 'Documento' }} />
+            {/* Telas só da equipe: para a doadora, elas nem existem na navegação (e a API também recusaria). */}
+            {usuario.perfil === 'equipe' && (
+              <>
+                <Pilha.Screen name="Doadoras" component={DoadorasScreen} options={{ title: 'Doadoras' }} />
+                <Pilha.Screen name="DoadoraDetalhe" component={DoadoraDetalheScreen} options={{ title: 'Cadastro da doadora' }} />
+                <Pilha.Screen name="CadastrarDoadora" component={CadastrarDoadoraScreen} options={{ title: 'Cadastrar doadora' }} />
+              </>
+            )}
           </>
         )}
       </Pilha.Navigator>

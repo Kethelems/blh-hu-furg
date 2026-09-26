@@ -7,12 +7,10 @@ import { FormBebe } from '../formularios/Formularios';
 import { mensagemDeErro, useAvisoAoSair } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { adicionarLactente, atualizarLactente } from '../services/doadoras';
-import { useSessao } from '../sessao/SessaoContext';
 
 /** Adicionar ou editar um bebê. O bebê a editar vem da lista (não precisa buscar de novo). */
 export function BebeScreen({ navigation, route }: PropsTela<'Bebe'>) {
-  const { usuario } = useSessao();
-  const existente = route.params.lactente;
+  const { doadoraId, lactente: existente } = route.params;
   const [bebe, setBebe] = useState<EstadoBebe>(existente ? bebeDeLactente(existente) : bebeVazio());
   const [erros, setErros] = useState<Erros<EstadoBebe>>({});
   const [alterado, setAlterado] = useState(false);
@@ -35,8 +33,8 @@ export function BebeScreen({ navigation, route }: PropsTela<'Bebe'>) {
     setSalvando(true);
     try {
       const dados = bebeParaApi(bebe);
-      if (existente) await atualizarLactente(usuario!.id, existente.id, dados);
-      else await adicionarLactente(usuario!.id, dados);
+      if (existente) await atualizarLactente(doadoraId, existente.id, dados);
+      else await adicionarLactente(doadoraId, dados);
       setAlterado(false);
       navigation.goBack();
     } catch (e) {

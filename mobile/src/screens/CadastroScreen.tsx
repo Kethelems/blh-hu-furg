@@ -27,6 +27,7 @@ import { FormBebe, FormMoradia, FormSaude, FormVoce, Secao } from '../formulario
 import { mensagemDeErro, useAvisoAoSair } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { ErroApi } from '../services/api';
+import { cadastrarDoadora } from '../services/doadoras';
 import { cadastrar } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores } from '../theme';
@@ -44,6 +45,32 @@ const ETAPAS = ['Você', 'Moradia', 'Saúde', 'Bebê'] as const;
  */
 export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
   const { entrou } = useSessao();
+  return <AssistenteCadastro modo="doadora" enviarFicha={async (ficha) => entrou(await cadastrar(ficha))} />;
+}
+
+/**
+ * Cadastro presencial pela equipe (UC08/RF09): a MESMA ficha, sem senha, para a doadora que não
+ * tem acesso ao app. Ao terminar, abre o detalhe da doadora criada (para seguir com documentos e aptidão).
+ */
+export function CadastrarDoadoraScreen({ navigation }: PropsTela<'CadastrarDoadora'>) {
+  return (
+    <AssistenteCadastro
+      modo="equipe"
+      enviarFicha={async (ficha) => {
+        const doadora = await cadastrarDoadora(ficha);
+        navigation.replace('DoadoraDetalhe', { doadoraId: doadora.id });
+      }}
+    />
+  );
+}
+
+interface PropsAssistente {
+  modo: 'doadora' | 'equipe';
+  enviarFicha: (ficha: Record<string, unknown>) => Promise<void>;
+}
+
+function AssistenteCadastro({ modo, enviarFicha }: PropsAssistente) {
+  const comSenha = modo === 'doadora';
   const [etapa, setEtapa] = useState(0);
   const [voce, setVoce] = useState(voceVazio);
   const [senha, setSenha] = useState({ senha: '', confirmacao: '' });
@@ -72,9 +99,12 @@ export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
     let encontrados: Record<string, string | undefined> = {};
     if (indice === 0) {
       encontrados = { ...validarVoce(voce) };
-      if (senha.senha.length < 8) encontrados.senha = 'A senha deve ter pelo menos 8 caracteres.';
-      else if (senha.senha.length > 72) encontrados.senha = 'A senha deve ter no máximo 72 caracteres.';
-      if (senha.confirmacao !== senha.senha) encontrados.confirmacao = 'As senhas não conferem.';
+      // Senha só no autocadastro; no cadastro pela equipe ela cria a própria senha depois.
+      if (comSenha) {
+        if (senha.senha.length < 8) encontrados.senha = 'A senha deve ter pelo menos 8 caracteres.';
+        else if (senha.senha.length > 72) encontrados.senha = 'A senha deve ter no máximo 72 caracteres.';
+        if (senha.confirmacao !== senha.senha) encontrados.confirmacao = 'As senhas não conferem.';
+      }
     }
     if (indice === 1) encontrados = { ...validarMoradia(moradia) };
     if (indice === 2) encontrados = { ...validarSaude(saude) };
@@ -98,16 +128,16 @@ export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
     setEnviando(true);
     try {
       const bebesPreenchidos = bebes.filter((b) => !bebeEstaVazio(b));
-      const usuario = await cadastrar({
+      setEnviado(true); // antes do envio: ao concluir, a tela é trocada sem perguntar "descartar?"
+      await enviarFicha({
         ...voceParaApi(voce),
         ...moradiaParaApi(moradia),
-        senha: senha.senha,
+        ...(comSenha ? { senha: senha.senha } : {}),
         ...(saudeEstaVazia(saude) ? {} : { historicoSaude: saudeParaApi(saude) }),
         ...(bebesPreenchidos.length ? { lactentes: bebesPreenchidos.map(bebeParaApi) } : {}),
       });
-      setEnviado(true);
-      entrou(usuario); // o App troca para as telas de quem está logado
     } catch (e) {
+      setEnviado(false);
       setErroEnvio(mensagemDeErro(e));
       // E-mail ou CPF já cadastrado: volta para a etapa em que esses campos estão.
       if (e instanceof ErroApi && e.status === 409) setEtapa(0);
@@ -122,7 +152,7 @@ export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
       rodape={
         <>
           {ultimaEtapa ? (
-            <Botao titulo="Enviar cadastro" aoPressionar={enviar} carregando={enviando} />
+            <Botao titulo={comSenha ? 'Enviar cadastro' : 'Salvar cadastro'} aoPressionar={enviar} carregando={enviando} />
           ) : (
             <Botao titulo="Continuar" aoPressionar={avancar} />
           )}
@@ -144,9 +174,13 @@ export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
       {etapa === 0 && (
         <>
           <FormVoce valores={voce} alterar={alterador(setVoce)} erros={erros} identidadeEditavel />
+          {comSenha && (
+          <>
           <Secao titulo="Acesso ao app" />
           <Campo rotulo="Criar senha" obrigatorio value={senha.senha} onChangeText={(t) => alterador(setSenha)('senha', t)} erro={erros.senha} secureTextEntry autoComplete="new-password" placeholder="mínimo 8 caracteres" />
           <Campo rotulo="Confirmar senha" obrigatorio value={senha.confirmacao} onChangeText={(t) => alterador(setSenha)('confirmacao', t)} erro={erros.confirmacao} secureTextEntry autoComplete="new-password" placeholder="repita a senha" />
+          </>
+          )}
         </>
       )}
 
@@ -183,7 +217,14 @@ export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
           <Pressable onPress={() => setBebes((lista) => [...lista, bebeVazio()])} accessibilityRole="button">
             <Text style={estilos.link}>+ Adicionar outro bebê (gemelar)</Text>
           </Pressable>
-          <Mensagem tipo="info" texto="Depois de enviar, a equipe do BLH analisa seu cadastro. O envio de documentos e exames chega numa próxima etapa do app." />
+          <Mensagem
+            tipo="info"
+            texto={
+              comSenha
+                ? 'Depois de enviar, envie seus documentos e exames em "Meu cadastro". A equipe do BLH analisa e avisa quando sua aptidão for definida.'
+                : 'Depois de salvar, você pode anexar os documentos e definir a aptidão no detalhe da doadora. Ela fica sem senha: o "Primeiro acesso" para criar a senha ainda vai ser implementado.'
+            }
+          />
         </>
       )}
     </Tela>

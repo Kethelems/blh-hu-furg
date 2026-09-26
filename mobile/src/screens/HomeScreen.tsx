@@ -1,20 +1,34 @@
-import { useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { Mensagem } from '../componentes/Mensagem';
 import { Tela } from '../componentes/Tela';
 import { PropsTela } from '../navegacao';
+import { buscarUsuarioLogado } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { TEXTO_APTIDAO } from '../tipos';
 
 /**
- * Início PROVISÓRIO. Para a doadora: situação do cadastro e acesso ao "Meu cadastro".
+ * Início PROVISÓRIO. Doadora: situação do cadastro, "Meu cadastro" e documentos.
+ * Equipe: gestão de doadoras e cadastro presencial.
  * As Homes completas (doadora e equipe) chegam com os próximos módulos.
  */
 export function HomeScreen({ navigation }: PropsTela<'Inicio'>) {
-  const { usuario, encerrar } = useSessao();
+  const { usuario, encerrar, atualizarUsuario } = useSessao();
   const [saindo, setSaindo] = useState(false);
+
+  // Atualiza a situação sempre que a Home volta a aparecer: se a equipe aprovou o cadastro
+  // enquanto isso, a doadora vê "Apta" e a matrícula sem precisar sair e entrar de novo.
+  // Falha aqui não atrapalha a tela (mostra o último dado conhecido); sessão caída é tratada no api.ts.
+  useFocusEffect(
+    useCallback(() => {
+      buscarUsuarioLogado()
+        .then((atual) => atual && atualizarUsuario(atual))
+        .catch(() => undefined);
+    }, [atualizarUsuario]),
+  );
   if (!usuario) return null;
 
   const primeiroNome = usuario.nome.split(' ')[0];
@@ -48,12 +62,18 @@ export function HomeScreen({ navigation }: PropsTela<'Inicio'>) {
           {doadora.statusAptidao === 'pendente' && (
             <Mensagem tipo="info" texto="A equipe do BLH vai analisar seu cadastro e avisar quando sua aptidão for definida." />
           )}
-          <Botao titulo="Meu cadastro" aoPressionar={() => navigation.navigate('MeuCadastro')} />
+          <View style={estilos.botoes}>
+            <Botao titulo="Meu cadastro" aoPressionar={() => navigation.navigate('MeuCadastro')} />
+            <Botao titulo="Documentos e exames" variante="secundario" aoPressionar={() => navigation.navigate('Documentos', { doadoraId: usuario.id })} />
+          </View>
         </>
       )}
 
       {usuario.perfil === 'equipe' && (
-        <Mensagem tipo="info" texto="As telas da equipe (gestão de doadoras) chegam na próxima etapa." />
+        <View style={estilos.botoes}>
+          <Botao titulo="Doadoras" aoPressionar={() => navigation.navigate('Doadoras')} />
+          <Botao titulo="Cadastrar doadora" variante="secundario" aoPressionar={() => navigation.navigate('CadastrarDoadora')} />
+        </View>
       )}
     </Tela>
   );
@@ -66,4 +86,5 @@ const estilos = StyleSheet.create({
   rotulo: { fontSize: 12, color: cores.tintaSuave },
   status: { fontSize: 20, fontWeight: '600', color: cores.rosaForte, marginTop: 4 },
   detalhe: { fontSize: 14, color: cores.tinta, marginTop: 6 },
+  botoes: { gap: 10 },
 });

@@ -7,7 +7,19 @@
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-status-bar",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O app precisa acessar suas fotos para você enviar documentos e exames ao BLH.",
+          "cameraPermission": "O app precisa da câmera para você fotografar documentos e exames para o BLH."
+        }
+      ],
+      [
+        "expo-document-picker",
+        {}
+      ]
     ]
   }
 }

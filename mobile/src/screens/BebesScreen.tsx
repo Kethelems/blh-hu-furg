@@ -5,19 +5,18 @@ import { isoParaDataBr } from '../formularios/conversores';
 import { useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { listarLactentes } from '../services/doadoras';
-import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 
-/** Lista dos bebês da doadora. Lista vazia mostra uma mensagem, e não uma tela em branco. */
-export function BebesScreen({ navigation }: PropsTela<'Bebes'>) {
-  const { usuario } = useSessao();
-  const { dados: bebes, erro, carregando, recarregar } = useCarregar(() => listarLactentes(usuario!.id));
+/** Lista dos bebês da doadora (a própria ou, para a equipe, qualquer uma). Lista vazia mostra uma mensagem, e não uma tela em branco. */
+export function BebesScreen({ navigation, route }: PropsTela<'Bebes'>) {
+  const { doadoraId } = route.params;
+  const { dados: bebes, erro, carregando, recarregar } = useCarregar(() => listarLactentes(doadoraId));
 
   if (carregando && !bebes) return <Carregando />;
   if (erro && !bebes) return <ErroAoCarregar mensagem={erro} aoTentarDeNovo={recarregar} />;
 
   return (
-    <Tela rodape={<Botao titulo="Adicionar bebê" aoPressionar={() => navigation.navigate('Bebe', {})} />}>
+    <Tela rodape={<Botao titulo="Adicionar bebê" aoPressionar={() => navigation.navigate('Bebe', { doadoraId })} />}>
       {bebes?.length === 0 && (
         <View style={estilos.vazio}>
           <Text style={estilos.vazioTitulo}>Nenhum bebê cadastrado</Text>
@@ -27,7 +26,7 @@ export function BebesScreen({ navigation }: PropsTela<'Bebes'>) {
       {bebes?.map((bebe) => (
         <Pressable
           key={bebe.id}
-          onPress={() => navigation.navigate('Bebe', { lactente: bebe })}
+          onPress={() => navigation.navigate('Bebe', { doadoraId, lactente: bebe })}
           style={({ pressed }) => [estilos.item, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
           accessibilityLabel={`Editar ${bebe.nome ?? 'bebê sem nome'}`}

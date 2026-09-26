@@ -7,15 +7,13 @@ import { FormSaude } from '../formularios/Formularios';
 import { mensagemDeErro, useAvisoAoSair, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { buscarHistorico, salvarHistorico } from '../services/doadoras';
-import { useSessao } from '../sessao/SessaoContext';
 
 /**
- * Dados de saúde da própria doadora (rota separada do cadastro, dado sensível).
+ * Dados de saúde da doadora (rota separada do cadastro, dado sensível). A própria doadora ou a equipe.
  * Se ainda não preencheu, a tela abre vazia com um aviso, em vez de dar erro.
  */
-export function SaudeScreen(_props: PropsTela<'Saude'>) {
-  const { usuario } = useSessao();
-  const id = usuario!.id;
+export function SaudeScreen({ route }: PropsTela<'Saude'>) {
+  const id = route.params.doadoraId;
   const { dados: historico, erro, carregando, recarregar } = useCarregar(() => buscarHistorico(id));
 
   const [saude, setSaude] = useState<EstadoSaude | null>(null);
