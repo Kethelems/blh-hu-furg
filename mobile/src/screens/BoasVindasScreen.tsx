@@ -48,7 +48,7 @@ export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {
         </Text>
 
         <View style={estilos.botoes}>
-          <Botao titulo="Começar" aoPressionar={() => navigation.navigate('Login')} />
+          <Botao titulo="Já sou doadora" aoPressionar={() => navigation.navigate('Login')} />
           <Botao titulo="Quero ser doadora" variante="secundario" aoPressionar={() => navigation.navigate('Cadastro')} />
         </View>
 
