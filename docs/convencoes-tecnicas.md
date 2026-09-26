@@ -97,3 +97,17 @@ Mensagens de erro sempre em português, claras para quem vai usar o app (doadora
 
 - Jest para testes unitários de Service (regra de negócio) e testes de integração dos Controllers principais.
 - Todo módulo novo inclui pelo menos: 1 teste de caminho feliz, 1 teste de validação (dado inválido → 400), 1 teste de regra de negócio (violação → 409/422), 1 teste de permissão (perfil errado → 403).
+
+## Plataformas (RNF01)
+
+- Mesma base de código React Native + Expo para Android, iOS e web (Expo for Web).
+- A interface da **equipe** também roda no **navegador** (PC do BLH), com layout adaptado a telas maiores. A interface da **doadora** é só para celular: no navegador, a entrada é direto pelo acesso da equipe.
+- No navegador, o token fica só enquanto a aba estiver aberta (`sessionStorage`): a conta da equipe é compartilhada e os PCs são do hospital.
+- Toda tela nova da equipe deve funcionar no celular **e** no navegador (confirmações, envio de arquivos e layout).
+- A mesma conta da equipe pode estar logada em vários aparelhos ao mesmo tempo (cada login gera um token independente).
+
+## Limite de tentativas
+
+- Login: 10 tentativas por minuto por IP + conta, bloqueio de 1 minuto (brando porque a conta da equipe é compartilhada e os PCs do hospital saem pelo mesmo IP).
+- Primeiro acesso (criar senha por CPF + nascimento): 5 por minuto por IP + CPF, bloqueio de 5 minutos.
+- Cadastro: 10 por minuto por IP. Resposta 429 com mensagem em português.

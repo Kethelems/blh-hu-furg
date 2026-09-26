@@ -61,15 +61,18 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK) // login não cria recurso, então 200 e não o 201 padrão do POST
-  // 5 tentativas por minuto para a mesma conta a partir do mesmo IP; passou disso, bloqueio de 5 min.
-  // Somado ao custo do bcrypt, torna inviável adivinhar uma senha por tentativa e erro.
+  // 10 tentativas por minuto para a mesma conta a partir do mesmo IP; passou disso, bloqueio de 1 min.
+  // Mais brando que o do primeiro acesso porque a conta da EQUIPE é compartilhada e os PCs do
+  // hospital saem pelo mesmo IP: um erro de digitação não pode travar a equipe inteira por muito
+  // tempo. Ainda assim, adivinhar a senha fica inviável (no máximo ~14 mil tentativas por dia,
+  // cada uma custando o bcrypt, contra as combinações de uma senha de 8+ caracteres).
   @UseGuards(LimiteTentativasGuard)
-  @Throttle({ default: { limit: 5, ttl: UM_MINUTO, blockDuration: 5 * UM_MINUTO } })
+  @Throttle({ default: { limit: 10, ttl: UM_MINUTO, blockDuration: UM_MINUTO } })
   @ApiOperation({ summary: 'Entrar com e-mail ou CPF e senha' })
   @ApiOkResponse({ ...emData(SessaoDto) })
   @ApiUnauthorizedResponse({ type: RespostaErro, description: 'E-mail/CPF ou senha incorretos.' })
   @ApiForbiddenResponse({ type: RespostaErro, description: 'Cadastro da doadora está inativo (arquivado).' })
-  @ApiResponse({ status: 429, type: RespostaErro, description: 'Muitas tentativas. Aguarde alguns minutos.' })
+  @ApiResponse({ status: 429, type: RespostaErro, description: 'Muitas tentativas. Aguarde um minuto.' })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }

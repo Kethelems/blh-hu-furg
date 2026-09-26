@@ -163,11 +163,11 @@ describe('Rotas /auth (integração)', () => {
     expect((await me.json()).message).toContain('cadastro está inativo');
   });
 
-  it('6ª tentativa de login seguida na mesma conta → 429; outra conta no mesmo IP continua liberada', async () => {
+  it('11ª tentativa de login seguida na mesma conta → 429; outra conta no mesmo IP continua liberada', async () => {
     prisma.usuario.findUnique.mockResolvedValue(null);
     const tentar = (conta: string) => post('/auth/login', { emailOuCpf: conta, senha: 'chute12345' });
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 10; i++) {
       expect((await tentar('alvo@email.com')).status).toBe(401);
     }
     const bloqueada = await tentar('ALVO@email.com'); // maiúsculas contam como a mesma conta
