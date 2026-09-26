@@ -1,8 +1,12 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
+import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Mensagem } from '../componentes/Mensagem';
+import { SeloSituacao } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
+import { isoParaDataBr } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { arquivarDoadora, buscarDoadora } from '../services/doadoras';
@@ -11,12 +15,16 @@ import { cores, raio } from '../theme';
 import { TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
 import { fontes } from '../tipografia';
 
-/** "Meu cadastro" (UC02): resumo, atalhos para editar cada parte e o pedido de inativação (RF28). */
+/**
+ * "Meu cadastro" (UC02), no visual da tela "Perfil" do protótipo: cartão de destaque rosa,
+ * "Seus dados" em linhas com ícone, validade dos exames e o pedido de inativação (RF28).
+ */
 export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
   const { usuario, encerrar } = useSessao();
   const id = usuario!.id;
   const { dados: doadora, erro, carregando, recarregar } = useCarregar(() => buscarDoadora(id));
   const [inativando, setInativando] = useState(false);
+  const [saindo, setSaindo] = useState(false);
   const [erroInativar, setErroInativar] = useState<string | null>(null);
 
   if (carregando && !doadora) return <Carregando />;
@@ -47,72 +55,75 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
     }
   }
 
-  const endereco = [doadora.endereco, doadora.bairro, doadora.cidade].filter(Boolean).join(' — ');
+  const endereco = [doadora.endereco, doadora.bairro].filter(Boolean).join(' — ');
+  const distancia = doadora.distanciaKmBlh !== null ? `${String(doadora.distanciaKmBlh).replace('.', ',')} km do HU-FURG` : 'distância não calculada';
 
   return (
     <Tela>
-      <View style={estilos.cartao}>
-        <Linha rotulo="Matrícula" valor={doadora.matricula ?? 'Aguardando aprovação da equipe'} />
-        <Linha rotulo="Cadastro" valor={TEXTO_CADASTRO[doadora.statusCadastro]} />
-        <Linha rotulo="Aptidão" valor={TEXTO_APTIDAO[doadora.statusAptidao]} />
-        <Linha rotulo="Endereço de coleta" valor={endereco || 'Não informado'} />
-        <Linha
-          rotulo="Distância até o HU-FURG"
-          valor={doadora.distanciaKmBlh !== null ? `${String(doadora.distanciaKmBlh).replace('.', ',')} km` : 'Não calculada (confira o endereço)'}
-        />
-      </View>
+      {/* Cartão de destaque do protótipo (.hero-rose): degradê rosa, inicial, nome e situação */}
+      <LinearGradient colors={[cores.rosa, cores.rosaMedio]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={estilos.destaque}>
+        <View style={estilos.inicial}>
+          <Text style={estilos.textoInicial}>{doadora.nome.charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={estilos.nome}>{doadora.nome}</Text>
+          <Text style={estilos.subtitulo}>Doadora{doadora.cidade ? ` · ${doadora.cidade}` : ''}</Text>
+          <SeloSituacao statusCadastro={doadora.statusCadastro} statusAptidao={doadora.statusAptidao} />
+        </View>
+      </LinearGradient>
 
-      <Atalho titulo="Dados pessoais e endereço" descricao="Nome, contato, endereço, moradia" aoPressionar={() => navigation.navigate('EditarDados', { doadoraId: id })} />
-      <Atalho titulo="Dados de saúde" descricao="História obstétrica, hábitos e exames do pré-natal" aoPressionar={() => navigation.navigate('Saude', { doadoraId: id })} />
-      <Atalho titulo="Bebês" descricao="Ficha de lactente" aoPressionar={() => navigation.navigate('Bebes', { doadoraId: id })} />
-      <Atalho titulo="Documentos e exames" descricao="Carteira de gestante e exames para a validação" aoPressionar={() => navigation.navigate('Documentos', { doadoraId: id })} />
+      <Text style={estilos.secao}>Seus dados</Text>
+      <GrupoLista>
+        <ItemLista icone="location-outline" titulo="Endereço de coleta" descricao={endereco ? `${endereco} · ${distancia}` : 'Não informado'} aoPressionar={() => navigation.navigate('EditarDados', { doadoraId: id })} />
+        <ItemLista icone="create-outline" titulo="Dados pessoais" descricao="Nome, contato, documentos e moradia" aoPressionar={() => navigation.navigate('EditarDados', { doadoraId: id })} />
+        <ItemLista icone="heart-outline" titulo="Dados de saúde" descricao="História obstétrica, hábitos e exames do pré-natal" aoPressionar={() => navigation.navigate('Saude', { doadoraId: id })} />
+        <ItemLista icone="happy-outline" titulo="Bebês" descricao="Ficha de lactente" aoPressionar={() => navigation.navigate('Bebes', { doadoraId: id })} />
+        <ItemLista icone="document-text-outline" titulo="Documentos e exames" descricao="Carteira de gestante e exames para a validação" aoPressionar={() => navigation.navigate('Documentos', { doadoraId: id })} />
+        <ItemLista
+          icone="shield-checkmark-outline"
+          titulo="Cadastro no BLH"
+          descricao={`${doadora.matricula ? `Matrícula ${doadora.matricula}` : 'Matrícula: aguardando aprovação'} · ${TEXTO_CADASTRO[doadora.statusCadastro]} · ${TEXTO_APTIDAO[doadora.statusAptidao]}`}
+          ultimo
+        />
+      </GrupoLista>
+
+      {doadora.dataValidadeExames ? (
+        <Mensagem
+          tipo="info"
+          texto={`Exames válidos até ${isoParaDataBr(doadora.dataValidadeExames)}. A cada 6 meses é preciso reenviar exames atualizados para continuar apta a doar.`}
+        />
+      ) : (
+        <Mensagem tipo="info" texto="Seus exames ainda não foram validados. Envie a carteira de gestante e os exames em “Documentos e exames”." />
+      )}
 
       {erroInativar && <Mensagem texto={erroInativar} />}
-      <View style={estilos.inativar}>
-        <Botao titulo="Não quero mais ser doadora" variante="perigo" aoPressionar={confirmarInativacao} carregando={inativando} />
+      <View style={estilos.acoes}>
+        <Botao
+          titulo="Sair da conta"
+          variante="secundario"
+          carregando={saindo}
+          aoPressionar={async () => {
+            setSaindo(true);
+            await encerrar();
+          }}
+        />
+        {/* Link discreto, como no protótipo; a confirmação explica o que acontece antes de inativar. */}
+        <Pressable onPress={confirmarInativacao} disabled={inativando} style={estilos.inativar} accessibilityRole="button">
+          {inativando ? <ActivityIndicator color={cores.rosaForte} /> : <Text style={estilos.textoInativar}>Não quero mais ser doadora</Text>}
+        </Pressable>
       </View>
     </Tela>
   );
 }
 
-function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
-  return (
-    <View style={estilos.linha}>
-      <Text style={estilos.rotulo}>{rotulo}</Text>
-      <Text style={estilos.valor}>{valor}</Text>
-    </View>
-  );
-}
-
-function Atalho({ titulo, descricao, aoPressionar }: { titulo: string; descricao: string; aoPressionar: () => void }) {
-  return (
-    <Pressable onPress={aoPressionar} style={({ pressed }) => [estilos.atalho, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={titulo}>
-      <View style={{ flex: 1 }}>
-        <Text style={estilos.atalhoTitulo}>{titulo}</Text>
-        <Text style={estilos.atalhoDescricao}>{descricao}</Text>
-      </View>
-      <Text style={estilos.seta}>›</Text>
-    </Pressable>
-  );
-}
-
 const estilos = StyleSheet.create({
-  cartao: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 16, marginBottom: 16 },
-  linha: { paddingVertical: 6 },
-  rotulo: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave },
-  valor: { fontFamily: fontes.texto, fontSize: 15, color: cores.tinta, marginTop: 2 },
-  atalho: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: cores.branco,
-    borderRadius: raio.pequeno,
-    borderWidth: 1,
-    borderColor: cores.borda,
-    padding: 16,
-    marginBottom: 10,
-  },
-  atalhoTitulo: { fontSize: 15, fontFamily: fontes.semiNegrito, color: cores.tinta },
-  atalhoDescricao: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
-  seta: { fontFamily: fontes.texto, fontSize: 24, color: cores.tintaSuave, marginLeft: 8 },
-  inativar: { marginTop: 24 },
+  destaque: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: raio.grande, padding: 20, marginBottom: 8 },
+  inicial: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.28)', alignItems: 'center', justifyContent: 'center' },
+  textoInicial: { fontFamily: fontes.negrito, fontSize: 22, color: cores.branco },
+  nome: { fontFamily: fontes.titulo, fontSize: 20, color: cores.branco },
+  subtitulo: { fontFamily: fontes.texto, fontSize: 13, color: cores.branco, opacity: 0.9 },
+  secao: { fontFamily: fontes.titulo, fontSize: 17, color: cores.tinta, marginTop: 16, marginBottom: 8 },
+  acoes: { marginTop: 16, gap: 4 },
+  inativar: { alignItems: 'center', paddingVertical: 14, minHeight: 48, justifyContent: 'center' },
+  textoInativar: { fontFamily: fontes.semiNegrito, fontSize: 14, color: cores.rosaForte },
 });

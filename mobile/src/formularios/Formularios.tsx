@@ -1,5 +1,7 @@
 import { StyleSheet, Text } from 'react-native';
 import { Campo } from '../componentes/Campo';
+import { LadoALado } from '../componentes/LadoALado';
+import { Mensagem } from '../componentes/Mensagem';
 import { Opcoes, SimNao } from '../componentes/Opcoes';
 import { cores } from '../theme';
 import {
@@ -40,6 +42,7 @@ export function FormVoce({ valores: v, alterar, erros, identidadeEditavel }: Pro
       <Secao titulo="Identificação" />
       <Campo rotulo="Nome completo" obrigatorio value={v.nome} onChangeText={(t) => alterar('nome', t)} erro={erros.nome} autoComplete="name" placeholder="Maria Eduarda Lima" />
       <Campo rotulo="E-mail" obrigatorio value={v.email} onChangeText={(t) => alterar('email', t)} erro={erros.email} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="maria@email.com" />
+      <LadoALado>
       <Campo
         rotulo="CPF"
         obrigatorio
@@ -61,6 +64,7 @@ export function FormVoce({ valores: v, alterar, erros, identidadeEditavel }: Pro
         placeholder="dd/mm/aaaa"
         editable={identidadeEditavel}
       />
+      </LadoALado>
       <Campo rotulo="Telefone" value={v.telefone} onChangeText={(t) => alterar('telefone', mascaraTelefone(t))} erro={erros.telefone} keyboardType="phone-pad" placeholder="(53) 90000-0000" />
       <Campo rotulo="Nome da mãe (filiação)" value={v.nomeMae} onChangeText={(t) => alterar('nomeMae', t)} />
       <Campo rotulo="Prontuário" value={v.prontuario} onChangeText={(t) => alterar('prontuario', t)} placeholder="ex: 000123" />
@@ -68,8 +72,10 @@ export function FormVoce({ valores: v, alterar, erros, identidadeEditavel }: Pro
       <Opcoes rotulo="Cor/raça" opcoes={CORES_RACA} valor={v.corRaca} aoMudar={(x) => alterar('corRaca', x)} />
       <Opcoes rotulo="Estado civil" opcoes={ESTADOS_CIVIS} valor={v.estadoCivil} aoMudar={(x) => alterar('estadoCivil', x)} />
       <Opcoes rotulo="Escolaridade" opcoes={ESCOLARIDADES} valor={v.escolaridade} aoMudar={(x) => alterar('escolaridade', x)} />
-      <Campo rotulo="Profissão" value={v.profissao} onChangeText={(t) => alterar('profissao', t)} />
-      <Campo rotulo="Naturalidade" value={v.naturalidade} onChangeText={(t) => alterar('naturalidade', t)} placeholder="Cidade/UF" />
+      <LadoALado>
+        <Campo rotulo="Profissão" value={v.profissao} onChangeText={(t) => alterar('profissao', t)} />
+        <Campo rotulo="Naturalidade" value={v.naturalidade} onChangeText={(t) => alterar('naturalidade', t)} placeholder="Cidade/UF" />
+      </LadoALado>
       <SimNao rotulo="Já doou no BLH/HU antes?" valor={v.jaDoouAntes} aoMudar={(x) => alterar('jaDoouAntes', x)} />
       {v.jaDoouAntes && (
         <Campo rotulo="Em qual data?" value={v.dataDoacaoAnterior} onChangeText={(t) => alterar('dataDoacaoAnterior', mascaraData(t))} erro={erros.dataDoacaoAnterior} keyboardType="number-pad" placeholder="dd/mm/aaaa" />
@@ -86,16 +92,13 @@ export function FormMoradia({ valores: m, alterar, erros }: PropsFormulario<Esta
       <Secao titulo="Endereço para coleta domiciliar" />
       <Campo rotulo="CEP" value={m.cep} onChangeText={(t) => alterar('cep', mascaraCep(t))} erro={erros.cep} keyboardType="number-pad" placeholder="96200-000" />
       <Campo rotulo="Endereço" value={m.endereco} onChangeText={(t) => alterar('endereco', t)} placeholder="Rua General Osório, 320" autoComplete="street-address" />
-      <Campo rotulo="Bairro" value={m.bairro} onChangeText={(t) => alterar('bairro', t)} placeholder="Centro" />
-      <Campo rotulo="Complemento" value={m.complemento} onChangeText={(t) => alterar('complemento', t)} placeholder="Apto 402" />
+      <LadoALado>
+        <Campo rotulo="Bairro" value={m.bairro} onChangeText={(t) => alterar('bairro', t)} placeholder="Centro" />
+        <Campo rotulo="Complemento" value={m.complemento} onChangeText={(t) => alterar('complemento', t)} placeholder="Apto 402" />
+      </LadoALado>
       <Opcoes rotulo="Cidade" opcoes={CIDADES} valor={m.cidade} aoMudar={(x) => alterar('cidade', x)} />
-      <Campo
-        rotulo="Ponto de referência"
-        value={m.pontoReferencia}
-        onChangeText={(t) => alterar('pontoReferencia', t)}
-        placeholder="Ex: perto do mercado X"
-        dica="A distância até o HU-FURG é calculada automaticamente a partir do endereço quando você salvar."
-      />
+      <Campo rotulo="Ponto de referência" value={m.pontoReferencia} onChangeText={(t) => alterar('pontoReferencia', t)} placeholder="Ex: perto do mercado X" />
+      <Mensagem tipo="info" texto="A distância até o HU-FURG é calculada automaticamente a partir deste endereço quando você salvar (não precisa preencher)." />
 
       <Secao titulo="Condições de moradia" />
       <SimNao rotulo="Água encanada" obrigatorio valor={m.aguaEncanada} aoMudar={(x) => alterar('aguaEncanada', x)} erro={erros.aguaEncanada} />
@@ -103,6 +106,7 @@ export function FormMoradia({ valores: m, alterar, erros }: PropsFormulario<Esta
       <SimNao rotulo="Refrigerador/freezer em casa" obrigatorio valor={m.possuiFreezer} aoMudar={(x) => alterar('possuiFreezer', x)} erro={erros.possuiFreezer} />
       <SimNao rotulo="Energia elétrica" obrigatorio valor={m.energiaEletrica} aoMudar={(x) => alterar('energiaEletrica', x)} erro={erros.energiaEletrica} />
       <Opcoes rotulo="Renda familiar" opcoes={RENDAS_FAMILIARES} valor={m.rendaFamiliar} aoMudar={(x) => alterar('rendaFamiliar', x)} />
+      <Mensagem tipo="info" texto="A coleta domiciliar acontece segundas e quartas (13:30–17:00), conforme sua região. Você também pode entregar no BLH." />
     </>
   );
 }
@@ -125,8 +129,10 @@ export function FormSaude({ valores: s, alterar, erros }: PropsFormulario<Estado
       <Opcoes rotulo="Rede de pré-natal" opcoes={['Pública', 'Privada']} valor={s.redePreNatal} aoMudar={(x) => alterar('redePreNatal', x)} />
       <Campo rotulo="Idade gestacional no parto" value={s.idadeGestacionalParto} onChangeText={(t) => alterar('idadeGestacionalParto', t)} placeholder="ex: 38 sem + 2 dias" />
       <Campo rotulo="Altura (m)" value={s.altura} onChangeText={(t) => alterar('altura', t)} erro={erros.altura} keyboardType={decimal} placeholder="1,65" />
+      <LadoALado>
       <Campo rotulo="Peso gestacional inicial (kg)" value={s.pesoGestacionalInicial} onChangeText={(t) => alterar('pesoGestacionalInicial', t)} erro={erros.pesoGestacionalInicial} keyboardType={decimal} placeholder="ex: 58" />
       <Campo rotulo="Peso gestacional final (kg)" value={s.pesoGestacionalFinal} onChangeText={(t) => alterar('pesoGestacionalFinal', t)} erro={erros.pesoGestacionalFinal} keyboardType={decimal} placeholder="ex: 68" />
+      </LadoALado>
 
       <Secao titulo="Hábitos e histórico atual" />
       <SimNao rotulo="Tabagismo" valor={s.tabagismo} aoMudar={(x) => alterar('tabagismo', x)} />
@@ -141,8 +147,10 @@ export function FormSaude({ valores: s, alterar, erros }: PropsFormulario<Estado
       <Opcoes rotulo="Sífilis (VDRL)" opcoes={RESULTADOS_EXAME} valor={s.exameSifilis} aoMudar={(x) => alterar('exameSifilis', x)} />
       <Opcoes rotulo="Hepatite B (HBsAg)" opcoes={RESULTADOS_EXAME} valor={s.exameHbsag} aoMudar={(x) => alterar('exameHbsag', x)} />
       <Opcoes rotulo="HTLV" opcoes={RESULTADOS_EXAME} valor={s.exameHtlv} aoMudar={(x) => alterar('exameHtlv', x)} />
+      <LadoALado>
       <Campo rotulo="Hemoglobina (g/dL)" value={s.hemoglobina} onChangeText={(t) => alterar('hemoglobina', t)} erro={erros.hemoglobina} keyboardType={decimal} />
       <Campo rotulo="Hematócrito (%)" value={s.hematocrito} onChangeText={(t) => alterar('hematocrito', t)} erro={erros.hematocrito} keyboardType={decimal} />
+      </LadoALado>
       <Opcoes rotulo="Teste rápido (CO)" opcoes={RESULTADOS_EXAME} valor={s.testeRapidoCo} aoMudar={(x) => alterar('testeRapidoCo', x)} />
       <Opcoes rotulo="FTA-ABS" opcoes={RESULTADOS_EXAME} valor={s.ftaAbs} aoMudar={(x) => alterar('ftaAbs', x)} />
 
@@ -162,8 +170,10 @@ export function FormBebe({ valores: b, alterar, erros }: PropsFormulario<EstadoB
       <Campo rotulo="Data de nascimento" value={b.dataNascimento} onChangeText={(t) => alterar('dataNascimento', mascaraData(t))} erro={erros.dataNascimento} keyboardType="number-pad" placeholder="dd/mm/aaaa" />
       <Opcoes rotulo="Sexo" opcoes={SEXOS} valor={b.sexo} aoMudar={(x) => alterar('sexo', x)} />
       <Campo rotulo="Idade gestacional (IG)" value={b.idadeGestacional} onChangeText={(t) => alterar('idadeGestacional', t)} placeholder="sem + dia(s)" />
+      <LadoALado>
       <Campo rotulo="Peso ao nascer (kg)" value={b.pesoNascer} onChangeText={(t) => alterar('pesoNascer', t)} erro={erros.pesoNascer} keyboardType="decimal-pad" placeholder="ex: 3,250" />
       <Campo rotulo="Comprimento (cm)" value={b.comprimento} onChangeText={(t) => alterar('comprimento', t)} erro={erros.comprimento} keyboardType="decimal-pad" placeholder="ex: 49,5" />
+      </LadoALado>
       <SimNao rotulo="Amamentação materna" valor={b.amamentacaoMaterna} aoMudar={(x) => alterar('amamentacaoMaterna', x)} />
       <Campo rotulo="Cartão SUS do bebê (CNS)" value={b.cns} onChangeText={(t) => alterar('cns', t)} erro={erros.cns} keyboardType="number-pad" placeholder="opcional" />
       <Campo rotulo="PO (prontuário/óbito, se houver)" value={b.po} onChangeText={(t) => alterar('po', t)} placeholder="opcional" />

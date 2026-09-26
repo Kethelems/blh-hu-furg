@@ -2,10 +2,11 @@ import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold
 import { Fraunces_400Regular, Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { NativeStackHeaderProps, createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Cabecalho } from './src/componentes/Cabecalho';
 import { Carregando, ErroAoCarregar } from './src/componentes/Tela';
 import { Rotas } from './src/navegacao';
 import { BebeScreen } from './src/screens/BebeScreen';
@@ -83,12 +84,8 @@ export default function App() {
 const Pilha = createNativeStackNavigator<Rotas>();
 
 const tema = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: cores.creme, primary: cores.rosaForte, text: cores.tinta } };
-const cabecalho = {
-  headerStyle: { backgroundColor: cores.creme },
-  headerTintColor: cores.rosaForte,
-  headerTitleStyle: { color: cores.tinta },
-  headerShadowVisible: false,
-};
+// Cabeçalho do protótipo (seta no círculo creme) em todas as telas; ver componentes/Cabecalho.tsx.
+const cabecalho = { header: (props: NativeStackHeaderProps) => <Cabecalho {...props} /> };
 
 /**
  * O conjunto de telas depende de quem está logado. Quando a sessão muda (entrar, sair,

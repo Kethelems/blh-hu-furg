@@ -2,12 +2,14 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
+import { ItemLista } from '../componentes/ItemLista';
+import { SeloSituacao } from '../componentes/Selo';
 import { ErroAoCarregar } from '../componentes/Tela';
 import { mensagemDeErro } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { FiltrosDoadoras, listarDoadoras } from '../services/doadoras';
-import { cores, raio } from '../theme';
-import { DoadoraResumo, TEXTO_APTIDAO } from '../tipos';
+import { cores, raio, selos } from '../theme';
+import { DoadoraResumo } from '../tipos';
 import { fontes } from '../tipografia';
 
 /**
@@ -15,11 +17,11 @@ import { fontes } from '../tipografia';
  * "Em análise" = cadastro ativo + aptidão pendente; "Inativas" = cadastro arquivado (qualquer aptidão).
  */
 const ABAS = [
-  { chave: 'analise', rotulo: 'Em análise', filtro: { statusCadastro: 'ativo', statusAptidao: 'pendente' }, vazio: 'Nenhuma doadora aguardando análise.' },
-  { chave: 'aptas', rotulo: 'Aptas', filtro: { statusCadastro: 'ativo', statusAptidao: 'apta' }, vazio: 'Nenhuma doadora apta no momento.' },
-  { chave: 'naoAptas', rotulo: 'Não aptas', filtro: { statusCadastro: 'ativo', statusAptidao: 'nao_apta' }, vazio: 'Nenhuma doadora não apta.' },
-  { chave: 'inativas', rotulo: 'Inativas', filtro: { statusCadastro: 'arquivado' }, vazio: 'Nenhum cadastro inativo.' },
-  { chave: 'todas', rotulo: 'Todas', filtro: {}, vazio: 'Nenhuma doadora cadastrada ainda.' },
+  { chave: 'analise', rotulo: 'Em análise', cor: 'creme', filtro: { statusCadastro: 'ativo', statusAptidao: 'pendente' }, vazio: 'Nenhuma doadora aguardando análise.' },
+  { chave: 'aptas', rotulo: 'Aptas', cor: 'menta', filtro: { statusCadastro: 'ativo', statusAptidao: 'apta' }, vazio: 'Nenhuma doadora apta no momento.' },
+  { chave: 'naoAptas', rotulo: 'Não aptas', cor: 'rosa', filtro: { statusCadastro: 'ativo', statusAptidao: 'nao_apta' }, vazio: 'Nenhuma doadora não apta.' },
+  { chave: 'inativas', rotulo: 'Inativas', cor: 'creme', filtro: { statusCadastro: 'arquivado' }, vazio: 'Nenhum cadastro inativo.' },
+  { chave: 'todas', rotulo: 'Todas', cor: 'lilas', filtro: {}, vazio: 'Nenhuma doadora cadastrada ainda.' },
 ] as const;
 
 const POR_PAGINA = 20;
@@ -97,11 +99,13 @@ export function DoadorasScreen({ navigation }: PropsTela<'Doadoras'>) {
             <Pressable
               key={a.chave}
               onPress={() => setAba(a)}
-              style={[estilos.aba, a.chave === aba.chave && estilos.abaAtiva]}
+              // Cor do status (protótipo) + o filtro ativo BEM marcado (borda escura e negrito),
+              // que no protótipo não dava para distinguir.
+              style={[estilos.aba, { backgroundColor: selos[a.cor].fundo }, a.chave === aba.chave && estilos.abaAtiva]}
               accessibilityRole="tab"
               accessibilityState={{ selected: a.chave === aba.chave }}
             >
-              <Text style={[estilos.textoAba, a.chave === aba.chave && estilos.textoAbaAtiva]}>{a.rotulo}</Text>
+              <Text style={[estilos.textoAba, { color: selos[a.cor].texto }, a.chave === aba.chave && estilos.textoAbaAtiva]}>{a.rotulo}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -133,41 +137,28 @@ export function DoadorasScreen({ navigation }: PropsTela<'Doadoras'>) {
 
 function ItemDoadora({ doadora, aoPressionar }: { doadora: DoadoraResumo; aoPressionar: () => void }) {
   const local = [doadora.bairro, doadora.cidade].filter(Boolean).join(' · ') || 'Endereço não informado';
-  const inativa = doadora.statusCadastro === 'arquivado';
+  const distancia = doadora.distanciaKmBlh !== null ? ` · ${String(doadora.distanciaKmBlh).replace('.', ',')} km` : '';
   return (
-    <Pressable onPress={aoPressionar} style={({ pressed }) => [estilos.item, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`Abrir cadastro de ${doadora.nome}`}>
-      <View style={{ flex: 1 }}>
-        <Text style={estilos.nome}>{doadora.nome}</Text>
-        <Text style={estilos.detalhe}>{local}{doadora.distanciaKmBlh !== null ? ` · ${String(doadora.distanciaKmBlh).replace('.', ',')} km` : ''}</Text>
-        <Text style={estilos.detalhe}>{doadora.matricula ? `Matrícula ${doadora.matricula}` : 'Sem matrícula'}</Text>
-      </View>
-      <View style={[estilos.selo, inativa ? estilos.seloInativo : estilos[`selo_${doadora.statusAptidao}`]]}>
-        <Text style={estilos.textoSelo}>{inativa ? 'Inativa' : TEXTO_APTIDAO[doadora.statusAptidao]}</Text>
-      </View>
-    </Pressable>
+    <ItemLista
+      icone="person-outline"
+      titulo={doadora.nome}
+      descricao={`${local}${distancia}\n${doadora.matricula ? `Matrícula ${doadora.matricula}` : 'Sem matrícula'}`}
+      direita={<SeloSituacao statusCadastro={doadora.statusCadastro} statusAptidao={doadora.statusAptidao} />}
+      aoPressionar={aoPressionar}
+    />
   );
 }
-
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
   topo: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  busca: { height: 46, backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 14, fontFamily: fontes.texto, fontSize: 15, color: cores.tinta },
+  busca: { height: 46, backgroundColor: cores.campo, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 14, fontFamily: fontes.texto, fontSize: 15, color: cores.tinta },
   abas: { gap: 8, paddingBottom: 8 },
-  aba: { paddingHorizontal: 14, height: 36, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: cores.borda, backgroundColor: cores.branco },
-  abaAtiva: { backgroundColor: cores.rosaForte, borderColor: cores.rosaForte },
-  textoAba: { color: cores.tinta, fontFamily: fontes.texto, fontSize: 14 },
-  textoAbaAtiva: { color: cores.branco, fontFamily: fontes.semiNegrito },
+  aba: { paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: 'transparent' },
+  abaAtiva: { borderColor: cores.tinta },
+  textoAba: { fontFamily: fontes.medio, fontSize: 14 },
+  textoAbaAtiva: { fontFamily: fontes.negrito },
   centro: { flex: 1 },
   lista: { padding: 16, paddingTop: 4, flexGrow: 1 },
   contagem: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 8 },
   vazio: { textAlign: 'center', color: cores.tintaSuave, fontFamily: fontes.texto, fontSize: 14, marginTop: 40 },
-  item: { flexDirection: 'row', alignItems: 'center', backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, padding: 14, marginBottom: 10, gap: 10 },
-  nome: { fontSize: 15, fontFamily: fontes.semiNegrito, color: cores.tinta },
-  detalhe: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
-  selo: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  selo_apta: { backgroundColor: '#dcefe1' },
-  selo_pendente: { backgroundColor: '#ece7f5' },
-  selo_nao_apta: { backgroundColor: cores.erroFundo },
-  seloInativo: { backgroundColor: cores.cremeEscuro },
-  textoSelo: { fontSize: 12, fontFamily: fontes.semiNegrito, color: cores.tinta },
 });

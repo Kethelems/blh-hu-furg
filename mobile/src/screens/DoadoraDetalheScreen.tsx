@@ -3,7 +3,9 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { Mensagem } from '../componentes/Mensagem';
+import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Opcoes } from '../componentes/Opcoes';
+import { Selo } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { isoParaDataBr, mascaraCpf, mascaraTelefone } from '../formularios/conversores';
 import { Secao } from '../formularios/Formularios';
@@ -14,6 +16,8 @@ import { definirAptidao, listarDocumentos } from '../services/documentos';
 import { cores, raio } from '../theme';
 import { StatusAptidao, TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
 import { fontes } from '../tipografia';
+
+const COR_APTIDAO = { apta: 'menta', pendente: 'creme', nao_apta: 'rosa' } as const;
 
 const OPCOES_APTIDAO = [
   { valor: 'apta', rotulo: 'Apta' },
@@ -123,8 +127,9 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
     <Tela>
       <Text style={estilos.nome}>{doadora.nome}</Text>
       <View style={estilos.selos}>
-        <Text style={[estilos.selo, inativa ? estilos.seloInativo : estilos.seloAtivo]}>Cadastro: {TEXTO_CADASTRO[doadora.statusCadastro]}</Text>
-        <Text style={[estilos.selo, estilos[`selo_${doadora.statusAptidao}`]]}>{TEXTO_APTIDAO[doadora.statusAptidao]}</Text>
+        {/* Os dois status aparecem separados (nunca misturados num só) */}
+        <Selo texto={`Cadastro: ${TEXTO_CADASTRO[doadora.statusCadastro]}`} cor={inativa ? 'creme' : 'menta'} />
+        <Selo texto={TEXTO_APTIDAO[doadora.statusAptidao]} cor={COR_APTIDAO[doadora.statusAptidao]} />
       </View>
       {aviso && <Mensagem tipo={aviso.tipo} texto={aviso.texto} />}
 
@@ -192,9 +197,11 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
       <Botao titulo="Confirmar aptidão" aoPressionar={confirmarAptidao} carregando={salvandoAptidao} desabilitado={!aptidao} />
 
       <Secao titulo="Ficha da doadora" />
-      <Atalho titulo="Dados pessoais e endereço" aoPressionar={() => navigation.navigate('EditarDados', { doadoraId })} />
-      <Atalho titulo="Dados de saúde" aoPressionar={() => navigation.navigate('Saude', { doadoraId })} />
-      <Atalho titulo="Bebês" aoPressionar={() => navigation.navigate('Bebes', { doadoraId })} />
+      <GrupoLista>
+        <ItemLista icone="create-outline" titulo="Dados pessoais e endereço" descricao="Contato, documentos, endereço e moradia" aoPressionar={() => navigation.navigate('EditarDados', { doadoraId })} />
+        <ItemLista icone="heart-outline" titulo="Dados de saúde" descricao="História obstétrica, hábitos e exames do pré-natal" aoPressionar={() => navigation.navigate('Saude', { doadoraId })} />
+        <ItemLista icone="happy-outline" titulo="Bebês" descricao="Ficha de lactente" aoPressionar={() => navigation.navigate('Bebes', { doadoraId })} ultimo />
+      </GrupoLista>
 
       <Secao titulo="Cadastro (UC15)" />
       {inativa ? (
@@ -215,24 +222,9 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-function Atalho({ titulo, aoPressionar }: { titulo: string; aoPressionar: () => void }) {
-  return (
-    <Pressable onPress={aoPressionar} style={({ pressed }) => [estilos.atalho, pressed && { opacity: 0.7 }]} accessibilityRole="button">
-      <Text style={estilos.atalhoTitulo}>{titulo}</Text>
-      <Text style={estilos.seta}>›</Text>
-    </Pressable>
-  );
-}
-
 const estilos = StyleSheet.create({
   nome: { fontSize: 23, fontFamily: fontes.titulo, color: cores.tinta },
   selos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 8 },
-  selo: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 12, fontFamily: fontes.semiNegrito, color: cores.tinta, overflow: 'hidden' },
-  seloAtivo: { backgroundColor: '#dcefe1' },
-  seloInativo: { backgroundColor: cores.cremeEscuro },
-  selo_apta: { backgroundColor: '#dcefe1' },
-  selo_pendente: { backgroundColor: '#ece7f5' },
-  selo_nao_apta: { backgroundColor: cores.erroFundo },
   cartao: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 16, marginVertical: 8 },
   linha: { paddingVertical: 5 },
   rotulo: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave },
@@ -240,7 +232,4 @@ const estilos = StyleSheet.create({
   texto: { fontFamily: fontes.texto, fontSize: 14, color: cores.tinta, marginBottom: 10, lineHeight: 20 },
   dica: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 12 },
   motivo: { minHeight: 90, paddingTop: 12, textAlignVertical: 'top' },
-  atalho: { flexDirection: 'row', alignItems: 'center', backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, padding: 16, marginBottom: 10 },
-  atalhoTitulo: { flex: 1, fontSize: 15, fontFamily: fontes.semiNegrito, color: cores.tinta },
-  seta: { fontFamily: fontes.texto, fontSize: 24, color: cores.tintaSuave },
 });

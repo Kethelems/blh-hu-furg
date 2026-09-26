@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { cores } from '../theme';
-import { fontes } from '../tipografia';
+import { fontes, rotuloMaiusculo } from '../tipografia';
 
 interface Opcao<T> {
   valor: T;
@@ -64,17 +64,17 @@ export function SimNao(props: Omit<Props<boolean>, 'opcoes'>) {
 
 const estilos = StyleSheet.create({
   bloco: { marginBottom: 14 },
-  rotulo: { fontSize: 13, fontFamily: fontes.semiNegrito, color: cores.tinta, marginBottom: 8 },
+  rotulo: { ...rotuloMaiusculo, marginBottom: 8 },
   obrigatorio: { color: cores.rosaForte },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    paddingHorizontal: 14,
-    minHeight: 40,
+    paddingHorizontal: 16,
+    minHeight: 44, // área de toque mínima recomendada
     justifyContent: 'center',
     borderRadius: 999,
     borderWidth: 1,
     borderColor: cores.borda,
-    backgroundColor: cores.branco,
+    backgroundColor: cores.cartao,
   },
   chipMarcado: { backgroundColor: cores.rosaForte, borderColor: cores.rosaForte },
   chipComErro: { borderColor: cores.rosaForte },

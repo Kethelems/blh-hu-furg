@@ -1,11 +1,12 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
+import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { isoParaDataBr } from '../formularios/conversores';
 import { useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { listarLactentes } from '../services/doadoras';
-import { cores, raio } from '../theme';
+import { cores } from '../theme';
 import { fontes } from '../tipografia';
 
 /** Lista dos bebês da doadora (a própria ou, para a equipe, qualquer uma). Lista vazia mostra uma mensagem, e não uma tela em branco. */
@@ -24,21 +25,20 @@ export function BebesScreen({ navigation, route }: PropsTela<'Bebes'>) {
           <Text style={estilos.vazioTexto}>Adicione os dados do seu bebê para completar a ficha de lactente.</Text>
         </View>
       )}
-      {bebes?.map((bebe) => (
-        <Pressable
-          key={bebe.id}
-          onPress={() => navigation.navigate('Bebe', { doadoraId, lactente: bebe })}
-          style={({ pressed }) => [estilos.item, pressed && { opacity: 0.7 }]}
-          accessibilityRole="button"
-          accessibilityLabel={`Editar ${bebe.nome ?? 'bebê sem nome'}`}
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={estilos.nome}>{bebe.nome ?? 'Bebê (sem nome informado)'}</Text>
-            <Text style={estilos.detalhe}>{bebe.dataNascimento ? `Nascimento: ${isoParaDataBr(bebe.dataNascimento)}` : 'Data de nascimento não informada'}</Text>
-          </View>
-          <Text style={estilos.seta}>›</Text>
-        </Pressable>
-      ))}
+      {bebes && bebes.length > 0 && (
+        <GrupoLista>
+          {bebes.map((bebe, i) => (
+            <ItemLista
+              key={bebe.id}
+              icone="happy-outline"
+              titulo={bebe.nome ?? 'Bebê (sem nome informado)'}
+              descricao={bebe.dataNascimento ? `Nascimento: ${isoParaDataBr(bebe.dataNascimento)}` : 'Data de nascimento não informada'}
+              aoPressionar={() => navigation.navigate('Bebe', { doadoraId, lactente: bebe })}
+              ultimo={i === bebes.length - 1}
+            />
+          ))}
+        </GrupoLista>
+      )}
     </Tela>
   );
 }
@@ -47,17 +47,4 @@ const estilos = StyleSheet.create({
   vazio: { alignItems: 'center', paddingVertical: 48, gap: 8 },
   vazioTitulo: { fontSize: 16, fontFamily: fontes.semiNegrito, color: cores.tinta },
   vazioTexto: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, textAlign: 'center', lineHeight: 20 },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: cores.branco,
-    borderRadius: raio.pequeno,
-    borderWidth: 1,
-    borderColor: cores.borda,
-    padding: 16,
-    marginBottom: 10,
-  },
-  nome: { fontSize: 15, fontFamily: fontes.semiNegrito, color: cores.tinta },
-  detalhe: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
-  seta: { fontFamily: fontes.texto, fontSize: 24, color: cores.tintaSuave },
 });
