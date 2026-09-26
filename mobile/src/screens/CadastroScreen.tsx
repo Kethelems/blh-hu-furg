@@ -165,7 +165,7 @@ function AssistenteCadastro({ modo, enviarFicha }: PropsAssistente) {
         {ETAPAS.map((nome, i) => (
           <View key={nome} style={estilos.etapa}>
             <View style={[estilos.barra, i <= etapa && estilos.barraAtiva]} />
-            <Text style={[estilos.nomeEtapa, i === etapa && estilos.nomeEtapaAtiva]}>{nome}</Text>
+            <Text style={[estilos.nomeEtapa, i <= etapa && estilos.nomeEtapaAtiva]}>{nome}</Text>
           </View>
         ))}
       </View>
@@ -235,10 +235,10 @@ function AssistenteCadastro({ modo, enviarFicha }: PropsAssistente) {
 const estilos = StyleSheet.create({
   etapas: { flexDirection: 'row', gap: 6, marginBottom: 16 },
   etapa: { flex: 1 },
-  barra: { height: 4, borderRadius: 2, backgroundColor: cores.cremeEscuro },
-  barraAtiva: { backgroundColor: cores.rosaForte },
-  nomeEtapa: { fontFamily: fontes.texto, fontSize: 11, color: cores.tintaSuave, marginTop: 4, textAlign: 'center' },
-  nomeEtapaAtiva: { color: cores.rosaForte, fontFamily: fontes.negrito },
+  barra: { height: 5, borderRadius: 99, backgroundColor: cores.cremeEscuro },
+  barraAtiva: { backgroundColor: cores.rosaMedio }, // .stepper .bar.done do protótipo
+  nomeEtapa: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave, marginTop: 5 },
+  nomeEtapaAtiva: { color: cores.tinta, fontFamily: fontes.semiNegrito },
   opcional: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 12, lineHeight: 19 },
   outroBebe: { borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12, marginTop: 4 },
   link: { color: cores.rosaForte, fontFamily: fontes.semiNegrito, fontSize: 14, paddingVertical: 10 },
