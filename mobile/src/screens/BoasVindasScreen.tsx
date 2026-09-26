@@ -71,10 +71,17 @@ export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {
         </Text>
         <View style={estilos.contatos}>
           <Pressable onPress={() => abrir(`tel:+${TELEFONE_INTERNACIONAL}`)} accessibilityRole="link" accessibilityLabel={`Ligar para o Teleamamentação, ${TELEFONE_EXIBIDO}`}>
-            <Text style={estilos.link}>📞 {TELEFONE_EXIBIDO}</Text>
+            <View style={estilos.contato}>
+              <Ionicons name="call-outline" size={17} color={cores.rosaForte} />
+              <Text style={estilos.link}>{TELEFONE_EXIBIDO}</Text>
+            </View>
           </Pressable>
           <Pressable onPress={() => abrir(`https://wa.me/${TELEFONE_INTERNACIONAL}`)} accessibilityRole="link" accessibilityLabel="Abrir conversa no WhatsApp com o Teleamamentação">
-            <Text style={estilos.link}>💬 WhatsApp</Text>
+            <View style={estilos.contato}>
+              {/* Verde oficial do WhatsApp: é pela cor e pelo logo que as pessoas reconhecem o app. */}
+              <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
+              <Text style={estilos.link}>WhatsApp</Text>
+            </View>
           </Pressable>
         </View>
       </View>
@@ -115,5 +122,6 @@ const estilos = StyleSheet.create({
   rodape: { paddingHorizontal: 24, paddingBottom: 16, alignItems: 'center' },
   info: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave, textAlign: 'center', lineHeight: 18 },
   contatos: { flexDirection: 'row', gap: 20, marginTop: 6 },
-  link: { color: cores.rosaForte, fontFamily: fontes.semiNegrito, fontSize: 14, paddingVertical: 8 },
+  contato: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  link: { color: cores.rosaForte, fontFamily: fontes.semiNegrito, fontSize: 14 },
 });
