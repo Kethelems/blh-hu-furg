@@ -1,4 +1,5 @@
 import { Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Botao } from '../componentes/Botao';
 import { PropsTela } from '../navegacao';
@@ -24,8 +25,9 @@ export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {
 
   return (
     <SafeAreaView style={estilos.tela}>
-      {/* Fundo rosa no topo, como o degradê rosa → creme do protótipo */}
-      <View style={estilos.fundoRosa} />
+      {/* Degradê do protótipo: linear-gradient(180deg, rosa 0%, creme 60%) */}
+      <LinearGradient colors={[cores.rosa, cores.creme]} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
+
 
       <View style={estilos.conteudo}>
         <View style={estilos.circulo}>
@@ -68,7 +70,6 @@ export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
-  fundoRosa: { position: 'absolute', top: 0, left: 0, right: 0, height: '55%', backgroundColor: cores.rosa, opacity: 0.55 },
   conteudo: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 },
   circulo: {
     width: 150,
