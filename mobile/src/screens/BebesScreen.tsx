@@ -6,6 +6,7 @@ import { useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { listarLactentes } from '../services/doadoras';
 import { cores, raio } from '../theme';
+import { fontes } from '../tipografia';
 
 /** Lista dos bebês da doadora (a própria ou, para a equipe, qualquer uma). Lista vazia mostra uma mensagem, e não uma tela em branco. */
 export function BebesScreen({ navigation, route }: PropsTela<'Bebes'>) {
@@ -44,8 +45,8 @@ export function BebesScreen({ navigation, route }: PropsTela<'Bebes'>) {
 
 const estilos = StyleSheet.create({
   vazio: { alignItems: 'center', paddingVertical: 48, gap: 8 },
-  vazioTitulo: { fontSize: 16, fontWeight: '600', color: cores.tinta },
-  vazioTexto: { fontSize: 14, color: cores.tintaSuave, textAlign: 'center', lineHeight: 20 },
+  vazioTitulo: { fontSize: 16, fontFamily: fontes.semiNegrito, color: cores.tinta },
+  vazioTexto: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, textAlign: 'center', lineHeight: 20 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -56,7 +57,7 @@ const estilos = StyleSheet.create({
     padding: 16,
     marginBottom: 10,
   },
-  nome: { fontSize: 15, fontWeight: '600', color: cores.tinta },
-  detalhe: { fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
-  seta: { fontSize: 24, color: cores.tintaSuave },
+  nome: { fontSize: 15, fontFamily: fontes.semiNegrito, color: cores.tinta },
+  detalhe: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
+  seta: { fontFamily: fontes.texto, fontSize: 24, color: cores.tintaSuave },
 });

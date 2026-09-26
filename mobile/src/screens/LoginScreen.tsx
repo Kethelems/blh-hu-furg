@@ -17,6 +17,7 @@ import { ErroApi } from '../services/api';
 import { entrar } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
+import { fontes } from '../tipografia';
 
 /**
  * Textos da tela conforme por onde a pessoa chegou (boas-vindas: "Começar" ou "Sou da equipe").
@@ -183,18 +184,17 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sobretitulo: { marginTop: 16, fontSize: 11, letterSpacing: 1.3, color: cores.tintaSuave },
+  sobretitulo: { marginTop: 16, fontFamily: fontes.texto, fontSize: 11, letterSpacing: 1.3, color: cores.tintaSuave },
   titulo: {
     fontSize: 27,
-    fontWeight: '600',
     color: cores.tinta,
     textAlign: 'center',
     lineHeight: 34,
     marginTop: 4,
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif' }),
+    fontFamily: fontes.titulo,
   },
-  descricao: { fontSize: 14, color: cores.tintaSuave, lineHeight: 21, marginTop: 12, marginBottom: 24, textAlign: 'center' },
-  rotulo: { fontSize: 13, fontWeight: '600', color: cores.tinta, marginBottom: 6, marginTop: 10 },
+  descricao: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, lineHeight: 21, marginTop: 12, marginBottom: 24, textAlign: 'center' },
+  rotulo: { fontSize: 13, fontFamily: fontes.semiNegrito, color: cores.tinta, marginBottom: 6, marginTop: 10 },
   campo: {
     height: 50,
     backgroundColor: cores.branco,
@@ -202,7 +202,7 @@ const estilos = StyleSheet.create({
     borderColor: cores.borda,
     borderRadius: raio.pequeno,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontFamily: fontes.texto, fontSize: 15,
     color: cores.tinta,
   },
   campoComBotao: {
@@ -215,9 +215,9 @@ const estilos = StyleSheet.create({
   },
   semBorda: { borderWidth: 0 },
   botaoMostrar: { paddingHorizontal: 14, height: 50, justifyContent: 'center' },
-  textoMostrar: { color: cores.rosaForte, fontWeight: '600', fontSize: 13 },
+  textoMostrar: { color: cores.rosaForte, fontFamily: fontes.semiNegrito, fontSize: 13 },
   caixaErro: { backgroundColor: cores.erroFundo, borderRadius: raio.pequeno, padding: 12, marginTop: 16 },
-  textoErro: { color: cores.rosaForte, fontSize: 14, lineHeight: 20 },
+  textoErro: { color: cores.rosaForte, fontFamily: fontes.texto, fontSize: 14, lineHeight: 20 },
   botao: {
     height: 50,
     borderRadius: 999,
@@ -227,11 +227,11 @@ const estilos = StyleSheet.create({
     marginTop: 24,
   },
   botaoPressionado: { opacity: 0.75 },
-  textoBotao: { color: cores.branco, fontSize: 15, fontWeight: '600' },
+  textoBotao: { color: cores.branco, fontSize: 15, fontFamily: fontes.semiNegrito },
   criarCadastro: { paddingVertical: 16, alignItems: 'center' },
-  textoCriar: { fontSize: 14, color: cores.tintaSuave, textAlign: 'center' },
-  link: { color: cores.rosaForte, fontWeight: '600' },
+  textoCriar: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, textAlign: 'center' },
+  link: { color: cores.rosaForte, fontFamily: fontes.semiNegrito },
   avisoEquipe: { flexDirection: 'row', gap: 8, backgroundColor: '#ece7f5', borderRadius: raio.pequeno, padding: 12, marginTop: 16 },
-  textoAvisoEquipe: { flex: 1, fontSize: 13, color: cores.tinta, lineHeight: 19 },
-  rodape: { textAlign: 'center', fontSize: 12, color: cores.tintaSuave, paddingBottom: 12, paddingHorizontal: 24 },
+  textoAvisoEquipe: { flex: 1, fontFamily: fontes.texto, fontSize: 13, color: cores.tinta, lineHeight: 19 },
+  rodape: { textAlign: 'center', fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave, paddingBottom: 12, paddingHorizontal: 24 },
 });

@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import { cores } from '../theme';
+import { fontes } from '../tipografia';
 
 interface Props {
   titulo: string;
@@ -36,5 +37,5 @@ const estilos = StyleSheet.create({
   secundario: { backgroundColor: cores.cremeEscuro },
   perigo: { backgroundColor: 'transparent', borderWidth: 1, borderColor: cores.rosaForte },
   apagado: { opacity: 0.6 },
-  texto: { fontSize: 15, fontWeight: '600' },
+  texto: { fontSize: 15, fontFamily: fontes.semiNegrito },
 });

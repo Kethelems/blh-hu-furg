@@ -3,6 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleShe
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cores } from '../theme';
 import { Botao } from './Botao';
+import { fontes } from '../tipografia';
 
 /** Área rolável padrão das telas com formulário: o teclado não cobre o campo em edição. */
 export function Tela({ children, rodape }: { children: ReactNode; rodape?: ReactNode }) {
@@ -43,5 +44,5 @@ const estilos = StyleSheet.create({
   conteudo: { padding: 20, paddingBottom: 32 },
   rodape: { paddingHorizontal: 20, paddingVertical: 12, gap: 10, borderTopWidth: 1, borderTopColor: cores.borda },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16, backgroundColor: cores.creme },
-  mensagem: { fontSize: 15, color: cores.tinta, textAlign: 'center', lineHeight: 22 },
+  mensagem: { fontFamily: fontes.texto, fontSize: 15, color: cores.tinta, textAlign: 'center', lineHeight: 22 },
 });

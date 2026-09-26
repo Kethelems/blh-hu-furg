@@ -13,6 +13,7 @@ import { arquivarDoadora, buscarDoadora, reativarDoadora } from '../services/doa
 import { definirAptidao, listarDocumentos } from '../services/documentos';
 import { cores, raio } from '../theme';
 import { StatusAptidao, TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
+import { fontes } from '../tipografia';
 
 const OPCOES_APTIDAO = [
   { valor: 'apta', rotulo: 'Apta' },
@@ -224,9 +225,9 @@ function Atalho({ titulo, aoPressionar }: { titulo: string; aoPressionar: () => 
 }
 
 const estilos = StyleSheet.create({
-  nome: { fontSize: 22, fontWeight: '600', color: cores.tinta },
+  nome: { fontSize: 23, fontFamily: fontes.titulo, color: cores.tinta },
   selos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 8 },
-  selo: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 12, fontWeight: '600', color: cores.tinta, overflow: 'hidden' },
+  selo: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 12, fontFamily: fontes.semiNegrito, color: cores.tinta, overflow: 'hidden' },
   seloAtivo: { backgroundColor: '#dcefe1' },
   seloInativo: { backgroundColor: cores.cremeEscuro },
   selo_apta: { backgroundColor: '#dcefe1' },
@@ -234,12 +235,12 @@ const estilos = StyleSheet.create({
   selo_nao_apta: { backgroundColor: cores.erroFundo },
   cartao: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 16, marginVertical: 8 },
   linha: { paddingVertical: 5 },
-  rotulo: { fontSize: 12, color: cores.tintaSuave },
-  valor: { fontSize: 15, color: cores.tinta, marginTop: 1 },
-  texto: { fontSize: 14, color: cores.tinta, marginBottom: 10, lineHeight: 20 },
-  dica: { fontSize: 13, color: cores.tintaSuave, marginBottom: 12 },
+  rotulo: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave },
+  valor: { fontFamily: fontes.texto, fontSize: 15, color: cores.tinta, marginTop: 1 },
+  texto: { fontFamily: fontes.texto, fontSize: 14, color: cores.tinta, marginBottom: 10, lineHeight: 20 },
+  dica: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 12 },
   motivo: { minHeight: 90, paddingTop: 12, textAlignVertical: 'top' },
   atalho: { flexDirection: 'row', alignItems: 'center', backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, padding: 16, marginBottom: 10 },
-  atalhoTitulo: { flex: 1, fontSize: 15, fontWeight: '600', color: cores.tinta },
-  seta: { fontSize: 24, color: cores.tintaSuave },
+  atalhoTitulo: { flex: 1, fontSize: 15, fontFamily: fontes.semiNegrito, color: cores.tinta },
+  seta: { fontFamily: fontes.texto, fontSize: 24, color: cores.tintaSuave },
 });

@@ -19,7 +19,8 @@
       [
         "expo-document-picker",
         {}
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

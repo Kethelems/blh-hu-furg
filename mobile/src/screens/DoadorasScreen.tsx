@@ -8,6 +8,7 @@ import { PropsTela } from '../navegacao';
 import { FiltrosDoadoras, listarDoadoras } from '../services/doadoras';
 import { cores, raio } from '../theme';
 import { DoadoraResumo, TEXTO_APTIDAO } from '../tipos';
+import { fontes } from '../tipografia';
 
 /**
  * Abas da tela "Doadoras" (protótipo). Cada aba combina os DOIS status, sem misturá-los:
@@ -150,23 +151,23 @@ function ItemDoadora({ doadora, aoPressionar }: { doadora: DoadoraResumo; aoPres
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
   topo: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  busca: { height: 46, backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 14, fontSize: 15, color: cores.tinta },
+  busca: { height: 46, backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 14, fontFamily: fontes.texto, fontSize: 15, color: cores.tinta },
   abas: { gap: 8, paddingBottom: 8 },
   aba: { paddingHorizontal: 14, height: 36, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: cores.borda, backgroundColor: cores.branco },
   abaAtiva: { backgroundColor: cores.rosaForte, borderColor: cores.rosaForte },
-  textoAba: { color: cores.tinta, fontSize: 14 },
-  textoAbaAtiva: { color: cores.branco, fontWeight: '600' },
+  textoAba: { color: cores.tinta, fontFamily: fontes.texto, fontSize: 14 },
+  textoAbaAtiva: { color: cores.branco, fontFamily: fontes.semiNegrito },
   centro: { flex: 1 },
   lista: { padding: 16, paddingTop: 4, flexGrow: 1 },
-  contagem: { fontSize: 13, color: cores.tintaSuave, marginBottom: 8 },
-  vazio: { textAlign: 'center', color: cores.tintaSuave, fontSize: 14, marginTop: 40 },
+  contagem: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 8 },
+  vazio: { textAlign: 'center', color: cores.tintaSuave, fontFamily: fontes.texto, fontSize: 14, marginTop: 40 },
   item: { flexDirection: 'row', alignItems: 'center', backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, padding: 14, marginBottom: 10, gap: 10 },
-  nome: { fontSize: 15, fontWeight: '600', color: cores.tinta },
-  detalhe: { fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
+  nome: { fontSize: 15, fontFamily: fontes.semiNegrito, color: cores.tinta },
+  detalhe: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
   selo: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   selo_apta: { backgroundColor: '#dcefe1' },
   selo_pendente: { backgroundColor: '#ece7f5' },
   selo_nao_apta: { backgroundColor: cores.erroFundo },
   seloInativo: { backgroundColor: cores.cremeEscuro },
-  textoSelo: { fontSize: 12, fontWeight: '600', color: cores.tinta },
+  textoSelo: { fontSize: 12, fontFamily: fontes.semiNegrito, color: cores.tinta },
 });

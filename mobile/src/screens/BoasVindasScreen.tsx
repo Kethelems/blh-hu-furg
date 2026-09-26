@@ -1,10 +1,11 @@
-import { Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Botao } from '../componentes/Botao';
 import { PropsTela } from '../navegacao';
 import { cores } from '../theme';
+import { fontes } from '../tipografia';
 
 // Teleamamentação do HU-FURG (número do protótipo validado com a equipe do BLH).
 const TELEFONE_EXIBIDO = '(53) 3233-8880';
@@ -102,18 +103,17 @@ const estilos = StyleSheet.create({
   imagem: { width: 120, height: 120 },
   titulo: {
     fontSize: 27,
-    fontWeight: '600',
     color: cores.tinta,
     textAlign: 'center',
     marginBottom: 10,
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif' }),
+    fontFamily: fontes.titulo,
   },
-  texto: { fontSize: 14, color: cores.tintaSuave, textAlign: 'center', lineHeight: 21, maxWidth: 290, marginBottom: 28 },
+  texto: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, textAlign: 'center', lineHeight: 21, maxWidth: 290, marginBottom: 28 },
   botoes: { alignSelf: 'stretch', gap: 10 },
   equipe: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 18, paddingVertical: 8, paddingHorizontal: 12 },
-  textoEquipe: { fontSize: 14, color: cores.tintaSuave, fontWeight: '500' },
+  textoEquipe: { fontSize: 14, color: cores.tintaSuave, fontFamily: fontes.medio },
   rodape: { paddingHorizontal: 24, paddingBottom: 16, alignItems: 'center' },
-  info: { fontSize: 12, color: cores.tintaSuave, textAlign: 'center', lineHeight: 18 },
+  info: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave, textAlign: 'center', lineHeight: 18 },
   contatos: { flexDirection: 'row', gap: 20, marginTop: 6 },
-  link: { color: cores.rosaForte, fontWeight: '600', fontSize: 14, paddingVertical: 8 },
+  link: { color: cores.rosaForte, fontFamily: fontes.semiNegrito, fontSize: 14, paddingVertical: 8 },
 });

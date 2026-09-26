@@ -1,4 +1,7 @@
+import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
+import { Fraunces_400Regular, Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { useFonts } from 'expo-font';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -34,6 +37,15 @@ import { Usuario } from './src/tipos';
 type Inicio = { tipo: 'verificando' } | { tipo: 'pronto'; usuario: Usuario | null; aviso?: string } | { tipo: 'falhou'; mensagem: string };
 
 export default function App() {
+  // Fontes do protótipo (embutidas no app). Se falharem, o app segue com a fonte do sistema.
+  const [fontesProntas, erroFontes] = useFonts({
+    Fraunces_400Regular,
+    Fraunces_600SemiBold,
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
+  });
   const [inicio, setInicio] = useState<Inicio>({ tipo: 'verificando' });
 
   const verificarSessao = useCallback(async () => {
@@ -57,9 +69,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {inicio.tipo === 'verificando' && <Carregando />}
+      {(inicio.tipo === 'verificando' || (!fontesProntas && !erroFontes)) && <Carregando />}
       {inicio.tipo === 'falhou' && <ErroAoCarregar mensagem={inicio.mensagem} aoTentarDeNovo={verificarSessao} />}
-      {inicio.tipo === 'pronto' && (
+      {inicio.tipo === 'pronto' && (fontesProntas || erroFontes) && (
         <SessaoProvider inicial={inicio.usuario}>
           <Navegacao avisoInicial={inicio.aviso} />
         </SessaoProvider>

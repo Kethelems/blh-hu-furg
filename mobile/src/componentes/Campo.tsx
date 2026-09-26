@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { cores, raio } from '../theme';
+import { fontes } from '../tipografia';
 
 interface Props extends TextInputProps {
   rotulo: string;
@@ -36,7 +37,7 @@ export const Campo = forwardRef<TextInput, Props>(function Campo({ rotulo, erro,
 
 const estilos = StyleSheet.create({
   bloco: { marginBottom: 14 },
-  rotulo: { fontSize: 13, fontWeight: '600', color: cores.tinta, marginBottom: 6 },
+  rotulo: { fontSize: 13, fontFamily: fontes.semiNegrito, color: cores.tinta, marginBottom: 6 },
   obrigatorio: { color: cores.rosaForte },
   entrada: {
     minHeight: 48,
@@ -45,11 +46,11 @@ const estilos = StyleSheet.create({
     borderColor: cores.borda,
     borderRadius: raio.pequeno,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontFamily: fontes.texto, fontSize: 15,
     color: cores.tinta,
   },
   entradaComErro: { borderColor: cores.rosaForte, borderWidth: 1.5 },
   desabilitado: { backgroundColor: cores.cremeEscuro, color: cores.tintaSuave },
-  erro: { color: cores.rosaForte, fontSize: 13, marginTop: 4 },
-  dica: { color: cores.tintaSuave, fontSize: 12, marginTop: 4 },
+  erro: { color: cores.rosaForte, fontFamily: fontes.texto, fontSize: 13, marginTop: 4 },
+  dica: { color: cores.tintaSuave, fontFamily: fontes.texto, fontSize: 12, marginTop: 4 },
 });

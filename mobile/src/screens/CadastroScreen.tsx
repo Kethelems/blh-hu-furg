@@ -31,6 +31,7 @@ import { cadastrarDoadora } from '../services/doadoras';
 import { cadastrar } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores } from '../theme';
+import { fontes } from '../tipografia';
 
 const ETAPAS = ['Você', 'Moradia', 'Saúde', 'Bebê'] as const;
 
@@ -236,9 +237,9 @@ const estilos = StyleSheet.create({
   etapa: { flex: 1 },
   barra: { height: 4, borderRadius: 2, backgroundColor: cores.cremeEscuro },
   barraAtiva: { backgroundColor: cores.rosaForte },
-  nomeEtapa: { fontSize: 11, color: cores.tintaSuave, marginTop: 4, textAlign: 'center' },
-  nomeEtapaAtiva: { color: cores.rosaForte, fontWeight: '700' },
-  opcional: { fontSize: 13, color: cores.tintaSuave, marginBottom: 12, lineHeight: 19 },
+  nomeEtapa: { fontFamily: fontes.texto, fontSize: 11, color: cores.tintaSuave, marginTop: 4, textAlign: 'center' },
+  nomeEtapaAtiva: { color: cores.rosaForte, fontFamily: fontes.negrito },
+  opcional: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 12, lineHeight: 19 },
   outroBebe: { borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12, marginTop: 4 },
-  link: { color: cores.rosaForte, fontWeight: '600', fontSize: 14, paddingVertical: 10 },
+  link: { color: cores.rosaForte, fontFamily: fontes.semiNegrito, fontSize: 14, paddingVertical: 10 },
 });

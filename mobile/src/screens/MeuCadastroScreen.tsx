@@ -9,6 +9,7 @@ import { arquivarDoadora, buscarDoadora } from '../services/doadoras';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
+import { fontes } from '../tipografia';
 
 /** "Meu cadastro" (UC02): resumo, atalhos para editar cada parte e o pedido de inativação (RF28). */
 export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
@@ -98,8 +99,8 @@ function Atalho({ titulo, descricao, aoPressionar }: { titulo: string; descricao
 const estilos = StyleSheet.create({
   cartao: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 16, marginBottom: 16 },
   linha: { paddingVertical: 6 },
-  rotulo: { fontSize: 12, color: cores.tintaSuave },
-  valor: { fontSize: 15, color: cores.tinta, marginTop: 2 },
+  rotulo: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave },
+  valor: { fontFamily: fontes.texto, fontSize: 15, color: cores.tinta, marginTop: 2 },
   atalho: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -110,8 +111,8 @@ const estilos = StyleSheet.create({
     padding: 16,
     marginBottom: 10,
   },
-  atalhoTitulo: { fontSize: 15, fontWeight: '600', color: cores.tinta },
-  atalhoDescricao: { fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
-  seta: { fontSize: 24, color: cores.tintaSuave, marginLeft: 8 },
+  atalhoTitulo: { fontSize: 15, fontFamily: fontes.semiNegrito, color: cores.tinta },
+  atalhoDescricao: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
+  seta: { fontFamily: fontes.texto, fontSize: 24, color: cores.tintaSuave, marginLeft: 8 },
   inativar: { marginTop: 24 },
 });

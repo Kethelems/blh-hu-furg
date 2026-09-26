@@ -10,6 +10,7 @@ import { PropsTela } from '../navegacao';
 import { baixarDocumento } from '../services/documentos';
 import { cores } from '../theme';
 import { NOME_TIPO_DOCUMENTO } from '../tipos';
+import { fontes } from '../tipografia';
 
 /**
  * Mostra um documento enviado. A imagem aparece aqui mesmo; o PDF abre no leitor de PDF do
@@ -84,8 +85,8 @@ export function VerDocumentoScreen({ route }: PropsTela<'VerDocumento'>) {
 }
 
 const estilos = StyleSheet.create({
-  titulo: { fontSize: 18, fontWeight: '600', color: cores.tinta, marginBottom: 12 },
+  titulo: { fontSize: 19, fontFamily: fontes.titulo, color: cores.tinta, marginBottom: 12 },
   imagem: { width: '100%', aspectRatio: 0.75, backgroundColor: cores.branco, borderRadius: 12 },
   pdf: { gap: 12 },
-  texto: { fontSize: 14, color: cores.tintaSuave, lineHeight: 20 },
+  texto: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, lineHeight: 20 },
 });

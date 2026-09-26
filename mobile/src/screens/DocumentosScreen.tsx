@@ -14,6 +14,7 @@ import { analisarDocumento, enviarDocumento, listarDocumentos } from '../service
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { Documento, NOME_TIPO_DOCUMENTO, TIPOS_DOCUMENTO, TipoDocumento } from '../tipos';
+import { fontes } from '../tipografia';
 
 const LIMITE_BYTES = 10 * 1024 * 1024; // mesmo limite do backend
 const TIPOS_ACEITOS = ['image/jpeg', 'image/png', 'application/pdf'];
@@ -208,8 +209,8 @@ export function DocumentosScreen({ navigation, route }: PropsTela<'Documentos'>)
 }
 
 const estilos = StyleSheet.create({
-  titulo: { fontSize: 16, fontWeight: '700', color: cores.tinta, marginBottom: 10 },
-  vazio: { fontSize: 14, color: cores.tintaSuave, lineHeight: 20, marginBottom: 12 },
+  titulo: { fontSize: 17, fontFamily: fontes.titulo, color: cores.tinta, marginBottom: 10 },
+  vazio: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, lineHeight: 20, marginBottom: 12 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -220,14 +221,14 @@ const estilos = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
   },
-  nome: { fontSize: 15, fontWeight: '600', color: cores.tinta },
-  detalhe: { fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
-  analisado: { color: '#2f7d4a', fontWeight: '600' },
-  pendente: { color: cores.rosaForte, fontWeight: '600' },
+  nome: { fontSize: 15, fontFamily: fontes.semiNegrito, color: cores.tinta },
+  detalhe: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
+  analisado: { color: '#2f7d4a', fontFamily: fontes.semiNegrito },
+  pendente: { color: cores.rosaForte, fontFamily: fontes.semiNegrito },
   ver: { paddingHorizontal: 12, paddingVertical: 8 },
-  link: { color: cores.rosaForte, fontWeight: '600', fontSize: 14, paddingTop: 6 },
+  link: { color: cores.rosaForte, fontFamily: fontes.semiNegrito, fontSize: 14, paddingTop: 6 },
   envio: { marginTop: 20, borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 16 },
-  dica: { fontSize: 13, color: cores.tintaSuave, marginBottom: 12, lineHeight: 19 },
+  dica: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 12, lineHeight: 19 },
   botoes: { gap: 10 },
   progresso: { gap: 10 },
   barra: { height: 8, borderRadius: 4, backgroundColor: cores.cremeEscuro, overflow: 'hidden' },

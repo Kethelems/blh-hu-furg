@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { cores } from '../theme';
+import { fontes } from '../tipografia';
 
 interface Opcao<T> {
   valor: T;
@@ -63,7 +64,7 @@ export function SimNao(props: Omit<Props<boolean>, 'opcoes'>) {
 
 const estilos = StyleSheet.create({
   bloco: { marginBottom: 14 },
-  rotulo: { fontSize: 13, fontWeight: '600', color: cores.tinta, marginBottom: 8 },
+  rotulo: { fontSize: 13, fontFamily: fontes.semiNegrito, color: cores.tinta, marginBottom: 8 },
   obrigatorio: { color: cores.rosaForte },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
@@ -77,7 +78,7 @@ const estilos = StyleSheet.create({
   },
   chipMarcado: { backgroundColor: cores.rosaForte, borderColor: cores.rosaForte },
   chipComErro: { borderColor: cores.rosaForte },
-  textoChip: { color: cores.tinta, fontSize: 14 },
-  textoChipMarcado: { color: cores.branco, fontWeight: '600' },
-  erro: { color: cores.rosaForte, fontSize: 13, marginTop: 6 },
+  textoChip: { color: cores.tinta, fontFamily: fontes.texto, fontSize: 14 },
+  textoChipMarcado: { color: cores.branco, fontFamily: fontes.semiNegrito },
+  erro: { color: cores.rosaForte, fontFamily: fontes.texto, fontSize: 13, marginTop: 6 },
 });

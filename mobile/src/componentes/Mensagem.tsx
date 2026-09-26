@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { cores, raio } from '../theme';
+import { fontes } from '../tipografia';
 
 interface Props {
   texto: string;
@@ -24,6 +25,6 @@ const estilos = StyleSheet.create({
   erro: { backgroundColor: cores.erroFundo },
   sucesso: { backgroundColor: '#e3f1e6' },
   info: { backgroundColor: '#ece7f5' },
-  texto: { fontSize: 14, lineHeight: 20, color: cores.tinta },
+  texto: { fontFamily: fontes.texto, fontSize: 14, lineHeight: 20, color: cores.tinta },
   textoErro: { color: cores.rosaForte },
 });

@@ -15,6 +15,7 @@ import {
 } from '../tipos';
 import { mascaraCep, mascaraCpf, mascaraData, mascaraTelefone } from './conversores';
 import { EstadoBebe, EstadoMoradia, EstadoSaude, EstadoVoce, PropsFormulario } from './ficha';
+import { fontes } from '../tipografia';
 
 /**
  * Os formulários de cada etapa da ficha. São usados tanto no assistente de cadastro quanto nas
@@ -171,6 +172,6 @@ export function FormBebe({ valores: b, alterar, erros }: PropsFormulario<EstadoB
 }
 
 const estilos = StyleSheet.create({
-  secao: { fontSize: 16, fontWeight: '700', color: cores.tinta, marginTop: 8, marginBottom: 12 },
-  aviso: { fontSize: 13, color: cores.tintaSuave, lineHeight: 19, marginBottom: 8 },
+  secao: { fontSize: 17, fontFamily: fontes.titulo, color: cores.tinta, marginTop: 8, marginBottom: 12 },
+  aviso: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, lineHeight: 19, marginBottom: 8 },
 });
