@@ -57,7 +57,7 @@ npx expo start
 ## Funcionalidades implementadas
 
 - [x] Fundação: schema completo do modelo relacional, tratamento de erros padronizado, validação global, Swagger
-- [x] Autenticação: cadastro de doadora, login por e-mail ou CPF, sessão com JWT, tela de login
+- [x] Autenticação: cadastro de doadora, login por e-mail ou CPF, primeiro acesso (criar senha por CPF + data de nascimento), sessão com JWT, limite de tentativas
 - [x] Doadora: autocadastro em etapas, cadastro presencial pela equipe, edição, saúde, bebês, inativar/reativar, lista e detalhe para a equipe
 - [x] Documentos e aptidão: envio de fotos/PDF, análise pela equipe, definição de aptidão com matrícula e mensagem de motivo
 - [ ] Coletas

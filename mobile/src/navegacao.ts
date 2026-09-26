@@ -14,6 +14,7 @@ export type Rotas = {
   /** perfil: só ADAPTA os textos da tela (quem decide o perfil é a API, pela conta que entrou). */
   Login: { perfil?: 'equipe' } | undefined;
   Cadastro: undefined;
+  PrimeiroAcesso: undefined;
   // Logado (doadora e equipe)
   Inicio: undefined;
   MeuCadastro: undefined;

@@ -22,6 +22,7 @@ import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { AuthService } from './auth.service';
 import { CadastroDto } from './dto/cadastro.dto';
 import { LoginDto } from './dto/login.dto';
+import { PrimeiroAcessoDto } from './dto/primeiro-acesso.dto';
 import { SessaoDto, UsuarioAutenticadoDto } from './dto/sessao.dto';
 import { LimiteTentativasGuard } from './limite-tentativas.guard';
 
@@ -71,6 +72,24 @@ export class AuthController {
   @ApiResponse({ status: 429, type: RespostaErro, description: 'Muitas tentativas. Aguarde alguns minutos.' })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Public()
+  @Post('primeiro-acesso')
+  @HttpCode(HttpStatus.OK)
+  // Mesmo limite do login: 5 tentativas por minuto para o mesmo CPF a partir do mesmo IP.
+  // Impede testar datas de nascimento em sequência até acertar.
+  @UseGuards(LimiteTentativasGuard)
+  @Throttle({ default: { limit: 5, ttl: UM_MINUTO, blockDuration: 5 * UM_MINUTO } })
+  @ApiOperation({ summary: 'Primeiro acesso: criar senha confirmando CPF e data de nascimento (RF27)' })
+  @ApiOkResponse({ ...emData(SessaoDto) })
+  @ApiUnauthorizedResponse({ type: RespostaErro, description: 'CPF ou data de nascimento não conferem.' })
+  @ApiConflictResponse({ type: RespostaErro, description: 'O cadastro já tem senha.' })
+  @ApiForbiddenResponse({ type: RespostaErro, description: 'Cadastro inativo.' })
+  @ApiResponse({ status: 429, type: RespostaErro, description: 'Muitas tentativas. Aguarde alguns minutos.' })
+  async primeiroAcesso(@Body() dto: PrimeiroAcessoDto) {
+    const sessao = await this.authService.primeiroAcesso(dto);
+    return Resposta.comMensagem(sessao, 'Senha criada. Bem-vinda ao app do BLH!');
   }
 
   @Get('me')

@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -10,6 +10,7 @@ import { DoadorasService } from '../doadoras/doadoras.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CadastroDto } from './dto/cadastro.dto';
 import { LoginDto } from './dto/login.dto';
+import { PrimeiroAcessoDto } from './dto/primeiro-acesso.dto';
 import { SessaoDto, UsuarioAutenticadoDto } from './dto/sessao.dto';
 
 /**
@@ -20,6 +21,10 @@ export const CUSTO_BCRYPT = 10;
 
 /** Mesma mensagem para qualquer falha de login: não revela se o erro foi no e-mail/CPF ou na senha. */
 export const MENSAGEM_CREDENCIAIS_INVALIDAS = 'E-mail/CPF ou senha incorretos.';
+
+/** Primeiro acesso: mesma mensagem para CPF inexistente e para nascimento que não confere. */
+export const MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE =
+  'CPF ou data de nascimento não conferem com um cadastro do BLH. Confira os dados ou fale com a equipe.';
 
 /**
  * Hash de uma senha que ninguém usa. Serve para comparar a senha digitada mesmo quando o
@@ -90,6 +95,49 @@ export class AuthService {
     }
 
     const { senhaHash: _descartado, ...usuario } = encontrado;
+    return this.abrirSessao(usuario);
+  }
+
+  /**
+   * Primeiro acesso (RF27): doadora já cadastrada (ex.: pela equipe, UC08) que nunca entrou no
+   * app confirma CPF + data de nascimento e cria a própria senha. Depois disso, já entra.
+   *
+   * - CPF inexistente ou nascimento que não confere: a MESMA mensagem, para não revelar quais
+   *   CPFs estão cadastrados (junto com o limite de tentativas da rota).
+   * - Conta que já tem senha: 409. Esse aviso só aparece depois de CPF + nascimento conferirem.
+   * - Cadastro inativo: 403, a mesma regra do login (arquivada não acessa o app).
+   */
+  async primeiroAcesso(dto: PrimeiroAcessoDto): Promise<SessaoDto> {
+    const doadora = await this.prisma.doadora.findUnique({
+      where: { cpf: dto.cpf },
+      select: { id: true, dataNascimento: true, statusCadastro: true, usuario: { select: { senhaHash: true } } },
+    });
+
+    const nascimentoConfere = doadora?.dataNascimento.toISOString().slice(0, 10) === dto.dataNascimento;
+    if (!doadora || !nascimentoConfere) {
+      throw new UnauthorizedException(MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE);
+    }
+    if (doadora.usuario.senhaHash) {
+      throw new ConflictException('Este cadastro já tem senha. Entre com seu e-mail ou CPF e sua senha.');
+    }
+    if (doadora.statusCadastro === 'arquivado') {
+      throw new ForbiddenException(MENSAGEM_CADASTRO_INATIVO);
+    }
+
+    const senhaHash = await bcrypt.hash(dto.senha, CUSTO_BCRYPT);
+
+    // Grava SÓ SE a conta continuar sem senha, numa operação única no banco. Se dois pedidos
+    // chegarem ao mesmo tempo, o primeiro grava e o segundo não altera nada (count = 0) → 409.
+    // Sem essa condição, o segundo sobrescreveria a senha que o primeiro acabou de criar.
+    const { count } = await this.prisma.usuario.updateMany({
+      where: { id: doadora.id, senhaHash: null },
+      data: { senhaHash },
+    });
+    if (count === 0) {
+      throw new ConflictException('Este cadastro já tem senha. Entre com seu e-mail ou CPF e sua senha.');
+    }
+
+    const usuario = await this.prisma.usuario.findUniqueOrThrow({ where: { id: doadora.id }, select: selecaoUsuario });
     return this.abrirSessao(usuario);
   }
 

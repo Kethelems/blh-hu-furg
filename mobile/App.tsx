@@ -20,6 +20,7 @@ import { EditarDadosScreen } from './src/screens/EditarDadosScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { MeuCadastroScreen } from './src/screens/MeuCadastroScreen';
+import { PrimeiroAcessoScreen } from './src/screens/PrimeiroAcessoScreen';
 import { SaudeScreen } from './src/screens/SaudeScreen';
 import { VerDocumentoScreen } from './src/screens/VerDocumentoScreen';
 import { ErroApi, definirAoEncerrarSessao } from './src/services/api';
@@ -118,6 +119,7 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
             <Pilha.Screen name="BoasVindas" component={BoasVindasScreen} options={{ headerShown: false }} />
             <Pilha.Screen name="Login" component={LoginScreen} options={{ title: '' }} />
             <Pilha.Screen name="Cadastro" component={CadastroScreen} options={{ title: 'Criar cadastro' }} />
+            <Pilha.Screen name="PrimeiroAcesso" component={PrimeiroAcessoScreen} options={{ title: 'Primeiro acesso' }} />
           </>
         ) : (
           <>

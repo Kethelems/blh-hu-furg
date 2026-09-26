@@ -15,7 +15,7 @@ describe('Rotas /auth (integração)', () => {
   let app: INestApplication;
   let url: string;
   const prisma = {
-    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn() },
+    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
     doadora: { findUnique: jest.fn() },
     $connect: jest.fn(),
     $disconnect: jest.fn(),
@@ -190,6 +190,28 @@ describe('Rotas /auth (integração)', () => {
   it('GET /auth/me com token inválido → 401', async () => {
     const resposta = await fetch(`${url}/auth/me`, { headers: { Authorization: 'Bearer abc.def.ghi' } });
     expect(resposta.status).toBe(401);
+  });
+
+  it('primeiro acesso válido → 200 com token; dados inválidos → 400; 6ª tentativa no mesmo CPF → 429', async () => {
+    prisma.doadora.findUnique.mockResolvedValue({ id: 1, dataNascimento: new Date('1995-04-20T00:00:00Z'), statusCadastro: 'ativo', usuario: { senhaHash: null } });
+    prisma.usuario.updateMany.mockResolvedValue({ count: 1 });
+    prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadora);
+
+    const ok = await post('/auth/primeiro-acesso', { cpf: '111.444.777-35', dataNascimento: '1995-04-20', senha: 'minhaSenha123' });
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).data.token).toEqual(expect.any(String));
+
+    const invalido = await post('/auth/primeiro-acesso', { cpf: '123', dataNascimento: '20/04/1995', senha: '1' });
+    const corpo = await invalido.json();
+    expect(invalido.status).toBe(400);
+    expect(corpo.message).toContain('CPF válido');
+    expect(corpo.message).toContain('pelo menos 8 caracteres');
+
+    // Limite de tentativas por IP + CPF (a 1ª chamada acima já contou para este CPF).
+    prisma.doadora.findUnique.mockResolvedValue(null);
+    const tentar = () => post('/auth/primeiro-acesso', { cpf: '111.444.777-35', dataNascimento: '1990-01-01', senha: 'minhaSenha123' });
+    for (let n = 0; n < 4; n++) expect((await tentar()).status).toBe(401);
+    expect((await tentar()).status).toBe(429);
   });
 
   it('POST /auth/google → 501 com aviso claro (stub, não simula login)', async () => {

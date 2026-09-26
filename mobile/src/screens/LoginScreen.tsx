@@ -156,11 +156,18 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
           </Pressable>
 
           {perfil === 'doadora' ? (
-            <Pressable onPress={() => navigation.navigate('Cadastro')} disabled={enviando} accessibilityRole="button" style={estilos.criarCadastro}>
-              <Text style={estilos.textoCriar}>
-                Ainda não é doadora cadastrada? <Text style={estilos.link}>Criar cadastro</Text>
-              </Text>
-            </Pressable>
+            <>
+              <Pressable onPress={() => navigation.navigate('Cadastro')} disabled={enviando} accessibilityRole="button" style={estilos.criarCadastro}>
+                <Text style={estilos.textoCriar}>
+                  Ainda não é doadora cadastrada? <Text style={estilos.link}>Criar cadastro</Text>
+                </Text>
+              </Pressable>
+              <Pressable onPress={() => navigation.navigate('PrimeiroAcesso')} disabled={enviando} accessibilityRole="button" style={estilos.primeiroAcesso}>
+                <Text style={estilos.textoCriar}>
+                  Já tem cadastro mas nunca acessou o app? <Text style={estilos.link}>Criar senha</Text>
+                </Text>
+              </Pressable>
+            </>
           ) : (
             <View style={estilos.avisoEquipe}>
               <Ionicons name="information-circle-outline" size={18} color={cores.tintaSuave} />
@@ -230,7 +237,8 @@ const estilos = StyleSheet.create({
   },
   botaoPressionado: { opacity: 0.75 },
   textoBotao: { color: cores.branco, fontSize: 15, fontFamily: fontes.semiNegrito },
-  criarCadastro: { paddingVertical: 16, alignItems: 'center' },
+  criarCadastro: { paddingTop: 16, paddingBottom: 6, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
+  primeiroAcesso: { paddingVertical: 6, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
   textoCriar: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, textAlign: 'center' },
   link: { color: cores.rosaForte, fontFamily: fontes.semiNegrito },
   avisoEquipe: { flexDirection: 'row', gap: 8, backgroundColor: '#ece7f5', borderRadius: raio.pequeno, padding: 12, marginTop: 16 },

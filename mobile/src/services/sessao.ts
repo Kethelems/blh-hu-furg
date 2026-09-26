@@ -30,6 +30,16 @@ export async function cadastrar(ficha: Record<string, unknown>): Promise<Usuario
   return sessao.usuario;
 }
 
+/**
+ * Primeiro acesso (RF27): doadora já cadastrada (ex.: pela equipe) cria a senha confirmando
+ * CPF + data de nascimento. A API devolve o token: já entra no app.
+ */
+export async function primeiroAcesso(dados: { cpf: string; dataNascimento: string; senha: string }): Promise<Usuario> {
+  const sessao = await requisicao<Sessao>('/auth/primeiro-acesso', { metodo: 'POST', corpo: dados });
+  await SecureStore.setItemAsync(CHAVE_TOKEN, sessao.token);
+  return sessao.usuario;
+}
+
 /** Busca o usuário do token guardado. Sem token guardado → null (precisa entrar). */
 export async function buscarUsuarioLogado(): Promise<Usuario | null> {
   const token = await SecureStore.getItemAsync(CHAVE_TOKEN);

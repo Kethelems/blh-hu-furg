@@ -4,14 +4,14 @@ import * as bcrypt from 'bcrypt';
 import { MENSAGEM_CADASTRO_INATIVO } from '../common/guards/jwt-auth.guard';
 import { DoadorasService } from '../doadoras/doadoras.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthService, MENSAGEM_CREDENCIAIS_INVALIDAS } from './auth.service';
+import { AuthService, MENSAGEM_CREDENCIAIS_INVALIDAS, MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE } from './auth.service';
 import { CadastroDto } from './dto/cadastro.dto';
 
 const jwt = new JwtService({ secret: 'segredo-de-teste-com-mais-de-32-caracteres', signOptions: { expiresIn: '1h' } });
 
 function criarPrismaFalso() {
   return {
-    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn() },
+    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), updateMany: jest.fn() },
     doadora: { findUnique: jest.fn() },
   };
 }
@@ -163,6 +163,62 @@ describe('AuthService', () => {
       await expect(service.login({ emailOuCpf: 'maria', senha: 'senhaSegura123' })).rejects.toThrow(UnauthorizedException);
       expect(prisma.usuario.findUnique).not.toHaveBeenCalled();
       expect(prisma.doadora.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('primeiroAcesso (RF27)', () => {
+    const dados = { cpf: '52998224725', dataNascimento: '1995-04-20', senha: 'minhaSenha123' };
+    const cadastradaPelaEquipe = (extra: Record<string, unknown> = {}) => ({
+      id: 1,
+      dataNascimento: new Date('1995-04-20T00:00:00Z'),
+      statusCadastro: 'ativo',
+      usuario: { senhaHash: null },
+      ...extra,
+    });
+
+    it('cria a senha (só como hash bcrypt) e já abre a sessão', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe());
+      prisma.usuario.updateMany.mockResolvedValue({ count: 1 });
+      prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadoraNoBanco);
+
+      const sessao = await service.primeiroAcesso(dados);
+
+      const { where, data } = prisma.usuario.updateMany.mock.calls[0][0];
+      expect(where).toEqual({ id: 1, senhaHash: null }); // só grava se continuar sem senha
+      await expect(bcrypt.compare('minhaSenha123', data.senhaHash)).resolves.toBe(true);
+      expect(sessao.token).toEqual(expect.any(String));
+    });
+
+    it.each([
+      ['CPF não cadastrado', null],
+      ['data de nascimento que não confere', cadastradaPelaEquipe({ dataNascimento: new Date('1990-01-01T00:00:00Z') })],
+    ])('401 com a MESMA mensagem: %s (não revela quais CPFs existem)', async (_caso, encontrada) => {
+      prisma.doadora.findUnique.mockResolvedValue(encontrada);
+
+      await expect(service.primeiroAcesso(dados)).rejects.toThrow(new UnauthorizedException(MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE));
+      expect(prisma.usuario.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('409 quando o cadastro já tem senha (não sobrescreve)', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe({ usuario: { senhaHash: 'hash-existente' } }));
+
+      await expect(service.primeiroAcesso(dados)).rejects.toThrow(ConflictException);
+      expect(prisma.usuario.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('409 se outro pedido criou a senha no mesmo instante (gravação condicional não altera nada)', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe());
+      prisma.usuario.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.primeiroAcesso(dados)).rejects.toThrow(ConflictException);
+      expect(prisma.usuario.findUniqueOrThrow).not.toHaveBeenCalled();
+    });
+
+    it('403 para cadastro inativo (arquivada não acessa o app)', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe({ statusCadastro: 'arquivado' }));
+
+      await expect(service.primeiroAcesso(dados)).rejects.toThrow(new ForbiddenException(MENSAGEM_CADASTRO_INATIVO));
+      expect(prisma.usuario.updateMany).not.toHaveBeenCalled();
     });
   });
 

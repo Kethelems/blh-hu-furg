@@ -15,7 +15,8 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 export class LimiteTentativasGuard extends ThrottlerGuard {
   protected override async getTracker(requisicao: Record<string, any>): Promise<string> {
     const ip: string = requisicao.ip ?? 'ip-desconhecido';
-    const conta = normalizarConta(requisicao.body?.emailOuCpf);
+    // Login usa "emailOuCpf"; o primeiro acesso usa "cpf". Os dois identificam a conta tentada.
+    const conta = normalizarConta(requisicao.body?.emailOuCpf ?? requisicao.body?.cpf);
     return conta ? `${ip}:${conta}` : ip;
   }
 }
