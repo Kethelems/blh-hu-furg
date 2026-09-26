@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ComponentProps, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { mensagemDeErro } from '../hooks';
 import { ArquivoEscolhido, ErroApi } from '../services/api';
 import { enviarDocumento } from '../services/documentos';
@@ -25,11 +25,13 @@ type Estado =
   | { tipo: 'enviado'; quantidade: number }
   | { tipo: 'falhou'; mensagem: string; arquivo?: ArquivoEscolhido };
 
-const ORIGENS: Array<{ origem: OrigemArquivo; rotulo: string; icone: ComponentProps<typeof Ionicons>['name'] }> = [
+const TODAS_AS_ORIGENS: Array<{ origem: OrigemArquivo; rotulo: string; icone: ComponentProps<typeof Ionicons>['name'] }> = [
   { origem: 'camera', rotulo: 'Foto', icone: 'camera-outline' },
-  { origem: 'galeria', rotulo: 'Galeria', icone: 'images-outline' },
+  { origem: 'galeria', rotulo: Platform.OS === 'web' ? 'Imagem' : 'Galeria', icone: 'images-outline' },
   { origem: 'pdf', rotulo: 'PDF', icone: 'document-outline' },
 ];
+// No navegador (PC da equipe), sem "Foto": computador não tem câmera para fotografar documento.
+const ORIGENS = TODAS_AS_ORIGENS.filter((o) => Platform.OS !== 'web' || o.origem !== 'camera');
 
 /**
  * Caixa de envio de um tipo de documento (.upload-box do protótipo): tracejada enquanto

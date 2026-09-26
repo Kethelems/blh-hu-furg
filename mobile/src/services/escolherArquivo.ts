@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 import { ArquivoEscolhido } from './api';
 
 export type OrigemArquivo = 'camera' | 'galeria' | 'pdf';
@@ -18,11 +19,15 @@ export type ResultadoEscolha = { arquivo: ArquivoEscolhido } | { aviso: string }
 export async function escolherArquivo(origem: OrigemArquivo): Promise<ResultadoEscolha> {
   let arquivo: ArquivoEscolhido;
 
+  // No navegador (PC da equipe) não há câmera para fotografar documento.
+  if (origem === 'camera' && Platform.OS === 'web') return { aviso: 'No computador, envie o arquivo pela galeria ou como PDF.' };
+
   if (origem === 'pdf') {
     const resultado = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
     if (resultado.canceled) return null;
     const a = resultado.assets[0];
-    arquivo = { uri: a.uri, mimeType: a.mimeType ?? 'application/pdf', nome: a.name, tamanho: a.size ?? null };
+    // a.file: só no navegador, o arquivo escolhido pelo seletor do navegador (usado no envio web).
+    arquivo = { uri: a.uri, mimeType: a.mimeType ?? 'application/pdf', nome: a.name, tamanho: a.size ?? a.file?.size ?? null, blobWeb: a.file };
   } else {
     const permissao =
       origem === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -39,7 +44,13 @@ export async function escolherArquivo(origem: OrigemArquivo): Promise<ResultadoE
     const resultado = origem === 'camera' ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
     if (resultado.canceled) return null;
     const a = resultado.assets[0];
-    arquivo = { uri: a.uri, mimeType: a.mimeType ?? 'image/jpeg', nome: a.fileName ?? 'foto.jpg', tamanho: a.fileSize ?? null };
+    arquivo = {
+      uri: a.uri,
+      mimeType: a.mimeType ?? a.file?.type ?? 'image/jpeg',
+      nome: a.fileName ?? a.file?.name ?? 'foto.jpg',
+      tamanho: a.fileSize ?? a.file?.size ?? null,
+      blobWeb: a.file,
+    };
   }
 
   if (!TIPOS_ACEITOS.includes(arquivo.mimeType)) {

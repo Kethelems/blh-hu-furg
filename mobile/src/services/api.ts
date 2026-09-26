@@ -1,5 +1,6 @@
 import { Directory, File, Paths, UploadType } from 'expo-file-system';
-import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+import { obterToken } from './armazenamento';
 
 /**
  * Único ponto do app que conversa com a API. Toda tela usa estas funções em vez de fetch().
@@ -14,9 +15,12 @@ import * as SecureStore from 'expo-secure-store';
  * - sessão encerrada (token vencido = 401, ou cadastro inativado = 403 do guard): avisa o app
  *   uma única vez, e o app desloga e mostra o motivo. Nenhuma tela trata isso sozinha.
  */
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3000';
+// No navegador (PC), a API está no próprio computador: localhost. No emulador Android, 10.0.2.2.
+export const API_URL =
+  Platform.OS === 'web'
+    ? (process.env.EXPO_PUBLIC_API_URL_WEB ?? 'http://localhost:3000')
+    : (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3000');
 const TEMPO_LIMITE_MS = 15_000;
-export const CHAVE_TOKEN = 'blh.token';
 
 export const MENSAGEM_SEM_CONEXAO =
   'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.';
@@ -62,7 +66,7 @@ export interface MetaPaginacao {
 }
 
 async function cabecalhoAutorizacao(autenticada: boolean): Promise<Record<string, string>> {
-  const token = autenticada ? await SecureStore.getItemAsync(CHAVE_TOKEN) : null;
+  const token = autenticada ? await obterToken() : null;
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -127,22 +131,39 @@ export interface ArquivoEscolhido {
   mimeType: string;
   nome: string;
   tamanho: number | null;
+  /** Só no navegador: o arquivo escolhido pelo seletor do navegador (não há caminho no disco). */
+  blobWeb?: Blob;
 }
+
+type OpcoesEnvio = { aoProgredir?: (fracao: number) => void; sinal?: AbortSignal };
 
 /**
  * Envia um arquivo como multipart/form-data (o mesmo formato do backend), com progresso
- * (0 a 1) e cancelamento (AbortSignal). Usa o upload nativo do Expo, que lê o arquivo direto
- * do armazenamento do celular, sem carregar tudo na memória do JavaScript.
+ * (0 a 1) e cancelamento (AbortSignal).
+ * - Celular: upload nativo do Expo, que lê o arquivo direto do armazenamento, sem carregar tudo
+ *   na memória do JavaScript.
+ * - Navegador: XMLHttpRequest, que é o recurso do navegador que informa o progresso do envio.
  */
 export async function enviarArquivo<T>(
   rota: string,
   arquivo: ArquivoEscolhido,
   parametros: Record<string, string>,
-  { aoProgredir, sinal }: { aoProgredir?: (fracao: number) => void; sinal?: AbortSignal } = {},
+  opcoes: OpcoesEnvio = {},
 ): Promise<{ data: T; message?: string }> {
-  let resultado: { status: number; body: string };
+  const resultado = Platform.OS === 'web' ? await enviarNoNavegador(rota, arquivo, parametros, opcoes) : await enviarNoCelular(rota, arquivo, parametros, opcoes);
+
+  let json: RespostaJson<T> | null = null;
   try {
-    resultado = await new File(arquivo.uri).upload(`${API_URL}${rota}`, {
+    json = JSON.parse(resultado.body) as RespostaJson<T>;
+  } catch {
+    json = null;
+  }
+  return interpretar<T>(resultado.status, json, true);
+}
+
+async function enviarNoCelular(rota: string, arquivo: ArquivoEscolhido, parametros: Record<string, string>, { aoProgredir, sinal }: OpcoesEnvio) {
+  try {
+    return await new File(arquivo.uri).upload(`${API_URL}${rota}`, {
       httpMethod: 'POST',
       uploadType: UploadType.MULTIPART,
       fieldName: 'arquivo',
@@ -157,37 +178,91 @@ export async function enviarArquivo<T>(
     if (sinal?.aborted) throw new ErroApi('Envio cancelado.', -1);
     throw new ErroApi(MENSAGEM_SEM_CONEXAO, 0);
   }
+}
 
-  let json: RespostaJson<T> | null = null;
-  try {
-    json = JSON.parse(resultado.body) as RespostaJson<T>;
-  } catch {
-    json = null;
-  }
-  return interpretar<T>(resultado.status, json, true);
+async function enviarNoNavegador(rota: string, arquivo: ArquivoEscolhido, parametros: Record<string, string>, { aoProgredir, sinal }: OpcoesEnvio) {
+  // Se o navegador não entregou o arquivo (algumas versões só dão um endereço temporário), busca por ele.
+  const conteudo = arquivo.blobWeb ?? (await fetch(arquivo.uri).then((r) => r.blob()).catch(() => null));
+  if (!conteudo) throw new ErroApi('Não foi possível ler o arquivo escolhido.', 0);
+  const formulario = new FormData();
+  for (const [chave, valor] of Object.entries(parametros)) formulario.append(chave, valor);
+  formulario.append('arquivo', conteudo, arquivo.nome);
+  const cabecalhos = await cabecalhoAutorizacao(true);
+
+  return new Promise<{ status: number; body: string }>((resolver, rejeitar) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}${rota}`);
+    for (const [nome, valor] of Object.entries(cabecalhos)) xhr.setRequestHeader(nome, valor);
+    xhr.upload.onprogress = (e) => e.lengthComputable && aoProgredir?.(e.loaded / e.total);
+    xhr.onload = () => resolver({ status: xhr.status, body: xhr.responseText });
+    xhr.onerror = () => rejeitar(new ErroApi(MENSAGEM_SEM_CONEXAO, 0));
+    xhr.onabort = () => rejeitar(new ErroApi('Envio cancelado.', -1));
+    sinal?.addEventListener('abort', () => xhr.abort());
+    xhr.send(formulario);
+  });
+}
+
+/** Documento baixado para mostrar na tela. apagar(): descarta a cópia local ao sair da tela. */
+export interface ArquivoBaixado {
+  uri: string;
+  ehPdf: boolean;
+  apagar: () => void;
 }
 
 /**
- * Baixa um arquivo protegido (com o token) para a pasta temporária do app e devolve o arquivo
- * local. Quem chama deve apagá-lo depois de mostrar (dado de saúde não fica guardado no celular).
+ * Baixa um arquivo protegido (com o token). Dado de saúde não fica guardado no aparelho: quem
+ * chama deve usar apagar() depois de mostrar.
+ * - Celular: vai para a pasta temporária do app.
+ * - Navegador: fica só na memória da aba (endereço "blob:"), descartado ao sair da tela.
  */
-export async function baixarArquivo(rota: string): Promise<File> {
+export async function baixarArquivo(rota: string): Promise<ArquivoBaixado> {
+  return Platform.OS === 'web' ? baixarNoNavegador(rota) : baixarNoCelular(rota);
+}
+
+async function baixarNoCelular(rota: string): Promise<ArquivoBaixado> {
   const pasta = new Directory(Paths.cache, 'documentos');
   if (!pasta.exists) pasta.create({ intermediates: true });
   try {
-    return await File.downloadFileAsync(`${API_URL}${rota}`, pasta, {
+    const arquivo = await File.downloadFileAsync(`${API_URL}${rota}`, pasta, {
       headers: await cabecalhoAutorizacao(true),
       idempotent: true,
     });
+    return {
+      uri: arquivo.uri,
+      ehPdf: arquivo.name.toLowerCase().endsWith('.pdf'),
+      apagar: () => {
+        try {
+          if (arquivo.exists) arquivo.delete();
+        } catch {
+          // Se não conseguir apagar agora, a pasta temporária é limpa pelo próprio sistema.
+        }
+      },
+    };
   } catch (e) {
     // O download nativo não devolve o corpo do erro; o status vem no texto do erro.
-    const status = Number(/\b(4\d\d|5\d\d)\b/.exec(e instanceof Error ? e.message : '')?.[1] ?? 0);
-    if (status === 403) throw new ErroApi('Você não tem permissão para abrir este documento.', 403);
-    if (status === 404) throw new ErroApi('Documento não encontrado.', 404);
-    if (status === 401) {
-      aoEncerrarSessao?.('Sua sessão expirou. Entre novamente.');
-      throw new ErroApi('Sua sessão expirou. Entre novamente.', 401);
-    }
-    throw new ErroApi(status ? MENSAGEM_GENERICA : MENSAGEM_SEM_CONEXAO, status);
+    throw erroDeDownload(Number(/\b(4\d\d|5\d\d)\b/.exec(e instanceof Error ? e.message : '')?.[1] ?? 0));
   }
+}
+
+async function baixarNoNavegador(rota: string): Promise<ArquivoBaixado> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${API_URL}${rota}`, { headers: await cabecalhoAutorizacao(true) });
+  } catch {
+    throw new ErroApi(MENSAGEM_SEM_CONEXAO, 0);
+  }
+  if (!resposta.ok) throw erroDeDownload(resposta.status);
+  const conteudo = await resposta.blob();
+  const uri = URL.createObjectURL(conteudo);
+  return { uri, ehPdf: conteudo.type === 'application/pdf', apagar: () => URL.revokeObjectURL(uri) };
+}
+
+function erroDeDownload(status: number): ErroApi {
+  if (status === 403) return new ErroApi('Você não tem permissão para abrir este documento.', 403);
+  if (status === 404) return new ErroApi('Documento não encontrado.', 404);
+  if (status === 401) {
+    aoEncerrarSessao?.('Sua sessão expirou. Entre novamente.');
+    return new ErroApi('Sua sessão expirou. Entre novamente.', 401);
+  }
+  return new ErroApi(status ? MENSAGEM_GENERICA : MENSAGEM_SEM_CONEXAO, status);
 }

@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 import { ErroApi } from './services/api';
+import { confirmar } from './dialogos';
 
 const MENSAGEM_GENERICA = 'Ocorreu um erro inesperado. Tente novamente.';
 export const mensagemDeErro = (e: unknown) => (e instanceof ErroApi ? e.message : MENSAGEM_GENERICA);
@@ -51,10 +51,13 @@ export function useAvisoAoSair(temAlteracoesNaoSalvas: boolean) {
       navigation.addListener('beforeRemove', (evento) => {
         if (!temAlteracoesNaoSalvas) return;
         evento.preventDefault();
-        Alert.alert('Descartar alterações?', 'O que você preencheu nesta tela ainda não foi salvo.', [
-          { text: 'Continuar editando', style: 'cancel' },
-          { text: 'Descartar', style: 'destructive', onPress: () => navigation.dispatch(evento.data.action) },
-        ]);
+        void confirmar({
+          titulo: 'Descartar alterações?',
+          mensagem: 'O que você preencheu nesta tela ainda não foi salvo.',
+          confirmar: 'Descartar',
+          cancelar: 'Continuar editando',
+          destrutivo: true,
+        }).then((descartar) => descartar && navigation.dispatch(evento.data.action));
       }),
     [navigation, temAlteracoesNaoSalvas],
   );

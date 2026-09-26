@@ -5,6 +5,7 @@ import { useFonts } from 'expo-font';
 import { NativeStackHeaderProps, createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Cabecalho } from './src/componentes/Cabecalho';
 import { Carregando, ErroAoCarregar } from './src/componentes/Tela';
@@ -28,6 +29,7 @@ import { buscarUsuarioLogado, sair } from './src/services/sessao';
 import { SessaoProvider, useSessao } from './src/sessao/SessaoContext';
 import { cores } from './src/theme';
 import { Usuario } from './src/tipos';
+import { fontes } from './src/tipografia';
 
 /**
  * Ao abrir o app, se já existe token guardado, pergunta à API quem é o usuário:
@@ -83,6 +85,28 @@ export default function App() {
 }
 
 const Pilha = createNativeStackNavigator<Rotas>();
+const NA_WEB = Platform.OS === 'web';
+
+/** Doadora que entrou pelo navegador: a interface dela é só para celular (RNF01). */
+function DoadoraNoNavegador({ aoSair }: { aoSair: () => void }) {
+  return (
+    <View style={estilos.centro}>
+      <Text style={estilos.titulo}>Use o app no celular</Text>
+      <Text style={estilos.texto}>A área da doadora funciona pelo aplicativo do Banco de Leite no celular. No computador, o acesso é da equipe do BLH.</Text>
+      <Pressable onPress={aoSair} style={estilos.botao} accessibilityRole="button">
+        <Text style={estilos.textoBotao}>Sair</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: cores.creme },
+  titulo: { fontFamily: fontes.titulo, fontSize: 22, color: cores.tinta },
+  texto: { fontFamily: fontes.texto, fontSize: 15, color: cores.tinta, textAlign: 'center', maxWidth: 420, lineHeight: 22 },
+  botao: { marginTop: 8, backgroundColor: cores.rosaForte, borderRadius: 999, paddingHorizontal: 28, minHeight: 48, justifyContent: 'center' },
+  textoBotao: { fontFamily: fontes.semiNegrito, fontSize: 15, color: cores.branco },
+});
 
 const tema = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: cores.creme, primary: cores.rosaForte, text: cores.tinta } };
 // Cabeçalho do protótipo (seta no círculo creme) em todas as telas; ver componentes/Cabecalho.tsx.
@@ -102,6 +126,9 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
     definirAoEncerrarSessao((motivo) => void encerrar(motivo));
   }, []); // só ao montar: avisoInicial e encerrar não mudam depois disso
 
+  // RNF01: no navegador (PC), só a interface da EQUIPE. A da doadora é exclusiva do celular.
+  if (NA_WEB && usuario?.perfil === 'doadora') return <DoadoraNoNavegador aoSair={() => void encerrar()} />;
+
   return (
     <NavigationContainer theme={tema}>
       {/*
@@ -112,12 +139,13 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
       <Pilha.Navigator
         key={usuario ? 'logado' : 'deslogado'}
         screenOptions={cabecalho}
-        initialRouteName={usuario ? 'Inicio' : aviso ? 'Login' : 'BoasVindas'}
+        // No navegador (PC), começa direto no acesso da equipe (RNF01).
+        initialRouteName={usuario ? 'Inicio' : aviso || NA_WEB ? 'Login' : 'BoasVindas'}
       >
         {usuario === null ? (
           <>
             <Pilha.Screen name="BoasVindas" component={BoasVindasScreen} options={{ headerShown: false }} />
-            <Pilha.Screen name="Login" component={LoginScreen} options={{ title: '' }} />
+            <Pilha.Screen name="Login" component={LoginScreen} options={{ title: '' }} initialParams={NA_WEB ? { perfil: 'equipe' } : undefined} />
             <Pilha.Screen name="Cadastro" component={CadastroScreen} options={{ title: 'Criar cadastro' }} />
             <Pilha.Screen name="PrimeiroAcesso" component={PrimeiroAcessoScreen} options={{ title: 'Primeiro acesso' }} />
           </>

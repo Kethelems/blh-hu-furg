@@ -1,13 +1,13 @@
-import * as SecureStore from 'expo-secure-store';
 import { Usuario } from '../tipos';
-import { CHAVE_TOKEN, requisicao } from './api';
+import { requisicao } from './api';
+import { apagarToken, obterToken, salvarToken } from './armazenamento';
 
 /**
  * Sessão do usuário: cadastro, login, "quem sou eu" e sair.
  *
- * O token fica no SecureStore (Keychain no iOS, Keystore no Android), que é criptografado
- * pelo próprio sistema, e não no AsyncStorage, que é texto puro no aparelho. O token dá
- * acesso a dados de saúde da doadora (RNF08), então precisa do cofre.
+ * Onde o token fica guardado depende da plataforma (ver armazenamento.ts): no celular, no cofre
+ * criptografado do sistema (o token dá acesso a dados de saúde, RNF08); no navegador da equipe,
+ * só enquanto a aba estiver aberta.
  */
 interface Sessao {
   token: string;
@@ -19,14 +19,14 @@ export async function entrar(emailOuCpf: string, senha: string): Promise<Usuario
     metodo: 'POST',
     corpo: { emailOuCpf: emailOuCpf.trim(), senha },
   });
-  await SecureStore.setItemAsync(CHAVE_TOKEN, sessao.token);
+  await salvarToken(sessao.token);
   return sessao.usuario;
 }
 
 /** Autocadastro com a ficha completa (uma chamada só). A API já devolve o token: entra direto. */
 export async function cadastrar(ficha: Record<string, unknown>): Promise<Usuario> {
   const sessao = await requisicao<Sessao>('/auth/cadastro', { metodo: 'POST', corpo: ficha });
-  await SecureStore.setItemAsync(CHAVE_TOKEN, sessao.token);
+  await salvarToken(sessao.token);
   return sessao.usuario;
 }
 
@@ -36,17 +36,17 @@ export async function cadastrar(ficha: Record<string, unknown>): Promise<Usuario
  */
 export async function primeiroAcesso(dados: { cpf: string; dataNascimento: string; senha: string }): Promise<Usuario> {
   const sessao = await requisicao<Sessao>('/auth/primeiro-acesso', { metodo: 'POST', corpo: dados });
-  await SecureStore.setItemAsync(CHAVE_TOKEN, sessao.token);
+  await salvarToken(sessao.token);
   return sessao.usuario;
 }
 
 /** Busca o usuário do token guardado. Sem token guardado → null (precisa entrar). */
 export async function buscarUsuarioLogado(): Promise<Usuario | null> {
-  const token = await SecureStore.getItemAsync(CHAVE_TOKEN);
+  const token = await obterToken();
   if (!token) return null;
   return requisicao<Usuario>('/auth/me', { autenticada: true });
 }
 
 export async function sair(): Promise<void> {
-  await SecureStore.deleteItemAsync(CHAVE_TOKEN);
+  await apagarToken();
 }

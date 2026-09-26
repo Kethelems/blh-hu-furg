@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CaixaEnvio } from '../componentes/CaixaEnvio';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Mensagem } from '../componentes/Mensagem';
 import { Selo } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
-import { isoParaDataBr } from '../formularios/conversores';
+import { momentoParaDataBr } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { analisarDocumento, listarDocumentos } from '../services/documentos';
@@ -61,7 +61,7 @@ export function DocumentosScreen({ navigation, route }: PropsTela<'Documentos'>)
               <ItemLista
                 icone={ICONE_TIPO[documento.tipoDocumento]}
                 titulo={NOME_TIPO_DOCUMENTO[documento.tipoDocumento]}
-                descricao={`Enviado em ${isoParaDataBr(documento.dataEnvio.slice(0, 10))} · toque para ver`}
+                descricao={`Enviado em ${momentoParaDataBr(documento.dataEnvio)} · ${Platform.OS === 'web' ? 'clique' : 'toque'} para ver`}
                 direita={documento.statusAnalise === 'analisado' ? <Selo texto="Analisado" cor="menta" /> : <Selo texto="Aguardando análise" cor="creme" />}
                 aoPressionar={() => navigation.navigate('VerDocumento', { documento })}
                 // Para a equipe, a divisória fica abaixo do botão de análise (o botão é do mesmo documento).

@@ -184,7 +184,7 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
   flex: { flex: 1 },
-  conteudo: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 32 },
+  conteudo: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 32, width: '100%', maxWidth: 440, alignSelf: 'center' },
   cabecalho: { alignItems: 'center' },
   logo: {
     width: 56,

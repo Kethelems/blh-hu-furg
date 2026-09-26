@@ -3,6 +3,7 @@ import { NativeStackHeaderProps } from '@react-navigation/native-stack';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cores } from '../theme';
+import { LARGURA_MAXIMA } from './Tela';
 import { fontes } from '../tipografia';
 
 /**
@@ -40,7 +41,7 @@ export function Cabecalho({ navigation, options, back }: NativeStackHeaderProps)
 }
 
 const estilos = StyleSheet.create({
-  barra: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 8, backgroundColor: cores.creme },
+  barra: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 8, backgroundColor: cores.creme, width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center' },
   voltar: {
     width: 34,
     height: 34,

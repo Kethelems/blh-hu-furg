@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { Mensagem } from '../componentes/Mensagem';
@@ -16,6 +16,7 @@ import { definirAptidao, listarDocumentos } from '../services/documentos';
 import { cores, raio } from '../theme';
 import { StatusAptidao, TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
 import { fontes } from '../tipografia';
+import { confirmar } from '../dialogos';
 
 const COR_APTIDAO = { apta: 'menta', pendente: 'creme', nao_apta: 'rosa' } as const;
 
@@ -87,26 +88,23 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
     }
   }
 
-  function confirmarInativar() {
-    Alert.alert(
-      'Inativar cadastro',
-      `${doadora.nome} deixa de aparecer como doadora ativa e perde o acesso ao app. Nada é excluído: matrícula, ficha e histórico ficam guardados e o cadastro pode ser reativado depois.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Inativar', style: 'destructive', onPress: () => executar(() => arquivarDoadora(doadoraId), 'Cadastro inativado. A matrícula e o histórico foram preservados.') },
-      ],
-    );
+  async function confirmarInativar() {
+    const ok = await confirmar({
+      titulo: 'Inativar cadastro',
+      mensagem: `${doadora.nome} deixa de aparecer como doadora ativa e perde o acesso ao app. Nada é excluído: matrícula, ficha e histórico ficam guardados e o cadastro pode ser reativado depois.`,
+      confirmar: 'Inativar',
+      destrutivo: true,
+    });
+    if (ok) await executar(() => arquivarDoadora(doadoraId), 'Cadastro inativado. A matrícula e o histórico foram preservados.');
   }
 
-  function confirmarReativar() {
-    Alert.alert(
-      'Reativar cadastro',
-      'O cadastro volta a ficar ativo com a mesma matrícula. A aptidão volta para "em análise": a doadora precisa enviar exames atualizados para uma nova validação.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Reativar', onPress: () => executar(() => reativarDoadora(doadoraId), 'Cadastro reativado. Aguarde os exames atualizados para validar a aptidão.') },
-      ],
-    );
+  async function confirmarReativar() {
+    const ok = await confirmar({
+      titulo: 'Reativar cadastro',
+      mensagem: 'O cadastro volta a ficar ativo com a mesma matrícula. A aptidão volta para "em análise": a doadora precisa enviar exames atualizados para uma nova validação.',
+      confirmar: 'Reativar',
+    });
+    if (ok) await executar(() => reativarDoadora(doadoraId), 'Cadastro reativado. Aguarde os exames atualizados para validar a aptidão.');
   }
 
   async function executar(acao: () => Promise<unknown>, sucesso: string) {
@@ -152,7 +150,7 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
       </Text>
       <Botao titulo="Ver e analisar documentos" variante="secundario" aoPressionar={() => navigation.navigate('Documentos', { doadoraId })} />
 
-      <Secao titulo="Definir aptidão (UC09)" />
+      <Secao titulo="Definir aptidão" />
       <Opcoes<StatusAptidao>
         rotulo="Aptidão"
         opcoes={OPCOES_APTIDAO}
@@ -203,7 +201,7 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
         <ItemLista icone="happy-outline" titulo="Bebês" descricao="Ficha de lactente" aoPressionar={() => navigation.navigate('Bebes', { doadoraId })} ultimo />
       </GrupoLista>
 
-      <Secao titulo="Cadastro (UC15)" />
+      <Secao titulo="Situação do cadastro" />
       {inativa ? (
         <Botao titulo="Reativar cadastro" aoPressionar={confirmarReativar} carregando={acaoEmCurso} />
       ) : (

@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { CaixaEnvio } from '../componentes/CaixaEnvio';
 import { Campo } from '../componentes/Campo';
@@ -35,6 +35,7 @@ import { useSessao } from '../sessao/SessaoContext';
 import { cores } from '../theme';
 import { Usuario } from '../tipos';
 import { fontes } from '../tipografia';
+import { confirmar } from '../dialogos';
 
 const ETAPAS = ['Você', 'Moradia', 'Saúde', 'Bebê', 'Documentos'] as const;
 const ETAPA_BEBE = 3;
@@ -117,16 +118,14 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
     return navigation.addListener('beforeRemove', (evento) => {
       if (concluindo.current) return;
       evento.preventDefault();
-      Alert.alert(
-        'Seu cadastro já foi criado',
-        comSenha
+      void confirmar({
+        titulo: 'Seu cadastro já foi criado',
+        mensagem: comSenha
           ? 'Você pode enviar os documentos depois, em "Documentos e exames".'
           : 'Os documentos podem ser anexados depois, no detalhe da doadora.',
-        [
-          { text: 'Continuar aqui', style: 'cancel' },
-          { text: 'Enviar depois', onPress: finalizar },
-        ],
-      );
+        confirmar: 'Enviar depois',
+        cancelar: 'Continuar aqui',
+      }).then((sair) => sair && finalizar());
     });
   }, [doadoraCriada, navigation]); // o efeito é refeito quando a doadora é criada, com o id certo
 

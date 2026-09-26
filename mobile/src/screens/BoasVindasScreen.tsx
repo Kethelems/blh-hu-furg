@@ -1,4 +1,4 @@
-import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { Botao } from '../componentes/Botao';
 import { PropsTela } from '../navegacao';
 import { cores } from '../theme';
 import { fontes } from '../tipografia';
+import { avisar } from '../dialogos';
 
 // Teleamamentação do HU-FURG (número do protótipo validado com a equipe do BLH).
 const TELEFONE_EXIBIDO = '(53) 3233-8880';
@@ -21,7 +22,7 @@ export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {
       await Linking.openURL(url);
     } catch {
       // Ex.: aparelho sem WhatsApp ou sem função de telefone (tablet, emulador).
-      Alert.alert('Teleamamentação', `Não foi possível abrir automaticamente. Ligue ou mande mensagem para ${TELEFONE_EXIBIDO}.`);
+      avisar('Teleamamentação', `Não foi possível abrir automaticamente. Ligue ou mande mensagem para ${TELEFONE_EXIBIDO}.`);
     }
   }
 

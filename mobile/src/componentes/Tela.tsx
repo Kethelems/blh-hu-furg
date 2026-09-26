@@ -5,6 +5,9 @@ import { cores } from '../theme';
 import { Botao } from './Botao';
 import { fontes } from '../tipografia';
 
+/** Largura máxima do conteúdo no PC (RNF01): no monitor, a tela fica centralizada em vez de esticada. */
+export const LARGURA_MAXIMA = 900; // a mesma em todas as telas: cabeçalho e conteúdo alinhados
+
 /** Área rolável padrão das telas com formulário: o teclado não cobre o campo em edição. */
 export function Tela({ children, rodape }: { children: ReactNode; rodape?: ReactNode }) {
   return (
@@ -41,8 +44,8 @@ export function ErroAoCarregar({ mensagem, aoTentarDeNovo }: { mensagem: string;
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
   flex: { flex: 1 },
-  conteudo: { padding: 20, paddingBottom: 32 },
-  rodape: { paddingHorizontal: 20, paddingVertical: 12, gap: 10, borderTopWidth: 1, borderTopColor: cores.borda },
+  conteudo: { padding: 20, paddingBottom: 32, width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center' },
+  rodape: { paddingHorizontal: 20, paddingVertical: 12, gap: 10, borderTopWidth: 1, borderTopColor: cores.borda, width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center' },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16, backgroundColor: cores.creme },
   mensagem: { fontFamily: fontes.texto, fontSize: 15, color: cores.tinta, textAlign: 'center', lineHeight: 22 },
 });

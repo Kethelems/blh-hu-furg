@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Mensagem } from '../componentes/Mensagem';
@@ -14,6 +14,7 @@ import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
 import { fontes } from '../tipografia';
+import { confirmar } from '../dialogos';
 
 /**
  * "Meu cadastro" (UC02), no visual da tela "Perfil" do protótipo: cartão de destaque rosa,
@@ -31,15 +32,14 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
   if (erro && !doadora) return <ErroAoCarregar mensagem={erro} aoTentarDeNovo={recarregar} />;
   if (!doadora) return null;
 
-  function confirmarInativacao() {
-    Alert.alert(
-      'Não quero mais ser doadora',
-      'Você não vai mais aparecer como doadora ativa e sairá do app. Seu cadastro, sua matrícula e seu histórico ficam guardados. Para voltar a doar no futuro, é só pedir à equipe do BLH para reativar.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Inativar meu cadastro', style: 'destructive', onPress: inativar },
-      ],
-    );
+  async function confirmarInativacao() {
+    const ok = await confirmar({
+      titulo: 'Não quero mais ser doadora',
+      mensagem: 'Você não vai mais aparecer como doadora ativa e sairá do app. Seu cadastro, sua matrícula e seu histórico ficam guardados. Para voltar a doar no futuro, é só pedir à equipe do BLH para reativar.',
+      confirmar: 'Inativar meu cadastro',
+      destrutivo: true,
+    });
+    if (ok) await inativar();
   }
 
   async function inativar() {
