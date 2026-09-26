@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
+import { CaixaEnvio } from '../componentes/CaixaEnvio';
 import { Campo } from '../componentes/Campo';
 import { Mensagem } from '../componentes/Mensagem';
 import { Tela } from '../componentes/Tela';
@@ -31,46 +33,63 @@ import { cadastrarDoadora } from '../services/doadoras';
 import { cadastrar } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores } from '../theme';
+import { Usuario } from '../tipos';
 import { fontes } from '../tipografia';
 
-const ETAPAS = ['Você', 'Moradia', 'Saúde', 'Bebê'] as const;
+const ETAPAS = ['Você', 'Moradia', 'Saúde', 'Bebê', 'Documentos'] as const;
+const ETAPA_BEBE = 3;
+const ETAPA_DOCUMENTOS = 4;
 
 /**
- * Autocadastro da doadora (UC01/UC02), em etapas como no protótipo: Você, Moradia, Saúde, Bebê.
- * (A etapa "Documentos" entra com o módulo de Documentos e Aptidão.)
+ * Autocadastro da doadora (UC01/UC02/UC03), em etapas como no protótipo: Você, Moradia, Saúde,
+ * Bebê e Documentos.
  *
  * - Cada "Continuar" valida só a etapa atual: o erro aparece onde a pessoa está.
- * - A ficha inteira é enviada numa chamada só, no fim: se a internet cair, não sobra cadastro
- *   pela metade no banco, e ela pode tentar de novo sem perder o que digitou.
- * - A API devolve o token junto: depois de enviar, ela já entra no app.
+ * - A ficha inteira (etapas 1 a 4) é enviada numa chamada só, no "Continuar" do Bebê: se a
+ *   internet cair, não sobra cadastro pela metade no banco.
+ * - Os documentos vêm DEPOIS, na etapa 5, porque o envio de arquivo exige a conta já criada
+ *   (o documento fica ligado à doadora). Se um envio falhar, o cadastro já está salvo.
+ * - A API devolve o token no cadastro; ela só "entra" no app ao concluir a etapa 5.
  */
 export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
   const { entrou } = useSessao();
-  return <AssistenteCadastro modo="doadora" enviarFicha={async (ficha) => entrou(await cadastrar(ficha))} />;
+  const usuarioCriado = useRef<Usuario | null>(null);
+  return (
+    <AssistenteCadastro
+      modo="doadora"
+      criarConta={async (ficha) => {
+        usuarioCriado.current = await cadastrar(ficha);
+        return usuarioCriado.current.id;
+      }}
+      concluir={() => usuarioCriado.current && entrou(usuarioCriado.current)}
+    />
+  );
 }
 
 /**
  * Cadastro presencial pela equipe (UC08/RF09): a MESMA ficha, sem senha, para a doadora que não
- * tem acesso ao app. Ao terminar, abre o detalhe da doadora criada (para seguir com documentos e aptidão).
+ * tem acesso ao app. Na etapa 5 a equipe já anexa os documentos; ao concluir, abre o detalhe da doadora.
  */
 export function CadastrarDoadoraScreen({ navigation }: PropsTela<'CadastrarDoadora'>) {
   return (
     <AssistenteCadastro
       modo="equipe"
-      enviarFicha={async (ficha) => {
-        const doadora = await cadastrarDoadora(ficha);
-        navigation.replace('DoadoraDetalhe', { doadoraId: doadora.id });
-      }}
+      criarConta={async (ficha) => (await cadastrarDoadora(ficha)).id}
+      concluir={(doadoraId) => navigation.replace('DoadoraDetalhe', { doadoraId })}
     />
   );
 }
 
 interface PropsAssistente {
   modo: 'doadora' | 'equipe';
-  enviarFicha: (ficha: Record<string, unknown>) => Promise<void>;
+  /** Grava a ficha (etapas 1 a 4) e devolve o id da doadora criada. */
+  criarConta: (ficha: Record<string, unknown>) => Promise<number>;
+  /** Depois da etapa 5: a doadora entra no app; a equipe abre o detalhe da doadora. */
+  concluir: (doadoraId: number) => void;
 }
 
-function AssistenteCadastro({ modo, enviarFicha }: PropsAssistente) {
+function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
+  const navigation = useNavigation();
   const comSenha = modo === 'doadora';
   const [etapa, setEtapa] = useState(0);
   const [voce, setVoce] = useState(voceVazio);
@@ -83,10 +102,39 @@ function AssistenteCadastro({ modo, enviarFicha }: PropsAssistente) {
   const [errosBebes, setErrosBebes] = useState<Erros<EstadoBebe>[]>([]);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [enviado, setEnviado] = useState(false);
+  // id da doadora depois que a ficha foi gravada (etapa 5 em diante)
+  const [doadoraCriada, setDoadoraCriada] = useState<number | null>(null);
+  const concluindo = useRef(false);
 
+  // Antes de gravar: "descartar alterações?" ao tentar sair com a ficha preenchida.
   const comecouAPreencher = voce.nome !== '' || voce.email !== '' || voce.cpf !== '';
-  useAvisoAoSair(comecouAPreencher && !enviado);
+  useAvisoAoSair(comecouAPreencher && doadoraCriada === null);
+
+  // Depois de gravar (etapa 5): o "voltar" não pode só fechar a tela, porque a conta já existe.
+  // Avisa e oferece concluir, deixando os documentos para depois.
+  useEffect(() => {
+    if (doadoraCriada === null) return;
+    return navigation.addListener('beforeRemove', (evento) => {
+      if (concluindo.current) return;
+      evento.preventDefault();
+      Alert.alert(
+        'Seu cadastro já foi criado',
+        comSenha
+          ? 'Você pode enviar os documentos depois, em "Documentos e exames".'
+          : 'Os documentos podem ser anexados depois, no detalhe da doadora.',
+        [
+          { text: 'Continuar aqui', style: 'cancel' },
+          { text: 'Enviar depois', onPress: finalizar },
+        ],
+      );
+    });
+  }, [doadoraCriada, navigation]); // o efeito é refeito quando a doadora é criada, com o id certo
+
+  function finalizar() {
+    if (doadoraCriada === null) return;
+    concluindo.current = true;
+    concluir(doadoraCriada);
+  }
 
   // Setter genérico: altera um campo e apaga o erro daquele campo (a pessoa está corrigindo).
   const alterador =
@@ -124,21 +172,22 @@ function AssistenteCadastro({ modo, enviarFicha }: PropsAssistente) {
   }
 
   async function enviar() {
-    if (enviando || !validarEtapa(3)) return;
+    if (enviando || !validarEtapa(ETAPA_BEBE)) return;
     setErroEnvio(null);
     setEnviando(true);
     try {
       const bebesPreenchidos = bebes.filter((b) => !bebeEstaVazio(b));
-      setEnviado(true); // antes do envio: ao concluir, a tela é trocada sem perguntar "descartar?"
-      await enviarFicha({
+      const id = await criarConta({
         ...voceParaApi(voce),
         ...moradiaParaApi(moradia),
         ...(comSenha ? { senha: senha.senha } : {}),
         ...(saudeEstaVazia(saude) ? {} : { historicoSaude: saudeParaApi(saude) }),
         ...(bebesPreenchidos.length ? { lactentes: bebesPreenchidos.map(bebeParaApi) } : {}),
       });
+      setDoadoraCriada(id);
+      setEtapa(ETAPA_DOCUMENTOS);
+      setEnviando(false);
     } catch (e) {
-      setEnviado(false);
       setErroEnvio(mensagemDeErro(e));
       // E-mail ou CPF já cadastrado: volta para a etapa em que esses campos estão.
       if (e instanceof ErroApi && e.status === 409) setEtapa(0);
@@ -146,19 +195,22 @@ function AssistenteCadastro({ modo, enviarFicha }: PropsAssistente) {
     }
   }
 
-  const ultimaEtapa = etapa === ETAPAS.length - 1;
-
   return (
     <Tela
       rodape={
-        <>
-          {ultimaEtapa ? (
-            <Botao titulo={comSenha ? 'Enviar cadastro' : 'Salvar cadastro'} aoPressionar={enviar} carregando={enviando} />
-          ) : (
-            <Botao titulo="Continuar" aoPressionar={avancar} />
-          )}
-          {etapa > 0 && <Botao titulo="Voltar" variante="secundario" aoPressionar={() => setEtapa((e) => e - 1)} desabilitado={enviando} />}
-        </>
+        etapa === ETAPA_DOCUMENTOS ? (
+          // Sem "Voltar": a ficha já foi gravada (correções pelo "Meu cadastro" / detalhe da doadora).
+          <Botao titulo="Concluir" aoPressionar={finalizar} />
+        ) : (
+          <>
+            {etapa === ETAPA_BEBE ? (
+              <Botao titulo="Continuar" aoPressionar={enviar} carregando={enviando} />
+            ) : (
+              <Botao titulo="Continuar" aoPressionar={avancar} />
+            )}
+            {etapa > 0 && <Botao titulo="Voltar" variante="secundario" aoPressionar={() => setEtapa((e) => e - 1)} desabilitado={enviando} />}
+          </>
+        )
       }
     >
       <View style={estilos.etapas} accessibilityLabel={`Etapa ${etapa + 1} de ${ETAPAS.length}: ${ETAPAS[etapa]}`}>
@@ -222,10 +274,26 @@ function AssistenteCadastro({ modo, enviarFicha }: PropsAssistente) {
             tipo="info"
             texto={
               comSenha
-                ? 'Depois de enviar, envie seus documentos e exames em "Meu cadastro". A equipe do BLH analisa e avisa quando sua aptidão for definida.'
-                : 'Depois de salvar, você pode anexar os documentos e definir a aptidão no detalhe da doadora. Ela fica sem senha: o "Primeiro acesso" para criar a senha ainda vai ser implementado.'
+                ? 'Ao continuar, seu cadastro é enviado. Na próxima etapa você envia os documentos.'
+                : 'Ao continuar, o cadastro é salvo. Na próxima etapa você anexa os documentos da doadora. Ela cria a própria senha depois, em "Criar senha" na tela de entrar.'
             }
           />
+        </>
+      )}
+
+      {etapa === ETAPA_DOCUMENTOS && doadoraCriada !== null && (
+        <>
+          <Mensagem
+            tipo="sucesso"
+            texto={comSenha ? 'Cadastro enviado! Agora envie fotos dos documentos para a equipe validar sua aptidão.' : 'Cadastro salvo. Anexe os documentos da doadora.'}
+          />
+          <CaixaEnvio doadoraId={doadoraCriada} tipo="carteira_gestante" titulo="Enviar carteira de gestante" descricao="Foto das páginas com os exames do pré-natal" icone="id-card-outline" />
+          <CaixaEnvio doadoraId={doadoraCriada} tipo="exame_laboratorial" titulo="Enviar exames laboratoriais" descricao="HIV, sífilis, hepatites, HTLV" icone="flask-outline" />
+          <Text style={estilos.opcional}>
+            {comSenha
+              ? 'Não está com os documentos agora? Toque em "Concluir" e envie depois, em "Documentos e exames". A equipe do BLH vai analisar e avisar quando sua aptidão for definida.'
+              : 'Os documentos também podem ser anexados depois, no detalhe da doadora.'}
+          </Text>
         </>
       )}
     </Tela>
