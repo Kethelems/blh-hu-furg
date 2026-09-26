@@ -108,7 +108,7 @@ export function mensagemPadrao(statusCode: number): string {
     403: 'Você não tem permissão para realizar esta ação.',
     404: 'O recurso solicitado não foi encontrado.',
     409: 'Esta ação entra em conflito com dados já cadastrados.',
-    413: 'O arquivo enviado é maior do que o permitido.',
+    413: 'O arquivo enviado é maior do que o permitido (máximo de 10 MB).',
     422: 'Não foi possível concluir a operação por uma regra do serviço.',
     429: 'Muitas tentativas seguidas. Aguarde um pouco e tente novamente.',
     501: 'Esta funcionalidade ainda não está disponível.',
@@ -128,6 +128,11 @@ function ehMensagemTecnica(mensagem: string): boolean {
     /JSON/,
     /Unexpected (token|end)/i,
     /request entity too large/i,
+    // Mensagens do multer (leitura de upload): trocadas pela mensagem padrão do status.
+    /^File too large$/,
+    /^Unexpected field/,
+    /^Too many (files|parts|fields)/,
+    /^Multipart:/,
     /^(Bad Request|Unauthorized|Forbidden|Not Found|Conflict|Unprocessable Entity|Payload Too Large|Too Many Requests|Not Implemented|Service Unavailable)$/,
   ];
   return padroesTecnicos.some((padrao) => padrao.test(mensagem));

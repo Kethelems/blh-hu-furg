@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
+import { garantirAcessoProprio } from '../common/permissoes';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   DoadoraApi,
@@ -25,7 +26,6 @@ import { LactenteDto } from './dto/lactente.dto';
 import { ListarDoadorasDto } from './dto/listar-doadoras.dto';
 import { GeocodificacaoService } from './geocodificacao.service';
 
-export const MENSAGEM_SO_PROPRIO_CADASTRO = 'Você só pode acessar o seu próprio cadastro.';
 const MENSAGEM_NAO_ENCONTRADA = 'Doadora não encontrada.';
 
 // Campos NN no modelo relacional: na edição podem ser omitidos (não mudam), mas não apagados.
@@ -130,7 +130,7 @@ export class DoadorasService {
   }
 
   async buscar(id: number, usuario: UsuarioAutenticado): Promise<DoadoraApi> {
-    this.garantirAcessoProprio(id, usuario);
+    garantirAcessoProprio(id, usuario);
     return doadoraParaApi(await this.buscarNoBanco(id));
   }
 
@@ -139,7 +139,7 @@ export class DoadorasService {
    * nova validação de aptidão (UC15: edição não passa pelo UC09).
    */
   async atualizar(id: number, dto: AtualizarDoadoraDto, usuario: UsuarioAutenticado): Promise<DoadoraApi> {
-    this.garantirAcessoProprio(id, usuario);
+    garantirAcessoProprio(id, usuario);
 
     // CPF e data de nascimento identificam a pessoa (e são usados no "Primeiro acesso").
     // A doadora não pode trocá-los sozinha; correção de digitação é feita pela equipe.
@@ -199,7 +199,7 @@ export class DoadorasService {
    * Depois disso, a doadora não acessa mais o app (checado no JwtAuthGuard).
    */
   async arquivar(id: number, usuario: UsuarioAutenticado): Promise<DoadoraApi> {
-    this.garantirAcessoProprio(id, usuario);
+    garantirAcessoProprio(id, usuario);
     const atual = await this.buscarNoBanco(id);
     if (atual.statusCadastro === 'arquivado') {
       throw new ConflictException('Este cadastro já está inativo.');
@@ -230,7 +230,7 @@ export class DoadorasService {
 
   /** null = ainda não preenchido (estado vazio, não é erro). */
   async buscarHistorico(id: number, usuario: UsuarioAutenticado) {
-    this.garantirAcessoProprio(id, usuario);
+    garantirAcessoProprio(id, usuario);
     await this.garantirQueExiste(id);
     const historico = await this.prisma.historicoSaude.findUnique({ where: { doadoraId: id } });
     return historico ? historicoParaApi(historico) : null;
@@ -241,7 +241,7 @@ export class DoadorasService {
    * null, porque o formulário do app sempre manda a ficha de saúde completa.
    */
   async salvarHistorico(id: number, dto: HistoricoSaudeDto, usuario: UsuarioAutenticado) {
-    this.garantirAcessoProprio(id, usuario);
+    garantirAcessoProprio(id, usuario);
     await this.garantirQueExiste(id);
     const dados = historicoParaBanco(dto);
     const historico = await this.prisma.historicoSaude.upsert({
@@ -257,21 +257,21 @@ export class DoadorasService {
   // ---------------------------------------------------------------------------
 
   async listarLactentes(id: number, usuario: UsuarioAutenticado) {
-    this.garantirAcessoProprio(id, usuario);
+    garantirAcessoProprio(id, usuario);
     await this.garantirQueExiste(id);
     const lactentes = await this.prisma.lactente.findMany({ where: { doadoraId: id }, orderBy: { id: 'asc' } });
     return lactentes.map(lactenteParaApi);
   }
 
   async adicionarLactente(id: number, dto: LactenteDto, usuario: UsuarioAutenticado) {
-    this.garantirAcessoProprio(id, usuario);
+    garantirAcessoProprio(id, usuario);
     await this.garantirQueExiste(id);
     const lactente = await this.prisma.lactente.create({ data: { ...lactenteParaBanco(dto), doadoraId: id } });
     return lactenteParaApi(lactente);
   }
 
   async atualizarLactente(id: number, lactenteId: number, dto: LactenteDto, usuario: UsuarioAutenticado) {
-    this.garantirAcessoProprio(id, usuario);
+    garantirAcessoProprio(id, usuario);
     // Busca pelo id do bebê E da doadora: impede editar o bebê de outra doadora trocando só o
     // número do bebê na URL (/doadoras/MEU_ID/lactentes/ID_DE_OUTRA).
     const existe = await this.prisma.lactente.findFirst({ where: { id: lactenteId, doadoraId: id }, select: { id: true } });
@@ -285,17 +285,6 @@ export class DoadorasService {
   }
 
   // ---------------------------------------------------------------------------
-
-  /**
-   * Doadora só acessa o próprio cadastro; equipe acessa qualquer um.
-   * Vem ANTES de checar se o id existe: assim uma doadora recebe 403 para qualquer id que não
-   * seja o dela, e não consegue descobrir quais ids existem comparando 403 com 404.
-   */
-  private garantirAcessoProprio(id: number, usuario: UsuarioAutenticado): void {
-    if (usuario.perfil === 'doadora' && usuario.id !== id) {
-      throw new ForbiddenException(MENSAGEM_SO_PROPRIO_CADASTRO);
-    }
-  }
 
   private async buscarNoBanco(id: number) {
     const doadora = await this.prisma.doadora.findUnique({ where: { id }, select: selecaoDoadora });

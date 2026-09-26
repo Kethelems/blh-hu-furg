@@ -1,4 +1,5 @@
 import { ValidationOptions, registerDecorator } from 'class-validator';
+import { hojeNoBlh } from '../datas';
 
 /**
  * Confere se o texto é uma data no formato AAAA-MM-DD que existe de verdade e não está no futuro.
@@ -12,7 +13,8 @@ export function dataPassadaValida(valor: string): boolean {
   const data = new Date(`${valor}T00:00:00Z`);
   if (Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== valor) return false;
 
-  return data.getTime() <= Date.now();
+  // Compara com o "hoje" de Brasília, e não com o relógio UTC do servidor (ver hojeNoBlh).
+  return data.getTime() <= hojeNoBlh().getTime();
 }
 
 /** Decorator de DTO: @IsDataPassada({ message: 'Informe uma data de nascimento válida.' }) */

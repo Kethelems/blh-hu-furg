@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import { Prisma } from '@prisma/client';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { PrismaService } from '../prisma/prisma.service';
-import { DoadorasService, MENSAGEM_SO_PROPRIO_CADASTRO } from './doadoras.service';
+import { MENSAGEM_SO_PROPRIO_CADASTRO } from '../common/permissoes';
+import { DoadorasService } from './doadoras.service';
 import { FichaDoadoraDto } from './dto/ficha.dto';
 import { GeocodificacaoService } from './geocodificacao.service';
 
