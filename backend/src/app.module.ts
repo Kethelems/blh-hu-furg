@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
+import { ColetasModule } from './coletas/coletas.module';
 import { validarVariaveisDeAmbiente } from './config/env.validation';
 import { DoadorasModule } from './doadoras/doadoras.module';
 import { DocumentosModule } from './documentos/documentos.module';
@@ -20,6 +21,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AuthModule,
     DoadorasModule,
     DocumentosModule,
+    ColetasModule,
   ],
   providers: [
     // Registrados via APP_* (e não em main.ts) para participarem da injeção de dependência

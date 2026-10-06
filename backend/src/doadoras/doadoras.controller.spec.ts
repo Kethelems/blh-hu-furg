@@ -126,7 +126,7 @@ describe('Rotas /doadoras (integração)', () => {
   it('equipe lista doadoras no formato paginado { data, meta }', async () => {
     prisma.doadora.count.mockResolvedValue(1);
     prisma.doadora.findMany.mockResolvedValue([
-      { id: 2, cpf: '52998224725', matricula: null, bairro: 'Centro', cidade: 'Rio Grande/RS', distanciaKmBlh: null, statusAptidao: 'pendente', statusCadastro: 'ativo', usuario: { nome: 'Maria da Silva' } },
+      { id: 2, cpf: '52998224725', matricula: null, bairro: 'Centro', cidade: 'Rio Grande/RS', distanciaKmBlh: null, statusAptidao: 'pendente', statusCadastro: 'ativo', usuario: { nome: 'Maria da Silva' }, coletas: [] },
     ]);
 
     const resposta = await requisitar('GET', '/doadoras?busca=maria&statusCadastro=ativo&page=1&pageSize=10', tokenEquipe);
@@ -134,7 +134,22 @@ describe('Rotas /doadoras (integração)', () => {
 
     expect(resposta.status).toBe(200);
     expect(corpo.meta).toEqual({ total: 1, page: 1, pageSize: 10 });
-    expect(corpo.data[0]).toMatchObject({ id: 2, nome: 'Maria da Silva' });
+    expect(corpo.data[0]).toMatchObject({ id: 2, nome: 'Maria da Silva', kitEntregue: false });
+    expect(corpo.data[0]).not.toHaveProperty('coletas'); // só o resumo, não a lista de coletas
+  });
+
+  it('"aguardando kit" = aptas e ativas sem entrega de kit realizada (derivado das coletas)', async () => {
+    prisma.doadora.count.mockResolvedValue(0);
+    prisma.doadora.findMany.mockResolvedValue([]);
+
+    const resposta = await requisitar('GET', '/doadoras?aguardandoKit=true', tokenEquipe);
+
+    expect(resposta.status).toBe(200);
+    expect(prisma.doadora.findMany.mock.calls.at(-1)[0].where).toMatchObject({
+      statusAptidao: 'apta',
+      statusCadastro: 'ativo',
+      coletas: { none: { tipo: 'entrega_kit', statusColeta: 'realizada' } },
+    });
   });
 
   it('doadora consulta o próprio cadastro, sem dados de saúde na resposta', async () => {

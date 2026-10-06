@@ -35,6 +35,18 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 - RN — `endereco` e `bairro` são duplicados em `coleta` (mesmo já existindo no cadastro da doadora) para preservar o endereço efetivamente usado naquele agendamento — uma alteração posterior no cadastro da doadora não deve alterar o histórico de coletas já realizadas.
 - RN — Cada coleta efetivamente realizada gera exatamente um `registro_coleta` (um-para-um). Campos de volume, frasco, armazenamento (`freezer`, `gaveta`, `numero_caixa`) e conformidade só se aplicam quando `tipo = coleta_leite`; quando `tipo = entrega_kit`, o registro é gerado sem esses campos.
 - RN — `resultado_laboratorio` (`aguardando`/`aproveitado`/`descartado`) é preenchido em momento posterior ao registro da coleta, quando a equipe conclui a análise de acidez pós-pasteurização (UC17) — não é preenchido no momento da coleta.
+- RN01 detalhada (decisão da autora em 2026-10-06, com base no TCC e no protótipo):
+  - Domiciliar, bairros da rota periférica (por enquanto **Quinta** e **Povo Novo**; as "adjacências" serão confirmadas com o BLH): só **sexta de manhã**.
+  - Domiciliar, demais bairros de Rio Grande: só **segunda ou quarta à tarde**.
+  - Posto **hidroviária** (doadoras de São José do Norte): só **sexta à tarde**.
+  - Postos **BLH HU-FURG**, **HE-UFPel** e **UCPel**: qualquer dia e período (HE-UFPel e UCPel recebem todos os dias; no BLH, o horário é combinado com a equipe).
+  - Comparação de bairro ignora maiúsculas, acentos e espaços extras, mas é exata ("Quintana" não é "Quinta").
+- RN — Coleta **domiciliar só em Rio Grande**; doadoras de Pelotas e São José do Norte entregam num posto (422).
+- RN — A doadora só informa disponibilidade (UC04) se estiver **apta** e com a **entrega do kit registrada** (coleta `entrega_kit` realizada); 422 caso contrário.
+- RN — Uma coleta de leite **em aberto** (solicitada ou agendada) por doadora: um segundo pedido é 409 (evita pedido duplicado; para mudar, ela fala com a equipe).
+- RN — Visitas só são agendadas para doadora **apta** e com cadastro **ativo** (422).
+- RN — Agendar/cancelar/registrar coleta **cancelada** ou **realizada** é 409 (conflito com a situação atual). Data de agendamento no passado é 422.
+- RN — Notificações automáticas da coleta (sem `enviada_por`): `confirmacao` (agendada/remarcada), `cancelamento`, `kit_entregue`, `agradecimento` (coleta de leite registrada) e `resultado_laboratorio` (só quando o resultado muda). Lembretes de véspera e do dia ficam para o módulo de comunicação.
 
 ## Logística
 

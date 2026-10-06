@@ -103,6 +103,12 @@ export class DoadorasService {
       statusCadastro: filtros.statusCadastro,
       statusAptidao: filtros.statusAptidao,
     };
+    if (filtros.aguardandoKit) {
+      // Apta e ativa, sem nenhuma entrega de kit realizada (UC09 → UC10: falta entregar o kit).
+      where.statusAptidao = 'apta';
+      where.statusCadastro = 'ativo';
+      where.coletas = { none: { tipo: 'entrega_kit', statusColeta: 'realizada' } };
+    }
 
     if (filtros.busca) {
       const digitos = filtros.busca.replace(/\D/g, '');

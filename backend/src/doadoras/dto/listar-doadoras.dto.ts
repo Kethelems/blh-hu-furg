@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { StatusAptidao, StatusCadastro } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { textoOpcional } from '../../common/validators/transformacoes';
 
 /**
@@ -26,6 +26,16 @@ export class ListarDoadorasDto {
   @IsOptional()
   @IsEnum(StatusAptidao, { message: 'Filtro de aptidão inválido.' })
   statusAptidao?: StatusAptidao;
+
+  /**
+   * "Aguardando kit": aptas e ativas, ainda SEM entrega de kit registrada. Não é coluna do banco:
+   * é derivado das coletas (um campo próprio poderia ficar desatualizado em relação a elas).
+   */
+  @ApiPropertyOptional({ description: 'true = aptas, ativas e ainda sem entrega de kit registrada.' })
+  @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean({ message: 'Filtro "aguardando kit" inválido. Use true ou false.' })
+  aguardandoKit?: boolean;
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

@@ -87,11 +87,14 @@ export const selecaoResumo = {
   statusAptidao: true,
   statusCadastro: true,
   usuario: { select: { nome: true } },
+  // Só para saber se o kit já foi entregue: no máximo 1 entrega realizada, e só o id.
+  coletas: { where: { tipo: 'entrega_kit', statusColeta: 'realizada' }, select: { id: true }, take: 1 },
 } satisfies Prisma.DoadoraSelect;
 
+/** kitEntregue: a lista mostra "Aguardando kit" para quem está apta, mas ainda não recebeu o kit. */
 export function resumoParaApi(d: Prisma.DoadoraGetPayload<{ select: typeof selecaoResumo }>) {
-  const { usuario, distanciaKmBlh, ...resto } = d;
-  return { ...resto, nome: usuario.nome, distanciaKmBlh: decimalParaApi(distanciaKmBlh) };
+  const { usuario, distanciaKmBlh, coletas, ...resto } = d;
+  return { ...resto, nome: usuario.nome, distanciaKmBlh: decimalParaApi(distanciaKmBlh), kitEntregue: coletas.length > 0 };
 }
 
 // ---------------------------------------------------------------------------
