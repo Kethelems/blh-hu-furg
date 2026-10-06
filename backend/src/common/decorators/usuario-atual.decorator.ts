@@ -2,11 +2,8 @@ import { ExecutionContext, createParamDecorator } from '@nestjs/common';
 import { UsuarioAutenticado } from '../guards/usuario-autenticado';
 
 /**
- * Entrega ao controller o usuário do token já validado pelo JwtAuthGuard.
- * Ex.: me(@UsuarioAtual() usuario: UsuarioAutenticado)
- *
- * O id vem do token assinado, nunca do corpo ou da URL: é isso que impede uma doadora
- * de pedir dados de outra só trocando um número.
+ * Usuário do token validado. O id vem do token assinado, e não do corpo ou da URL, para uma
+ * doadora não conseguir acessar dados de outra trocando um número.
  */
 export const UsuarioAtual = createParamDecorator(
   (_dados: unknown, context: ExecutionContext): UsuarioAutenticado =>

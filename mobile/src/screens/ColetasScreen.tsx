@@ -13,7 +13,7 @@ import { cores, raio, selos } from '../theme';
 import { Coleta } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 
-/** Abas da agenda da equipe: cada uma é um filtro da API (UC10, UC11, UC17). */
+/** Abas da agenda da equipe (UC10, UC11, UC17). */
 const ABAS = [
   { chave: 'agendar', rotulo: 'A agendar', cor: 'ambar', filtro: { statusColeta: 'solicitada' }, vazio: 'Nenhum pedido aguardando agendamento.' },
   { chave: 'agendadas', rotulo: 'Agendadas', cor: 'azul', filtro: { statusColeta: 'agendada' }, vazio: 'Nenhuma coleta agendada.' },
@@ -24,16 +24,15 @@ const ABAS = [
 ] as const;
 
 const POR_PAGINA = 30;
-// Dias de rota domiciliar (segunda, quarta e sexta), para o filtro rápido por dia.
+// Dias de rota (segunda, quarta e sexta) para o filtro por dia.
 const DIAS_DE_ROTA = [1, 3, 5];
 
 export function ColetasScreen({ navigation, route }: PropsTela<'Coletas'>) {
   const doadoraId = route.params?.doadoraId;
-  // PC da equipe: agenda mais larga e em TABELA (data, doadora, local, tipo, situação, ações).
+  // No PC, agenda mais larga e em tabela.
   const posicao = useEstiloConteudo(true);
   const tabela = useModoPC();
-  // Vindo do cadastro de uma doadora, começa em "Todas": a equipe quer ver o histórico dela.
-  // Vindo de um atalho do painel, começa na aba pedida.
+  // Vindo do cadastro de uma doadora, abre em "Todas"; vindo do painel, na aba pedida.
   const abaInicial = ABAS.find((a) => a.chave === route.params?.aba) ?? (doadoraId ? ABAS[5] : ABAS[0]);
   const [aba, setAba] = useState<(typeof ABAS)[number]>(abaInicial);
   const [bairro, setBairro] = useState('');
@@ -48,18 +47,18 @@ export function ColetasScreen({ navigation, route }: PropsTela<'Coletas'>) {
   const [erro, setErro] = useState<string | null>(null);
   const consultaAtual = useRef(0);
 
-  // Espera a pessoa parar de digitar (0,4 s) antes de buscar: evita uma chamada à API por letra.
+  // Espera 0,4 s sem digitar antes de buscar.
   useEffect(() => {
     const espera = setTimeout(() => setBairroAplicado(bairro.trim()), 400);
     return () => clearTimeout(espera);
   }, [bairro]);
 
-  // O filtro por dia só faz sentido nas agendadas (as outras abas têm coletas sem data).
+  // O filtro por dia só vale nas agendadas.
   const filtraDia = aba.chave === 'agendadas' && dia !== null;
 
   const carregar = useCallback(
     async (paginaDesejada: number, modo: 'inicio' | 'mais' | 'atualizar') => {
-      const numero = ++consultaAtual.current; // resposta de uma consulta antiga é ignorada
+      const numero = ++consultaAtual.current; // ignora respostas antigas
       if (modo === 'inicio') setCarregando(true);
       if (modo === 'mais') setCarregandoMais(true);
       if (modo === 'atualizar') setAtualizando(true);
@@ -92,7 +91,7 @@ export function ColetasScreen({ navigation, route }: PropsTela<'Coletas'>) {
     [aba, bairroAplicado, dia, filtraDia, doadoraId],
   );
 
-  // Recarrega ao trocar filtros e ao voltar do detalhe (onde a coleta pode ter mudado).
+  // Recarrega ao trocar filtros e ao voltar do detalhe.
   useFocusEffect(
     useCallback(() => {
       void carregar(1, 'inicio');
@@ -171,9 +170,9 @@ export function ColetasScreen({ navigation, route }: PropsTela<'Coletas'>) {
             carregandoMais ? <ActivityIndicator color={cores.rosaForte} style={{ margin: 16 }} /> : erro ? <Botao titulo="Tentar carregar mais" variante="secundario" aoPressionar={() => carregar(pagina + 1, 'mais')} /> : null
           }
           renderItem={({ item, index }) => {
-            // Agendadas: um título a cada dia novo (a lista já vem ordenada por dia, período e bairro).
+            // Agendadas: um título para cada dia.
             const diaNovo = agruparPorDia && item.dataAgendada !== itens[index - 1]?.dataAgendada;
-            // Ação principal direto no cartão, como no protótipo (sem precisar abrir o detalhe antes).
+            // Ação principal direto no cartão, como no protótipo.
             const acoes =
               item.statusColeta === 'solicitada' ? (
                 <AcaoCartao titulo="Agendar" principal aoPressionar={() => navigation.navigate('AgendarColeta', { coletaId: item.id })} />

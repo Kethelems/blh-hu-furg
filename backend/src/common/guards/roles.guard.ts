@@ -4,13 +4,8 @@ import { Perfil, ROLES_KEY } from '../decorators/roles.decorator';
 import { UsuarioAutenticado } from './usuario-autenticado';
 
 /**
- * Guard GLOBAL de perfil. Roda depois do JwtAuthGuard, ou seja, quando chega aqui
- * o usuário já está autenticado (request.user preenchido).
- *
- * - Rota sem @Roles: qualquer usuário autenticado pode acessar.
- * - Rota com @Roles('equipe'): se o perfil do usuário não estiver na lista → 403.
- *
- * É o reforço no backend exigido pelas convenções: esconder botão no app não é controle de acesso.
+ * Guard global de perfil, que roda depois do JwtAuthGuard. Rota com @Roles só aceita os perfis
+ * listados (senão, 403). A permissão é sempre conferida aqui, não só escondendo botões no app.
  */
 @Injectable()
 export class RolesGuard implements CanActivate {

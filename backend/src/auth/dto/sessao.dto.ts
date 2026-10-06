@@ -2,12 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { StatusAptidao, StatusCadastro } from '@prisma/client';
 import { Perfil } from '../../common/decorators/roles.decorator';
 
-/**
- * Formatos de SAÍDA do módulo Auth (documentam o Swagger e tipam o retorno do Service).
- *
- * Escolhemos campo a campo o que sai, em vez de devolver a linha inteira do banco,
- * para que senha_hash nunca vá para o app, nem por descuido num módulo futuro.
- */
+/** Respostas do módulo Auth. Os campos são listados um a um para o senha_hash nunca sair. */
 export class DadosDoadoraDto {
   @ApiProperty({ example: '52998224725' })
   cpf!: string;

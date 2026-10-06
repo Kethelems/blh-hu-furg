@@ -2,19 +2,16 @@ import { CallHandler, ExecutionContext, Injectable, NestInterceptor, StreamableF
 import { Observable, map } from 'rxjs';
 import { Resposta } from '../dto/resposta';
 
-/**
- * Padroniza toda resposta de SUCESSO no formato { data, message? } / { data, meta }.
- * (Respostas de erro não passam por aqui, e sim pelo HttpExceptionFilter.)
- */
+/** Padroniza as respostas de sucesso como { data, message? } ou { data, meta }. */
 @Injectable()
 export class RespostaInterceptor implements NestInterceptor {
   intercept(_context: ExecutionContext, next: CallHandler): Observable<unknown> {
     return next.handle().pipe(
       map((valor) => {
-        // Download de arquivo: a resposta é o próprio arquivo, e não JSON. Passa sem embrulhar.
+        // Download: a resposta é o próprio arquivo.
         if (valor instanceof StreamableFile) return valor;
         if (valor instanceof Resposta) {
-          // Remove chaves undefined para não enviar "message": undefined / "meta": undefined.
+          // Tira as chaves undefined.
           return Object.fromEntries(Object.entries(valor).filter(([, v]) => v !== undefined));
         }
         return { data: valor ?? null };

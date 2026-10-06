@@ -4,9 +4,8 @@ import { dataParaApi, decimalParaApi } from '../doadoras/doadora.mapper';
 import { POSTOS, Posto, regraDaRota } from './rotas';
 
 /**
- * Conversão coleta (banco) → API. Mesmas razões do doadora.mapper: datas viram "AAAA-MM-DD"
- * e decimal vira número. Além disso, cada coleta sai com a regra da rota (RN01), para a tela
- * de agendar mostrar os dias permitidos sem repetir a regra no app.
+ * Coleta do banco para o formato da API (datas "AAAA-MM-DD", decimal como número). Cada coleta
+ * sai com a regra da rota (RN01), para o app mostrar os dias permitidos sem repetir a regra.
  */
 
 export const selecaoColeta = {
@@ -30,10 +29,8 @@ export const selecaoColeta = {
 type ColetaDoBanco = Prisma.ColetaGetPayload<{ select: typeof selecaoColeta }>;
 type RegistroDoBanco = NonNullable<ColetaDoBanco['registroColeta']>;
 
-/**
- * data_realizada é timestamptz (com hora). Gravamos o dia escolhido ao meio-dia de Brasília:
- * à meia-noite UTC, o dia apareceria como o anterior para quem está no Brasil (21h do dia antes).
- */
+// data_realizada tem hora. O dia é gravado ao meio-dia de Brasília: à meia-noite UTC ele
+// apareceria como o dia anterior no Brasil.
 export const diaParaMomento = (dia: string) => new Date(`${dia}T12:00:00-03:00`);
 const momentoParaDia = (momento: Date | null) => (momento ? dataParaApi(hojeNoBlh(momento)) : null);
 

@@ -11,7 +11,7 @@ export interface FiltrosDoadoras {
   pageSize: number;
 }
 
-/** (Equipe) Listagem paginada com busca e filtros pelos dois status (separados). */
+/** Lista da equipe, com busca e filtros. */
 export function listarDoadoras(filtros: FiltrosDoadoras) {
   const parametros = new URLSearchParams();
   for (const [chave, valor] of Object.entries(filtros)) {
@@ -20,17 +20,14 @@ export function listarDoadoras(filtros: FiltrosDoadoras) {
   return requisicaoPaginada<DoadoraResumo>(`/doadoras?${parametros}`);
 }
 
-/** (Equipe) Cadastro presencial (UC08): mesma ficha do autocadastro, sem senha. */
+/** UC08: cadastro presencial pela equipe, sem senha. */
 export const cadastrarDoadora = (ficha: Record<string, unknown>) =>
   requisicao<Doadora>('/doadoras', { metodo: 'POST', corpo: ficha, autenticada: true });
 
 export const reativarDoadora = (id: number) =>
   requisicao<Doadora>(`/doadoras/${id}/reativar`, { metodo: 'PATCH', autenticada: true });
 
-/**
- * Chamadas do módulo Doadora. Todas autenticadas: o backend confere se a doadora está
- * acessando o PRÓPRIO cadastro (esconder botão no app não é controle de acesso).
- */
+/** Chamadas do módulo Doadora. O backend confere se a doadora acessa só o próprio cadastro. */
 export const buscarDoadora = (id: number) => requisicao<Doadora>(`/doadoras/${id}`, { autenticada: true });
 
 export const atualizarDoadora = (id: number, dados: Record<string, unknown>) =>

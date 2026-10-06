@@ -15,10 +15,7 @@ import { TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
 import { fontes } from '../tipografia';
 import { confirmar } from '../dialogos';
 
-/**
- * "Meu cadastro" (UC02), no visual da tela "Perfil" do protótipo: cartão de destaque rosa,
- * "Seus dados" em linhas com ícone, validade dos exames e o pedido de inativação (RF28).
- */
+/** Meu cadastro (UC02), como a tela "Perfil" do protótipo, com o pedido de inativação (RF28). */
 export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
   const { usuario, encerrar } = useSessao();
   const id = usuario!.id;
@@ -46,7 +43,7 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
     setInativando(true);
     try {
       await arquivarDoadora(id);
-      // Com o cadastro arquivado, a API passa a recusar esta sessão: sai e explica o porquê.
+      // Com o cadastro arquivado, a sessão deixa de valer.
       await encerrar('Seu cadastro foi inativado. Obrigada por tudo que você já doou! Para voltar a doar, fale com a equipe do BLH.');
     } catch (e) {
       setErroInativar(mensagemDeErro(e));
@@ -59,7 +56,7 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
 
   return (
     <Tela>
-      {/* Cartão de destaque do protótipo (.hero-rose): degradê rosa, inicial, nome e situação */}
+      {/* Cartão de destaque do protótipo */}
       <LinearGradient colors={[cores.rosaClaro, cores.rosa]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={estilos.destaque}>
         <View style={estilos.inicial}>
           <Text style={estilos.textoInicial}>{doadora.nome.charAt(0).toUpperCase()}</Text>
@@ -96,8 +93,7 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
       )}
 
       {erroInativar && <Mensagem texto={erroInativar} />}
-      {/* Sair fica aqui (e não na Home): é uma ação rara, então não ocupa o lugar mais visível do app.
-          Grupo separado dos dados, para não ser tocado sem querer junto com "editar". */}
+      {/* "Sair" fica aqui, separado dos dados, por ser uma ação rara. */}
       <GrupoLista>
         <ItemLista
           icone="log-out-outline"
@@ -115,7 +111,7 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
         />
       </GrupoLista>
       <View style={estilos.acoes}>
-        {/* Link discreto, como no protótipo; a confirmação explica o que acontece antes de inativar. */}
+        {/* Link discreto, como no protótipo; a confirmação explica o que acontece. */}
         <Pressable onPress={confirmarInativacao} disabled={inativando} style={estilos.inativar} accessibilityRole="button">
           {inativando ? <ActivityIndicator color={cores.erro} /> : <Text style={estilos.textoInativar}>Não quero mais ser doadora</Text>}
         </Pressable>
@@ -126,8 +122,7 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
 
 const estilos = StyleSheet.create({
   destaque: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: raio.grande, padding: 20, marginBottom: 8 },
-  // Texto marrom escuro (e não branco, como no protótipo): branco sobre rosa ficava com 1,6 a 2,5:1,
-  // bem abaixo do mínimo de 4,5:1. Com o degradê rosa-claro → rosa, o contraste é de no mínimo 4,9:1.
+  // Texto escuro em vez do branco do protótipo, que ficava abaixo do contraste mínimo (4,5:1).
   inicial: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },
   textoInicial: { fontFamily: fontes.negrito, fontSize: 22, color: cores.tinta },
   nome: { fontFamily: fontes.titulo, fontSize: 20, color: cores.tinta },

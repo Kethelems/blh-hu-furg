@@ -1,8 +1,4 @@
-/**
- * Tipos que espelham as respostas da API e as opções fechadas da ficha.
- * As listas de opções são as mesmas do backend (backend/src/doadoras/dto/opcoes.ts) e do
- * protótipo: se divergirem, o formulário ofereceria uma opção que a API recusa.
- */
+/** Tipos das respostas da API e opções da ficha (as mesmas do backend, em opcoes.ts). */
 
 export type Perfil = 'doadora' | 'equipe';
 export type StatusCadastro = 'ativo' | 'arquivado';
@@ -104,7 +100,7 @@ export interface Documento {
   statusAnalise: 'pendente' | 'analisado';
 }
 
-/** Item da listagem de doadoras da equipe (versão resumida). */
+/** Doadora na lista da equipe. */
 export interface DoadoraResumo {
   id: number;
   nome: string;
@@ -115,7 +111,7 @@ export interface DoadoraResumo {
   distanciaKmBlh: number | null;
   statusAptidao: StatusAptidao;
   statusCadastro: StatusCadastro;
-  /** Já recebeu o kit de coleta (entrega registrada). Apta sem kit = "Aguardando kit". */
+  /** Já recebeu o kit de coleta. */
   kitEntregue: boolean;
 }
 
@@ -130,7 +126,7 @@ export const NOME_TIPO_DOCUMENTO: Record<TipoDocumento, string> = {
   outro: 'Outro documento',
 };
 
-// Opções da ficha (valor gravado = texto exibido, como no protótipo).
+// Opções da ficha (o valor gravado é o próprio texto).
 export const CORES_RACA = ['Branca', 'Preta', 'Parda', 'Amarela', 'Indígena'];
 export const ESTADOS_CIVIS = ['Solteira', 'Casada/União estável', 'Divorciada', 'Viúva'];
 export const ESCOLARIDADES = ['Fundamental', 'Médio', 'Superior', 'Pós-graduação'];
@@ -142,7 +138,7 @@ export const RENDAS_FAMILIARES = [
 ];
 export const CIDADES = ['Rio Grande/RS', 'Pelotas/RS', 'São José do Norte/RS'];
 
-// Opções com rótulo diferente do valor gravado (enums do banco).
+// Opções com rótulo diferente do valor (enums do banco).
 export const TIPOS_PARTO = [
   { valor: 'vaginal', rotulo: 'Vaginal' },
   { valor: 'cesarea', rotulo: 'Cesárea' },
@@ -174,7 +170,7 @@ export const TEXTO_APTIDAO: Record<StatusAptidao, string> = {
 export const TEXTO_CADASTRO: Record<StatusCadastro, string> = { ativo: 'Ativo', arquivado: 'Inativo' };
 
 // -----------------------------------------------------------------------------
-// Coletas (espelha backend/src/coletas)
+// Coletas
 // -----------------------------------------------------------------------------
 
 export type TipoColeta = 'coleta_leite' | 'entrega_kit';
@@ -217,7 +213,7 @@ export interface Coleta {
   periodo: Periodo | null;
   observacoes: string | null;
   criadoEm: string;
-  /** Regra da rota (RN01), calculada pelo backend: dias da semana (0 = domingo) e período. */
+  /** Regra da rota (RN01), calculada pelo backend. */
   rota: { dias: number[] | null; periodo: Periodo | null; descricao: string };
   registro: RegistroColeta | null;
 }
@@ -236,10 +232,7 @@ export const NOME_RESULTADO_LAB: Record<ResultadoLab, string> = {
   descartado: 'Descartado',
 };
 
-/**
- * Postos de entrega (mesmas chaves do backend). Horários do protótipo: o app só MOSTRA; quem
- * confere a RN01 no agendamento é o backend.
- */
+/** Postos de entrega (mesmas chaves do backend), com os horários do protótipo. */
 export const POSTOS: { valor: Posto; rotulo: string; endereco: string; dias: string; horario: string | null; observacao: string }[] = [
   { valor: 'blh_hu_furg', rotulo: 'BLH HU-FURG', endereco: 'Rua Visconde de Paranaguá, 102, Centro, Rio Grande', dias: 'Combine o dia com a equipe', horario: null, observacao: 'Entrega direta no Banco de Leite.' },
   { valor: 'he_ufpel', rotulo: 'Hospital Escola UFPel', endereco: 'Rua Professor Dr. Araújo, 358, Centro, Pelotas', dias: 'Todos os dias', horario: '7h às 23h55', observacao: 'Na recepção do hospital. Não precisa agendar horário.' },
@@ -247,7 +240,7 @@ export const POSTOS: { valor: Posto; rotulo: string; endereco: string; dias: str
   { valor: 'hidroviaria', rotulo: 'Hidroviária (São José do Norte)', endereco: 'Hidroviária, Rua Riachuelo, Rio Grande', dias: 'Sextas-feiras', horario: '14h30 às 14h55', observacao: 'Horário fixo: a equipe fica lá só nessa janela.' },
 ];
 
-// Opções do registro da coleta (UC12), com o rótulo que aparece na tela.
+// Opções do registro da coleta (UC12).
 export const TIPOS_FRASCO = [
   { valor: 'vidro', rotulo: 'Vidro' },
   { valor: 'plastico', rotulo: 'Plástico' },
@@ -263,5 +256,5 @@ export const CONFORMIDADES = [
   { valor: 'conforme', rotulo: 'Conforme' },
   { valor: 'descartado', rotulo: 'Descartado' },
 ] as const;
-/** Rótulo de uma opção pelo valor gravado (ex.: "gaveta2" → "Gaveta 2"). */
+/** Rótulo de uma opção pelo valor gravado. */
 export const rotuloDe = (opcoes: readonly { valor: string; rotulo: string }[], valor: string | null) => opcoes.find((o) => o.valor === valor)?.rotulo ?? null;

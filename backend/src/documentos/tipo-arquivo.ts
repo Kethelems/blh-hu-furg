@@ -1,12 +1,6 @@
 /**
- * Descobre o tipo real do arquivo pelos primeiros bytes (a "assinatura" do formato).
- *
- * Por que não confiar na extensão ou no tipo informado no upload? Os dois são escolhidos por
- * quem envia: um executável renomeado para "exame.pdf" chegaria com tipo "application/pdf".
- * A assinatura faz parte do conteúdo: todo PDF começa com "%PDF", todo PNG com 89 50 4E 47,
- * e todo JPG com FF D8 FF.
- *
- * Formatos aceitos: os do protótipo (JPG, PNG ou PDF), foto do documento ou exame em PDF.
+ * Identifica o tipo do arquivo pelos primeiros bytes (assinatura), e não pela extensão ou pelo
+ * tipo informado, que podem ser falsificados por quem envia. Aceita JPG, PNG e PDF.
  */
 export interface TipoArquivo {
   mime: 'application/pdf' | 'image/png' | 'image/jpeg';
@@ -24,5 +18,5 @@ export function detectarTipoArquivo(conteudo: Uint8Array): TipoArquivo | null {
   return encontrada?.tipo ?? null;
 }
 
-/** 10 MB, limite do protótipo ("JPG, PNG ou PDF · até 10MB"). */
+/** Limite de 10 MB por arquivo. */
 export const TAMANHO_MAXIMO_BYTES = 10 * 1024 * 1024;

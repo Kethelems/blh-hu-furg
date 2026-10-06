@@ -7,9 +7,8 @@ import { GeocodificacaoService } from '../doadoras/geocodificacao.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
- * Integração: sobe a API de verdade (guards, filtro de erro, interceptor e ValidationPipe
- * globais) numa porta livre e faz requisições HTTP reais. Só o banco é simulado.
- * Assim o teste confere o que o app mobile recebe, e não só o que o Service devolve.
+ * Integração: sobe a API (guards, filtro, interceptor e ValidationPipe) numa porta livre e faz
+ * requisições HTTP reais. Só o banco é simulado.
  */
 describe('Rotas /auth (integração)', () => {
   let app: INestApplication;

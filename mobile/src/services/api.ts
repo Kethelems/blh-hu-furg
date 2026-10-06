@@ -4,28 +4,16 @@ import { Platform } from 'react-native';
 import { obterToken } from './armazenamento';
 
 /**
- * Único ponto do app que conversa com a API. Toda tela usa estas funções em vez de fetch().
- *
- * O que ele resolve, para nenhuma tela ter de repetir:
- * - anexa o token guardado nas rotas autenticadas;
- * - desembrulha a resposta de sucesso { data } (ou { data, meta } nas listagens);
- * - transforma qualquer falha em ErroApi, com mensagem em português pronta para mostrar:
- *   - erro da API: usa a "message" que o backend já manda ({ statusCode, error, message });
- *   - sem internet ou servidor fora do ar: status 0 + aviso de conexão;
- *   - demora de mais de 15 s: cancela, para a tela não ficar carregando para sempre;
- * - sessão encerrada (token vencido = 401, ou cadastro inativado = 403 do guard): avisa o app
- *   uma única vez, e o app desloga e mostra o motivo. Nenhuma tela trata isso sozinha.
+ * Único ponto do app que chama a API. Anexa o token, desembrulha { data } e transforma qualquer
+ * falha em ErroApi com mensagem em português (inclusive sem conexão e após 15 s sem resposta).
+ * Se a sessão cair (401, ou 403 de cadastro inativo), avisa o app, que desloga.
  */
 export const API_URL = Platform.OS === 'web' ? (process.env.EXPO_PUBLIC_API_URL_WEB ?? 'http://localhost:3000') : urlNoCelular();
 
 /**
- * Endereço da API no celular ou emulador, nesta ordem:
- * 1. EXPO_PUBLIC_API_URL, se preenchido (endereço fixo escolhido de propósito, ex.: API publicada);
- * 2. o IP do computador em que o Expo está rodando, que o próprio Expo informa (hostUri). Assim o
- *    celular de verdade (Expo Go, mesmo Wi-Fi) e o emulador funcionam sem editar o .env a cada
- *    rede (dica da Aula 6 da disciplina);
- * 3. 10.0.2.2, que é "o computador" visto de dentro do emulador Android.
- * Se o Expo informar "localhost", no Android isso seria o próprio aparelho: usa o 10.0.2.2.
+ * Endereço da API no celular: o do .env, se houver; senão, o IP do computador onde o Expo está
+ * rodando (hostUri), que funciona no emulador e no celular no mesmo Wi-Fi; por último, 10.0.2.2,
+ * que é o computador visto de dentro do emulador Android.
  */
 function urlNoCelular(): string {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
@@ -54,7 +42,7 @@ export class ErroApi extends Error {
   }
 }
 
-// O App registra aqui o que fazer quando a sessão cai (deslogar + mostrar o motivo).
+// O App registra aqui o que fazer quando a sessão cai.
 let aoEncerrarSessao: ((motivo: string) => void) | null = null;
 export function definirAoEncerrarSessao(funcao: (motivo: string) => void): void {
   aoEncerrarSessao = funcao;
@@ -83,20 +71,16 @@ async function cabecalhoAutorizacao(autenticada: boolean): Promise<Record<string
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-/**
- * Interpreta a resposta de qualquer chamada (JSON, upload ou download): erro → ErroApi com a
- * mensagem do backend (e aviso de sessão encerrada, se for o caso); sucesso sem { data } → erro.
- */
+/** Interpreta a resposta de qualquer chamada e transforma erro em ErroApi. */
 function interpretar<T>(status: number, json: RespostaJson<T> | null, autenticada: boolean): RespostaJson<T> & { data: T } {
   if (status < 200 || status >= 300) {
     const erro = new ErroApi(json?.message ?? MENSAGEM_GENERICA, status);
-    // Só em rota autenticada: 401 no LOGIN é "senha errada", não "sessão caiu".
+    // Só em rota autenticada: no login, 401 significa senha errada.
     const sessaoCaiu = status === 401 || (status === 403 && erro.message.startsWith(MENSAGEM_CADASTRO_INATIVO));
     if (autenticada && sessaoCaiu) aoEncerrarSessao?.(erro.message);
     throw erro;
   }
-  // Sucesso sem o formato combinado { data } (ex.: um proxy devolvendo HTML): trata como erro
-  // aqui, em vez de deixar a tela quebrar mais adiante ao ler um campo de "undefined".
+  // Resposta fora do formato { data } é tratada como erro.
   if (!json || !('data' in json)) {
     throw new ErroApi('Resposta inesperada do servidor. Tente novamente.', status);
   }
@@ -129,7 +113,7 @@ export async function requisicao<T>(rota: string, opcoes: Opcoes = {}): Promise<
   return (await chamar<T>(rota, opcoes)).data;
 }
 
-/** Listagem paginada: devolve os itens e o meta (total, página), para "carregar mais". */
+/** Lista paginada: itens e meta (total, página). */
 export async function requisicaoPaginada<T>(rota: string): Promise<{ itens: T[]; meta: MetaPaginacao }> {
   const resposta = await chamar<T[]>(rota, { autenticada: true });
   return { itens: resposta.data, meta: resposta.meta ?? { total: resposta.data.length, page: 1, pageSize: resposta.data.length } };
@@ -144,18 +128,15 @@ export interface ArquivoEscolhido {
   mimeType: string;
   nome: string;
   tamanho: number | null;
-  /** Só no navegador: o arquivo escolhido pelo seletor do navegador (não há caminho no disco). */
+  /** Só no navegador: o arquivo escolhido (não há caminho no disco). */
   blobWeb?: Blob;
 }
 
 type OpcoesEnvio = { aoProgredir?: (fracao: number) => void; sinal?: AbortSignal };
 
 /**
- * Envia um arquivo como multipart/form-data (o mesmo formato do backend), com progresso
- * (0 a 1) e cancelamento (AbortSignal).
- * - Celular: upload nativo do Expo, que lê o arquivo direto do armazenamento, sem carregar tudo
- *   na memória do JavaScript.
- * - Navegador: XMLHttpRequest, que é o recurso do navegador que informa o progresso do envio.
+ * Envia um arquivo (multipart/form-data) com progresso e cancelamento. No celular usa o upload
+ * nativo do Expo; no navegador, XMLHttpRequest, que informa o progresso.
  */
 export async function enviarArquivo<T>(
   rota: string,
@@ -187,14 +168,14 @@ async function enviarNoCelular(rota: string, arquivo: ArquivoEscolhido, parametr
       signal: sinal,
     });
   } catch {
-    // Sem resposta do servidor: ou a pessoa cancelou, ou a conexão caiu no meio do envio.
+    // Sem resposta: cancelado ou conexão perdida.
     if (sinal?.aborted) throw new ErroApi('Envio cancelado.', -1);
     throw new ErroApi(MENSAGEM_SEM_CONEXAO, 0);
   }
 }
 
 async function enviarNoNavegador(rota: string, arquivo: ArquivoEscolhido, parametros: Record<string, string>, { aoProgredir, sinal }: OpcoesEnvio) {
-  // Se o navegador não entregou o arquivo (algumas versões só dão um endereço temporário), busca por ele.
+  // Alguns navegadores só entregam um endereço temporário do arquivo.
   const conteudo = arquivo.blobWeb ?? (await fetch(arquivo.uri).then((r) => r.blob()).catch(() => null));
   if (!conteudo) throw new ErroApi('Não foi possível ler o arquivo escolhido.', 0);
   const formulario = new FormData();
@@ -215,7 +196,7 @@ async function enviarNoNavegador(rota: string, arquivo: ArquivoEscolhido, parame
   });
 }
 
-/** Documento baixado para mostrar na tela. apagar(): descarta a cópia local ao sair da tela. */
+/** Documento baixado; apagar() descarta a cópia local. */
 export interface ArquivoBaixado {
   uri: string;
   ehPdf: boolean;
@@ -223,10 +204,8 @@ export interface ArquivoBaixado {
 }
 
 /**
- * Baixa um arquivo protegido (com o token). Dado de saúde não fica guardado no aparelho: quem
- * chama deve usar apagar() depois de mostrar.
- * - Celular: vai para a pasta temporária do app.
- * - Navegador: fica só na memória da aba (endereço "blob:"), descartado ao sair da tela.
+ * Baixa um arquivo protegido. Por ser dado de saúde, é temporário: vai para a pasta temporária
+ * (celular) ou fica na memória da aba (navegador), e quem chama deve usar apagar() depois.
  */
 export async function baixarArquivo(rota: string): Promise<ArquivoBaixado> {
   return Platform.OS === 'web' ? baixarNoNavegador(rota) : baixarNoCelular(rota);
@@ -247,12 +226,12 @@ async function baixarNoCelular(rota: string): Promise<ArquivoBaixado> {
         try {
           if (arquivo.exists) arquivo.delete();
         } catch {
-          // Se não conseguir apagar agora, a pasta temporária é limpa pelo próprio sistema.
+          // Se falhar, o sistema limpa a pasta temporária depois.
         }
       },
     };
   } catch (e) {
-    // O download nativo não devolve o corpo do erro; o status vem no texto do erro.
+    // O download nativo só informa o status no texto do erro.
     throw erroDeDownload(Number(/\b(4\d\d|5\d\d)\b/.exec(e instanceof Error ? e.message : '')?.[1] ?? 0));
   }
 }

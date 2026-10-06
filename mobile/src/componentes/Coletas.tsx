@@ -9,20 +9,20 @@ import { Selo } from './Selo';
 
 const COR_STATUS: Record<StatusColeta, CorSelo> = { solicitada: 'ambar', agendada: 'azul', realizada: 'verde', cancelada: 'cinza' };
 
-/** Situação da coleta: cor + texto (a informação não depende só da cor). */
+/** Selo da situação da coleta. */
 export function SeloColeta({ status }: { status: StatusColeta }) {
   return <Selo texto={NOME_STATUS_COLETA[status]} cor={COR_STATUS[status]} />;
 }
 
-/** "Sex 17/10 · Manhã", ou "Sem data" enquanto a equipe não agenda. */
+/** Ex.: "Sex 17/10 · Manhã", ou "Sem data". */
 export function quandoColeta(coleta: Pick<Coleta, 'dataAgendada' | 'periodo'>): string {
   if (!coleta.dataAgendada) return 'Sem data';
   return `${dataCurta(coleta.dataAgendada)}${coleta.periodo ? ` · ${NOME_PERIODO[coleta.periodo]}` : ''}`;
 }
 
 /**
- * Janela de horário mostrada à doadora e à equipe, como no protótipo. O sistema agenda por
- * PERÍODO (TCC: é a única granularidade); a janela só explica o que o período significa naquela rota.
+ * Janela de horário do protótipo. O sistema agenda só por período (decisão do TCC); a janela
+ * apenas explica o que o período significa em cada rota.
  */
 export function janelaHorario(coleta: Pick<Coleta, 'localColeta' | 'postoSelecionado' | 'periodo'>): string | null {
   if (!coleta.periodo) return null;
@@ -34,18 +34,14 @@ export function janelaHorario(coleta: Pick<Coleta, 'localColeta' | 'postoSelecio
 
 const NOMES_DIAS_PLURAL = ['Domingos', 'Segundas', 'Terças', 'Quartas', 'Quintas', 'Sextas', 'Sábados'];
 
-/** Rota em casa → textos do cartão: "Segundas e quartas" + "13h30 às 17h" (horários do protótipo). */
+/** Textos do cartão de horário a partir da rota (horários do protótipo). */
 export function horarioDaRota(rota: Coleta['rota']): { dias: string; horario: string } {
   const nomes = (rota.dias ?? []).map((d) => NOMES_DIAS_PLURAL[d]);
-  // ["Segundas", "Quartas"] → "Segundas e quartas"
   const dias = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1].toLowerCase()}` : (nomes[0] ?? 'Qualquer dia');
   return { dias, horario: rota.periodo === 'manha' ? 'Saída às 9h' : 'Entre 13h30 e 17h' };
 }
 
-/**
- * Cartão "Quando a equipe passa" (ou "Quando entregar", no posto): o dia e o horário em destaque,
- * como a caixa de horário do protótipo. A informação mais importante da tela não pode parecer rodapé.
- */
+/** Cartão "Quando a equipe passa" (ou "Quando entregar"), com dia e horário em destaque. */
 export function CartaoHorario({ titulo, dias, horario, detalhe, observacao }: { titulo: string; dias: string; horario: string | null; detalhe?: string | null; observacao?: string | null }) {
   return (
     <View style={estilos.horarioCartao} accessibilityRole="summary">
@@ -63,10 +59,10 @@ export function CartaoHorario({ titulo, dias, horario, detalhe, observacao }: { 
   );
 }
 
-/** Onde: bairro (domiciliar) ou nome do posto. */
+/** Bairro (em casa) ou nome do posto. */
 export const ondeColeta = (coleta: Coleta) => (coleta.localColeta === 'posto' ? `Posto: ${coleta.nomePosto}` : `Em casa · ${coleta.bairro ?? 'bairro não informado'}`);
 
-/** Cor do bloco da data pela situação: dá para ler a agenda só batendo o olho (sempre junto com o selo de texto). */
+/** Cor do bloco da data conforme a situação. */
 const COR_BLOCO: Record<StatusColeta, { backgroundColor: string }> = {
   solicitada: { backgroundColor: selos.ambar.fundo },
   agendada: { backgroundColor: selos.azul.fundo },
@@ -76,19 +72,16 @@ const COR_BLOCO: Record<StatusColeta, { backgroundColor: string }> = {
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-/**
- * Cartão de coleta do protótipo (.card-solid da agenda): bloco com a data à esquerda, quem/o quê,
- * onde e a janela de horário, e o selo de situação. "acoes" aparece embaixo (botões da equipe).
- */
+/** Cartão de coleta do protótipo: data à esquerda, dados e situação. "acoes" são os botões da equipe. */
 export function CartaoColeta({ coleta, paraEquipe, aoPressionar, acoes }: { coleta: Coleta; paraEquipe: boolean; aoPressionar: () => void; acoes?: ReactNode }) {
   const tipo = NOME_TIPO_COLETA[coleta.tipo];
   const janela = janelaHorario(coleta);
   const frascos = coleta.quantidadeFrascos ? `${coleta.quantidadeFrascos} ${coleta.quantidadeFrascos === 1 ? 'frasco' : 'frascos'}` : null;
-  // Realizada: vale a data em que de fato aconteceu (pode ser diferente da agendada).
+  // Realizada: mostra a data em que aconteceu, que pode diferir da agendada.
   const realizadaEm = coleta.statusColeta === 'realizada' ? (coleta.registro?.dataRealizada ?? null) : null;
   const diaExibido = realizadaEm ?? coleta.dataAgendada;
   const data = diaExibido ? new Date(`${diaExibido}T00:00:00Z`) : null;
-  // Segunda linha: a janela de horário só interessa enquanto a coleta ainda vai acontecer.
+  // A janela de horário só aparece enquanto a coleta não aconteceu.
   const volume = coleta.registro?.volumeMl != null ? ` · ${String(coleta.registro.volumeMl).replace('.', ',')} ml` : '';
   const quando =
     coleta.statusColeta === 'cancelada'
@@ -142,7 +135,7 @@ const COLUNAS = [
   { titulo: 'Ações', flex: 2.2 },
 ] as const;
 
-/** Cabeçalho da tabela de coletas (PC): mesmo desenho da tabela de doadoras. */
+/** Cabeçalho da tabela de coletas (PC). */
 export function CabecalhoTabelaColetas() {
   return (
     <View style={[estilos.linhaTabela, estilos.cabecalhoTabela]} accessibilityRole="header">
@@ -155,7 +148,7 @@ export function CabecalhoTabelaColetas() {
   );
 }
 
-/** Uma coleta como linha de tabela (PC). Clicar na linha abre o detalhe; as ações ficam na última coluna. */
+/** Coleta como linha de tabela (PC). */
 export function LinhaColeta({ coleta, aoPressionar, acoes }: { coleta: Coleta; aoPressionar: () => void; acoes?: ReactNode }) {
   const realizadaEm = coleta.statusColeta === 'realizada' ? (coleta.registro?.dataRealizada ?? null) : null;
   const data = realizadaEm ? dataCurta(realizadaEm) : coleta.dataAgendada ? quandoColeta(coleta) : 'Sem data';
@@ -190,7 +183,7 @@ function LinhaIcone({ icone, texto }: { icone: 'location-outline' | 'time-outlin
   );
 }
 
-/** Botão pequeno de ação dentro do cartão ("Agendar", "Registrar"). */
+/** Botão pequeno de ação no cartão. */
 export function AcaoCartao({ titulo, aoPressionar, principal }: { titulo: string; aoPressionar: () => void; principal?: boolean }) {
   return (
     <Pressable onPress={aoPressionar} hitSlop={4} style={[estilos.acao, principal && estilos.acaoPrincipal]} accessibilityRole="button">
@@ -199,13 +192,10 @@ export function AcaoCartao({ titulo, aoPressionar, principal }: { titulo: string
   );
 }
 
-/**
- * Faixa da semana da agenda da doadora (protótipo: "Agosto 2026 · Sua agenda", Seg a Sex).
- * Um pontinho marca os dias da semana atual que têm coleta.
- */
+/** Faixa da semana do protótipo; um ponto marca os dias com coleta. */
 export function FaixaDaSemana({ hoje, diasComColeta }: { hoje: string; diasComColeta: Set<string> }) {
   const base = new Date(`${hoje}T00:00:00Z`);
-  // Segunda-feira desta semana (domingo conta como o fim da semana anterior).
+  // Segunda-feira desta semana.
   base.setUTCDate(base.getUTCDate() - ((base.getUTCDay() + 6) % 7));
   const dias = Array.from({ length: 5 }, (_, i) => {
     const d = new Date(base);
@@ -239,10 +229,7 @@ export function FaixaDaSemana({ hoje, diasComColeta }: { hoje: string; diasComCo
   );
 }
 
-/**
- * Chips com os próximos dias permitidos pela rota (RN01), como os chips de dia do protótipo.
- * dias = null: qualquer dia (menos domingo). O backend confere a RN01 de novo ao salvar.
- */
+/** Chips com os próximos dias da rota (RN01). O backend confere de novo ao salvar. */
 export function EscolherDia({ dias, valor, aoMudar, erro }: { dias: number[] | null; valor: string | null; aoMudar: (iso: string) => void; erro?: string }) {
   const opcoes = proximosDias(dias ? 6 : 10, dias);
   return (
@@ -272,7 +259,7 @@ export function EscolherDia({ dias, valor, aoMudar, erro }: { dias: number[] | n
   );
 }
 
-/** Contador "− 2 +" (frascos a doar, como no protótipo). */
+/** Contador de frascos do protótipo. */
 export function Contador({ rotulo, dica, valor, minimo, maximo, aoMudar }: { rotulo: string; dica?: string; valor: number; minimo: number; maximo: number; aoMudar: (n: number) => void }) {
   return (
     <View style={estilos.contador}>
@@ -291,7 +278,7 @@ export function Contador({ rotulo, dica, valor, minimo, maximo, aoMudar }: { rot
   );
 }
 
-/** Linha "rótulo: valor" dos detalhes. Sem valor, não aparece. Com cor, o valor vira selo (situação). */
+/** Linha "rótulo: valor" (com cor, vira selo). Sem valor, não aparece. */
 export function Dado({ rotulo, valor, cor }: { rotulo: string; valor: string | number | null | undefined; cor?: CorSelo }) {
   if (valor === null || valor === undefined || valor === '') return null;
   return (

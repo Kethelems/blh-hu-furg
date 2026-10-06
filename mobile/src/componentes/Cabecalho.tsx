@@ -8,20 +8,15 @@ import { LARGURA_MAXIMA } from './Tela';
 import { fontes } from '../tipografia';
 
 /**
- * Cabeçalho do protótipo (.topbar): seta de voltar num círculo creme + título.
- *
- * Continua sendo o cabeçalho da navegação nativa (só troca o desenho): o botão "voltar" do
- * Android e o gesto de deslizar do iPhone continuam funcionando.
- * O círculo tem 34 px, como no protótipo, mas a ÁREA DE TOQUE tem 48 px (hitSlop), que é o
- * mínimo recomendado pelos guias do Android e do iPhone para um dedo acertar sem esforço.
+ * Cabeçalho do protótipo: seta de voltar e título. O círculo tem 34 px, mas a área de toque tem
+ * 48 px (hitSlop), o mínimo recomendado pelo Android e pelo iOS.
  */
 export function Cabecalho({ navigation, options, back, route }: NativeStackHeaderProps) {
   const { top } = useSafeAreaInsets();
   const modoPC = useModoPC();
   const titulo = typeof options.title === 'string' ? options.title : '';
 
-  // PC: o Painel não precisa de cabeçalho (a barra lateral já tem o nome do BLH), e nas telas de
-  // entrada das seções não há "voltar": quem troca de seção é a barra lateral.
+  // No PC, o painel não tem cabeçalho e as telas de seção não têm "voltar" (a barra lateral cuida disso).
   if (modoPC && route.name === 'Inicio') return <View style={estilos.espacoPC} />;
   const mostrarVoltar = back && !(modoPC && SECOES.some((s) => s.rota === route.name));
 
@@ -49,7 +44,7 @@ export function Cabecalho({ navigation, options, back, route }: NativeStackHeade
 
 const estilos = StyleSheet.create({
   barra: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 8, backgroundColor: cores.creme, width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center' },
-  // PC: alinhado à esquerda, junto do conteúdo (mesmo recuo de 32 px), ao lado da barra lateral.
+  // No PC, alinhado à esquerda com o conteúdo.
   barraPC: { maxWidth: '100%', alignSelf: 'stretch', paddingHorizontal: 32, paddingTop: 24, paddingBottom: 4 },
   espacoPC: { height: 12, backgroundColor: cores.creme },
   voltar: {

@@ -18,9 +18,8 @@ const LOCAIS = [
 ] as const;
 
 /**
- * "Tenho leite disponível" (UC04), como a tela "Informar disponibilidade" do protótipo.
- * A doadora diz onde entrega e quantos frascos tem; a DATA é a equipe que marca, seguindo a rota
- * do bairro (RN01). Por isso aqui não se escolhe dia: os textos só explicam como a rota funciona.
+ * UC04: a doadora informa onde entrega e quantos frascos tem. A data é marcada pela equipe,
+ * conforme a rota do bairro (RN01), por isso aqui não se escolhe o dia.
  */
 export function InformarDisponibilidadeScreen({ navigation }: PropsTela<'InformarDisponibilidade'>) {
   const [local, setLocal] = useState<LocalColeta>('domiciliar');
@@ -31,9 +30,9 @@ export function InformarDisponibilidadeScreen({ navigation }: PropsTela<'Informa
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  // Rota dela pelo bairro do cadastro (RN01 calculada pelo backend): o app só mostra.
+  // Rota dela, calculada pelo backend (RN01).
   const { dados: minhaRota, erro: erroRota } = useCarregar(buscarMinhaRota);
-  // Se ela não pode receber em casa (fora de Rio Grande ou sem bairro), a tela já começa no posto.
+  // Se não pode receber em casa, já começa em "No posto".
   useEffect(() => {
     if (minhaRota && !minhaRota.domiciliar) setLocal('posto');
   }, [minhaRota]);
@@ -75,7 +74,7 @@ export function InformarDisponibilidadeScreen({ navigation }: PropsTela<'Informa
         ) : minhaRota?.motivo ? (
           <Mensagem tipo="aviso" texto={minhaRota.motivo} />
         ) : erroRota ? (
-          // Sem a rota dela (falha de rede): o texto geral, para nunca ficar sem a informação.
+          // Sem a rota (falha de rede): texto geral.
           <Mensagem
             tipo="info"
             texto="A equipe passa na sua casa conforme a rota do seu bairro: em Rio Grande, segundas e quartas, entre 13h30 e 17h; na Quinta e no Povo Novo, sextas, saída às 9h."

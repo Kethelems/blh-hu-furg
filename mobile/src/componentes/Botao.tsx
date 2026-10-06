@@ -13,16 +13,12 @@ interface Props {
 }
 
 /**
- * Botão padrão. Enquanto "carregando", mostra o indicador e ignora novos toques: evita
- * enviar o mesmo formulário duas vezes com toques rápidos (prevenção de duplo clique).
- *
- * Desabilitado: fundo neutro, texto legível e um cadeado, em vez de só ficar transparente.
- * O botão "apagado" deixava o texto ilegível e parecia defeito; o cadeado diz "ainda não liberado"
- * (o motivo fica escrito perto do botão, na tela que o usa).
+ * Botão padrão. Carregando, ignora novos toques (evita envio duplicado). Desabilitado, mostra um
+ * cadeado e mantém o texto legível.
  */
 export function Botao({ titulo, aoPressionar, carregando, desabilitado, variante = 'principal' }: Props) {
   const bloqueado = desabilitado && !carregando;
-  // No PC (equipe no navegador), o botão tem o tamanho do texto, como em sistema web, e não a largura toda.
+  // No PC, o botão tem o tamanho do texto.
   const compacto = useModoPC();
   const inativo = carregando || desabilitado;
   const corTexto = bloqueado ? cores.tintaSuave : variante === 'principal' ? cores.branco : variante === 'perigo' ? cores.erro : cores.tinta;
@@ -52,7 +48,7 @@ const estilos = StyleSheet.create({
   compacto: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 28 },
   principal: { backgroundColor: cores.rosaForte },
   secundario: { backgroundColor: cores.cremeEscuro },
-  // Ação destrutiva (inativar): vermelho próprio, diferente do vinho das ações principais.
+  // Ação destrutiva: vermelho, diferente do vinho das ações principais.
   perigo: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: cores.erro },
   apagado: { opacity: 0.6 },
   bloqueado: { backgroundColor: cores.cremeEscuro, borderWidth: 1, borderColor: cores.bordaCampo },

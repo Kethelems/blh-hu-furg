@@ -10,9 +10,8 @@ import { adicionarLactente, atualizarLactente, listarLactentes } from '../servic
 import { Lactente } from '../tipos';
 
 /**
- * Adicionar (sem lactenteId) ou editar um bebê. Para editar, a tela busca o bebê na API pelo id,
- * em vez de receber o objeto da tela anterior. A API não tem rota de "um bebê só", então busca a
- * lista da doadora (poucos itens) e acha o bebê nela.
+ * Adicionar ou editar um bebê. Para editar, busca o bebê pelo id na lista da doadora (a API não
+ * tem rota de um bebê só).
  */
 export function BebeScreen({ navigation, route }: PropsTela<'Bebe'>) {
   const { doadoraId, lactenteId } = route.params;
@@ -29,10 +28,7 @@ export function BebeScreen({ navigation, route }: PropsTela<'Bebe'>) {
   return <FormularioBebe doadoraId={doadoraId} existente={existente} aoSalvar={() => navigation.goBack()} />;
 }
 
-/**
- * O formulário em si. Fica separado porque o useState só usa o valor inicial na PRIMEIRA
- * renderização: ele só pode aparecer depois que o bebê a editar já chegou da API.
- */
+/** Formulário separado porque o useState só usa o valor inicial na primeira renderização. */
 function FormularioBebe({ doadoraId, existente, aoSalvar }: { doadoraId: number; existente?: Lactente; aoSalvar: () => void }) {
   const [bebe, setBebe] = useState<EstadoBebe>(existente ? bebeDeLactente(existente) : bebeVazio());
   const [erros, setErros] = useState<Erros<EstadoBebe>>({});

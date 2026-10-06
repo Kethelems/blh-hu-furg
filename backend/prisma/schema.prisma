@@ -1,21 +1,6 @@
-// =============================================================================
-// Schema do App BLH — fonte da verdade: docs/diagramas/relacional-BLH.pdf
-//
-// Regras de mapeamento usadas neste arquivo:
-// - Tabelas e colunas no banco: exatamente como no modelo relacional (snake_case),
-//   via @@map (tabela) e @map (coluna).
-// - No TypeScript: camelCase (ex.: statusAptidao ↔ status_aptidao).
-// - Tipos: varchar(n) → @db.VarChar(n), decimal(p,s) → @db.Decimal(p,s),
-//   date → @db.Date, timestamptz → @db.Timestamptz(6), time → @db.Time(6),
-//   text → @db.Text, bytea → Bytes.
-// - NN no diagrama → campo obrigatório; sem NN → campo opcional (?).
-// - Ícone de "único" no diagrama → @unique.
-// - Valores dos enums: seção do diagrama de classes no TCC.
-//
-// Nenhuma tabela ou coluna foi adicionada ou removida em relação ao modelo.
-// Os @default abaixo não criam colunas: definem apenas o valor inicial de colunas
-// que já existem, e cada um corresponde a um estado inicial descrito nas regras de negócio.
-// =============================================================================
+// Schema do App BLH, seguindo o modelo relacional (docs/diagramas/relacional-BLH.pdf).
+// No banco, tabelas e colunas em snake_case (via @@map e @map); no código, camelCase.
+// Campos NN no diagrama são obrigatórios; os demais, opcionais. Os enums seguem o diagrama de classes.
 
 generator client {
   provider = "prisma-client-js"
@@ -27,7 +12,7 @@ datasource db {
 }
 
 // -----------------------------------------------------------------------------
-// ENUMS (o nome do tipo no PostgreSQL segue o diagrama: *_enum)
+// ENUMS
 // -----------------------------------------------------------------------------
 
 enum StatusAptidao {
@@ -161,7 +146,7 @@ enum ResultadoLab {
   @@map("resultado_lab_enum")
 }
 
-// Sem tipo de "reprovação": reprovação de aptidão é explicada por mensagem manual (UC16).
+// Não existe tipo "reprovação": a reprovação é explicada por mensagem manual (UC16).
 enum TipoNotificacao {
   confirmacao
   cancelamento
@@ -187,8 +172,8 @@ enum Remetente {
 }
 
 // -----------------------------------------------------------------------------
-// USUÁRIOS (generalização: usuario → doadora | profissional_blh)
-// doadora.id e profissional_blh.id são ao mesmo tempo PK e FK para usuario.id.
+// USUÁRIOS (generalização: usuario, doadora e profissional_blh)
+// doadora.id e profissional_blh.id são PK e também FK para usuario.id.
 // -----------------------------------------------------------------------------
 
 model Usuario {
@@ -248,7 +233,7 @@ model Doadora {
   @@map("doadora")
 }
 
-// Conta de equipe única/compartilhada: sem coluna "ativo" (decisão da equipe do BLH).
+// Conta da equipe única e compartilhada, sem coluna "ativo" (decisão do BLH).
 model ProfissionalBlh {
   id        Int     @id
   matricula String? @unique @db.VarChar(20)
@@ -262,7 +247,7 @@ model ProfissionalBlh {
 }
 
 // -----------------------------------------------------------------------------
-// SAÚDE (dado sensível isolado em tabela própria — RNF08)
+// SAÚDE (dado sensível em tabela própria, RNF08)
 // -----------------------------------------------------------------------------
 
 model HistoricoSaude {
@@ -317,7 +302,7 @@ model Lactente {
   @@map("lactente")
 }
 
-// Arquivo guardado em bytea no próprio banco: decisão consciente do MVP (ver regras de negócio).
+// Arquivo guardado em bytea no próprio banco (decisão do MVP).
 model DocumentoExame {
   id            Int           @id @default(autoincrement())
   doadoraId     Int           @map("doadora_id")
@@ -343,7 +328,7 @@ model Coleta {
   periodo           Periodo?
   localColeta       LocalColeta  @map("local_coleta")
   postoSelecionado  String?      @map("posto_selecionado") @db.VarChar(100)
-  endereco          String?      @db.VarChar(255) // duplicado de propósito: preserva o endereço usado nesta coleta
+  endereco          String?      @db.VarChar(255) // cópia do endereço usado nesta coleta
   bairro            String?      @db.VarChar(100)
   quantidadeFrascos Int?         @map("quantidade_frascos")
   statusColeta      StatusColeta @default(solicitada) @map("status_coleta")

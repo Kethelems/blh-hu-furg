@@ -7,13 +7,11 @@ import { criarValidationPipe } from './common/pipes/validation.pipe';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // O app mobile (Expo) roda em outra origem durante o desenvolvimento.
+  // O app (Expo) roda em outra origem durante o desenvolvimento.
   app.enableCors();
 
-  // Validação global de DTOs: vale para toda rota criada daqui pra frente.
   app.useGlobalPipes(criarValidationPipe());
 
-  // Fecha a conexão com o banco corretamente quando o processo é encerrado.
   app.enableShutdownHooks();
 
   const config = new DocumentBuilder()

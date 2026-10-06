@@ -8,12 +8,8 @@ import { textoOpcional } from '../../common/validators/transformacoes';
 const decimal = (casas: number) => ({ maxDecimalPlaces: casas, allowNaN: false, allowInfinity: false });
 
 /**
- * Histórico de saúde (etapa "Saúde" do cadastro). Dado clínico sensível (RNF08): tabela
- * separada de "doadora" e acessado só por rota própria, nunca junto com o cadastro.
- *
- * Todos os campos são opcionais, como no modelo relacional: a doadora pode não saber
- * algum dado do pré-natal. Os limites numéricos seguram erros de digitação (ex.: "165"
- * no lugar de "1,65" m), e as casas decimais seguem o tipo de cada coluna no banco.
+ * Histórico de saúde (dado sensível, RNF08), em tabela e rota próprias. Todos os campos são
+ * opcionais; os limites numéricos pegam erros de digitação (ex.: 165 em vez de 1,65 m).
  */
 export class HistoricoSaudeDto {
   @ApiPropertyOptional({ enum: TipoParto })

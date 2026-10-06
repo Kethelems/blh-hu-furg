@@ -11,12 +11,9 @@ import { Request, Response } from 'express';
 import { RespostaErro } from '../dto/resposta-erro.dto';
 
 /**
- * Filtro global de erros. TODA resposta de erro da API passa por aqui e sai no formato
- * { statusCode, error, message } (docs/convencoes-tecnicas.md).
- *
- * @Catch() sem argumentos = captura qualquer coisa, não só HttpException. Isso garante que
- * um erro inesperado (bug, banco fora do ar) nunca vaze stack trace ou texto do Prisma
- * para o app: vira um 500 com mensagem amigável, e o detalhe técnico fica só no log.
+ * Filtro global de erros: toda resposta de erro sai como { statusCode, error, message }.
+ * @Catch() sem argumentos captura qualquer erro, então um erro inesperado vira 500 com mensagem
+ * genérica e o detalhe técnico fica só no log.
  */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -29,10 +26,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const corpo = this.montarCorpo(exception);
 
-    // 501 (funcionalidade ainda não disponível) é resposta planejada, não falha: não vai para o log de erro.
+    // 501 é lançado de propósito (funcionalidade futura) e não vai para o log de erro.
     if (corpo.statusCode >= 500 && corpo.statusCode !== HttpStatus.NOT_IMPLEMENTED) {
-      // Contexto técnico sim (rota, tipo de erro, stack); corpo da requisição NÃO,
-      // porque pode conter senha ou dado de saúde (regra de logs e privacidade).
+      // O corpo da requisição não é logado: pode ter senha ou dado de saúde.
       this.logger.error(
         `${requisicao.method} ${requisicao.originalUrl} → ${corpo.statusCode} (${this.nomeDoErro(exception)})`,
         exception instanceof Error ? exception.stack : undefined,
@@ -46,8 +42,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const statusCode = exception.getStatus();
       const mensagemOriginal = this.extrairMensagem(exception.getResponse());
-      // Em 5xx a mensagem é trocada pela genérica (pode conter detalhe técnico), exceto no 501,
-      // que é lançado de propósito pelo nosso código com texto em português para o usuário.
+      // Em 5xx a mensagem vira a genérica, exceto no 501, que já vem em português.
       const ehFalhaDoServidor = statusCode >= 500 && statusCode !== HttpStatus.NOT_IMPLEMENTED;
       const message =
         ehFalhaDoServidor || !mensagemOriginal || ehMensagemTecnica(mensagemOriginal)
@@ -64,14 +59,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     return { statusCode, error: codigoDoErro(statusCode), message: mensagemPadrao(statusCode) };
   }
 
-  /**
-   * Rede de segurança para erros do Prisma que escaparem do Service.
-   * O ideal é o Service checar antes (ex.: "CPF já cadastrado") e lançar a exceção
-   * com mensagem específica; aqui só garantimos um status coerente se isso não acontecer.
-   */
+  /** Erros do Prisma que escaparem do Service (normalmente o Service já verifica antes). */
   private traduzirErroPrisma(erro: Prisma.PrismaClientKnownRequestError): RespostaErro {
     switch (erro.code) {
-      case 'P2002': // violação de campo único (cpf, email, matricula...)
+      case 'P2002': // campo único repetido (cpf, email, matrícula)
         return { statusCode: 409, error: codigoDoErro(409), message: 'Já existe um cadastro com esses dados.' };
       case 'P2025': // registro não encontrado em update/delete
         return { statusCode: 404, error: codigoDoErro(404), message: mensagemPadrao(404) };
@@ -95,12 +86,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
   }
 }
 
-/** Ex.: 404 → "NOT_FOUND", 422 → "UNPROCESSABLE_ENTITY" (nomes do próprio enum HttpStatus). */
+/** Ex.: 404 = "NOT_FOUND", 422 = "UNPROCESSABLE_ENTITY". */
 export function codigoDoErro(statusCode: number): string {
   return HttpStatus[statusCode] ?? 'ERROR';
 }
 
-/** Mensagem genérica em português, usada quando a exceção não trouxe uma mensagem própria. */
+/** Mensagem padrão quando a exceção não traz uma própria. */
 export function mensagemPadrao(statusCode: number): string {
   const mensagens: Record<number, string> = {
     400: 'Os dados enviados são inválidos.',
@@ -117,18 +108,14 @@ export function mensagemPadrao(statusCode: number): string {
   return mensagens[statusCode] ?? 'Ocorreu um erro inesperado. Tente novamente mais tarde.';
 }
 
-/**
- * Exceções lançadas pelo próprio Nest/Express (rota inexistente, JSON malformado, arquivo
- * grande demais) vêm com texto técnico em inglês. Nesses casos, trocamos pela mensagem padrão.
- * As exceções lançadas pelo nosso código já trazem mensagem em português e passam direto.
- */
+/** Erros do próprio Nest/Express vêm em inglês e são trocados pela mensagem padrão. */
 function ehMensagemTecnica(mensagem: string): boolean {
   const padroesTecnicos = [
     /^Cannot (GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) /,
     /JSON/,
     /Unexpected (token|end)/i,
     /request entity too large/i,
-    // Mensagens do multer (leitura de upload): trocadas pela mensagem padrão do status.
+    // Mensagens do multer (upload) também são trocadas.
     /^File too large$/,
     /^Unexpected field/,
     /^Too many (files|parts|fields)/,

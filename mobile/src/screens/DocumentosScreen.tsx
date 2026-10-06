@@ -17,10 +17,8 @@ import { fontes } from '../tipografia';
 const ICONE_TIPO = { carteira_gestante: 'id-card-outline', exame_laboratorial: 'flask-outline', outro: 'document-text-outline' } as const;
 
 /**
- * Documentos e exames (UC03). A doadora envia os próprios; a equipe também pode enviar em nome
- * dela (cadastro presencial, reativação) e marcar cada documento como analisado.
- * O envio usa as caixas do protótipo (uma por tipo de documento), que também aparecem na
- * última etapa do cadastro.
+ * Documentos e exames (UC03). A doadora envia os próprios; a equipe também pode enviar por ela e
+ * marcar cada documento como analisado.
  */
 export function DocumentosScreen({ navigation, route }: PropsTela<'Documentos'>) {
   const { doadoraId } = route.params;
@@ -64,7 +62,7 @@ export function DocumentosScreen({ navigation, route }: PropsTela<'Documentos'>)
                 descricao={`Enviado em ${momentoParaDataBr(documento.dataEnvio)} · ${Platform.OS === 'web' ? 'clique' : 'toque'} para ver`}
                 direita={documento.statusAnalise === 'analisado' ? <Selo texto="Analisado" cor="verde" /> : <Selo texto="Aguardando análise" cor="ambar" />}
                 aoPressionar={() => navigation.navigate('VerDocumento', { documentoId: documento.id, tipoDocumento: documento.tipoDocumento })}
-                // Para a equipe, a divisória fica abaixo do botão de análise (o botão é do mesmo documento).
+                // Para a equipe, a divisória fica abaixo do botão de análise.
                 ultimo={ehEquipe || i === documentos.length - 1}
               />
               {ehEquipe && (

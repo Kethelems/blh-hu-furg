@@ -12,15 +12,8 @@ export const MENSAGEM_CADASTRO_INATIVO =
   'Seu cadastro está inativo. Para voltar a doar, entre em contato com a equipe do BLH.';
 
 /**
- * Guard GLOBAL de autenticação: roda antes de toda rota.
- *
- * - Rota com @Public(): passa direto.
- * - Qualquer outra: exige "Authorization: Bearer <token>" com um JWT assinado pelo nosso
- *   JWT_SECRET e ainda não expirado. Se estiver tudo certo, preenche request.user com
- *   { id, perfil } para o RolesGuard e os controllers. Senão, 401.
- * - Doadora com cadastro arquivado: 403, mesmo com token válido (ver garantirCadastroAtivo).
- *
- * Continua "falhando fechado": uma rota nova sem @Public() já nasce exigindo login.
+ * Guard global de autenticação. Toda rota sem @Public() exige um JWT válido; com ele, preenche
+ * request.user com { id, perfil }. Assim, uma rota nova já nasce protegida.
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -43,8 +36,7 @@ export class JwtAuthGuard implements CanActivate {
 
     let payload: PayloadJwt;
     try {
-      // verifyAsync confere a assinatura (o token não foi alterado) e o "exp" (não expirou).
-      // algorithms: ['HS256'] recusa tokens com outro algoritmo, inclusive "none" (sem assinatura).
+      // Confere assinatura e validade. Fixar HS256 recusa tokens com outro algoritmo, como "none".
       payload = await this.jwt.verifyAsync<PayloadJwt>(token, { algorithms: ['HS256'] });
     } catch {
       throw new UnauthorizedException(MENSAGEM_TOKEN_INVALIDO);
@@ -63,11 +55,8 @@ export class JwtAuthGuard implements CanActivate {
   }
 
   /**
-   * RN: doadora arquivada não acessa o app. O token sozinho não basta: ele vale por 1 dia, e se
-   * a equipe arquivar o cadastro nesse meio-tempo, o token continuaria aceito. Por isso o status
-   * é conferido no banco a cada requisição de doadora (consulta por chave primária, rápida).
-   *
-   * A equipe não passa por aqui: a conta dela não tem status (sem coluna "ativo", por regra).
+   * Regra: doadora arquivada não acessa o app. Como o token vale 1 dia, o status é conferido no
+   * banco a cada requisição da doadora. A conta da equipe não tem status.
    */
   private async garantirCadastroAtivo(doadoraId: number): Promise<void> {
     const doadora = await this.prisma.doadora.findUnique({
@@ -80,7 +69,7 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-/** "Bearer eyJhbGci..." → "eyJhbGci...". Qualquer outro formato → undefined. */
+/** Extrai o token de "Bearer <token>". */
 function extrairToken(cabecalho: string | undefined): string | undefined {
   const [tipo, token] = cabecalho?.split(' ') ?? [];
   return tipo === 'Bearer' && token ? token : undefined;

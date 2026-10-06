@@ -24,9 +24,8 @@ import { PrismaModule } from './prisma/prisma.module';
     ColetasModule,
   ],
   providers: [
-    // Registrados via APP_* (e não em main.ts) para participarem da injeção de dependência
-    // (o JwtAuthGuard e o RolesGuard precisam do Reflector).
-    // Ordem dos guards importa: primeiro "quem é você?" (401), depois "você pode?" (403).
+    // Registrados aqui (e não no main.ts) para receberem injeção de dependência.
+    // A ordem importa: primeiro a autenticação (401), depois o perfil (403).
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },

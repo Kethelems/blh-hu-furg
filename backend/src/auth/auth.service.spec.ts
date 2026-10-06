@@ -54,8 +54,7 @@ describe('AuthService', () => {
   });
 
   describe('cadastrar', () => {
-    // A criação da doadora (409, matrícula nula, gravação atômica) é testada em doadoras.service.spec.
-    // Aqui: só o que é do Auth (hash da senha e abertura da sessão).
+    // A criação da doadora é testada em doadoras.service.spec; aqui, só o hash e a sessão.
     it('entrega a ficha ao DoadorasService com a senha só como hash bcrypt, e já devolve token', async () => {
       doadoras.criar.mockResolvedValue(1);
       prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadoraNoBanco);

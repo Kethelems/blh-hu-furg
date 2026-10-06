@@ -32,10 +32,7 @@ const emData = (modelo: new () => unknown) => ({
   schema: { properties: { data: { $ref: getSchemaPath(modelo) }, message: { type: 'string' } } },
 });
 
-/**
- * Rotas de autenticação. Só recebe, valida (via DTO) e repassa ao AuthService.
- * Regra de negócio e decisão de perfil ficam no Service e nos guards.
- */
+/** Rotas de autenticação. As regras ficam no AuthService e nos guards. */
 @ApiTags('Autenticação')
 @ApiExtraModels(SessaoDto, UsuarioAutenticadoDto)
 @Controller('auth')
@@ -44,7 +41,7 @@ export class AuthController {
 
   @Public()
   @Post('cadastro')
-  @UseGuards(LimiteTentativasGuard) // limite padrão: 10 por minuto por IP (evita contas em massa)
+  @UseGuards(LimiteTentativasGuard) // 10 por minuto por IP
   @ApiOperation({ summary: 'Autocadastro de doadora (cria a conta e já devolve o token)' })
   @ApiResponse({ status: 429, type: RespostaErro, description: 'Muitas tentativas seguidas.' })
   @ApiCreatedResponse({ description: 'Cadastro criado.', ...emData(SessaoDto) })
@@ -60,12 +57,9 @@ export class AuthController {
 
   @Public()
   @Post('login')
-  @HttpCode(HttpStatus.OK) // login não cria recurso, então 200 e não o 201 padrão do POST
-  // 10 tentativas por minuto para a mesma conta a partir do mesmo IP; passou disso, bloqueio de 1 min.
-  // Mais brando que o do primeiro acesso porque a conta da EQUIPE é compartilhada e os PCs do
-  // hospital saem pelo mesmo IP: um erro de digitação não pode travar a equipe inteira por muito
-  // tempo. Ainda assim, adivinhar a senha fica inviável (no máximo ~14 mil tentativas por dia,
-  // cada uma custando o bcrypt, contra as combinações de uma senha de 8+ caracteres).
+  @HttpCode(HttpStatus.OK) // login não cria recurso: 200 em vez de 201
+  // 10 tentativas por minuto por IP e conta, com bloqueio de 1 minuto. É mais brando que o do
+  // primeiro acesso porque a conta da equipe é compartilhada e os PCs do hospital usam o mesmo IP.
   @UseGuards(LimiteTentativasGuard)
   @Throttle({ default: { limit: 10, ttl: UM_MINUTO, blockDuration: UM_MINUTO } })
   @ApiOperation({ summary: 'Entrar com e-mail ou CPF e senha' })
@@ -80,8 +74,7 @@ export class AuthController {
   @Public()
   @Post('primeiro-acesso')
   @HttpCode(HttpStatus.OK)
-  // Mesmo limite do login: 5 tentativas por minuto para o mesmo CPF a partir do mesmo IP.
-  // Impede testar datas de nascimento em sequência até acertar.
+  // 5 tentativas por minuto por IP e CPF, para não dar para testar datas de nascimento em sequência.
   @UseGuards(LimiteTentativasGuard)
   @Throttle({ default: { limit: 5, ttl: UM_MINUTO, blockDuration: 5 * UM_MINUTO } })
   @ApiOperation({ summary: 'Primeiro acesso: criar senha confirmando CPF e data de nascimento (RF27)' })
@@ -105,10 +98,7 @@ export class AuthController {
     return this.authService.buscarUsuarioAtual(usuario.id);
   }
 
-  /**
-   * TODO (RF27): login com Google. Stub explícito. Responde 501 em vez de simular um login,
-   * para nenhuma tela depender de um fluxo que ainda não existe de verdade.
-   */
+  /** RF27: login com Google, ainda não implementado (responde 501). */
   @Public()
   @Post('google')
   @ApiOperation({ summary: '(Ainda não disponível) Entrar com Google' })

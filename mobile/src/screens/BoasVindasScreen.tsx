@@ -8,27 +8,24 @@ import { cores } from '../theme';
 import { fontes } from '../tipografia';
 import { avisar } from '../dialogos';
 
-// Teleamamentação do HU-FURG (número do protótipo validado com a equipe do BLH).
+// Teleamamentação do HU-FURG (número do protótipo).
 const TELEFONE_EXIBIDO = '(53) 3233-8880';
 const TELEFONE_INTERNACIONAL = '555332338880';
 
-/**
- * Tela de boas-vindas (primeira tela do protótipo). Aparece só para quem está deslogado.
- * Quem já tem sessão entra direto no app.
- */
+/** Boas-vindas, para quem está deslogado. */
 export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {
   async function abrir(url: string) {
     try {
       await Linking.openURL(url);
     } catch {
-      // Ex.: aparelho sem WhatsApp ou sem função de telefone (tablet, emulador).
+      // Ex.: aparelho sem WhatsApp ou sem telefone.
       avisar('Teleamamentação', `Não foi possível abrir automaticamente. Ligue ou mande mensagem para ${TELEFONE_EXIBIDO}.`);
     }
   }
 
   return (
     <SafeAreaView style={estilos.tela}>
-      {/* Degradê do protótipo: linear-gradient(180deg, rosa 0%, creme 60%) */}
+      {/* Degradê do protótipo */}
       <LinearGradient colors={[cores.rosa, cores.creme]} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
 
 
@@ -53,7 +50,7 @@ export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {
           <Botao titulo="Quero ser doadora" variante="secundario" aoPressionar={() => navigation.navigate('Cadastro')} />
         </View>
 
-        {/* Porta discreta para a equipe: quase todo mundo que abre o app é doadora. */}
+        {/* Entrada discreta para a equipe. */}
         <Pressable
           onPress={() => navigation.navigate('Login', { perfil: 'equipe' })}
           style={({ pressed }) => [estilos.equipe, pressed && { opacity: 0.6 }]}
@@ -79,7 +76,7 @@ export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {
           </Pressable>
           <Pressable onPress={() => abrir(`https://wa.me/${TELEFONE_INTERNACIONAL}`)} accessibilityRole="link" accessibilityLabel="Abrir conversa no WhatsApp com o Teleamamentação">
             <View style={estilos.contato}>
-              {/* Verde oficial do WhatsApp: é pela cor e pelo logo que as pessoas reconhecem o app. */}
+              {/* Verde oficial do WhatsApp. */}
               <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
               <Text style={estilos.link}>WhatsApp</Text>
             </View>

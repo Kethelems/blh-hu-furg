@@ -6,11 +6,7 @@ import { confirmar } from './dialogos';
 const MENSAGEM_GENERICA = 'Ocorreu um erro inesperado. Tente novamente.';
 export const mensagemDeErro = (e: unknown) => (e instanceof ErroApi ? e.message : MENSAGEM_GENERICA);
 
-/**
- * Busca dados da API ao abrir a tela e toda vez que ela volta a ficar visível (ex.: depois de
- * editar e voltar, a tela anterior mostra o dado atualizado). Expõe os três estados que toda
- * tela precisa tratar: carregando, erro (com "tentar de novo") e os dados.
- */
+/** Busca os dados ao abrir a tela e sempre que ela volta a aparecer. Devolve dados, erro e carregando. */
 export function useCarregar<T>(buscar: () => Promise<T>) {
   const [dados, setDados] = useState<T | undefined>(undefined);
   const [erro, setErro] = useState<string | null>(null);
@@ -39,11 +35,7 @@ export function useCarregar<T>(buscar: () => Promise<T>) {
   return { dados, erro, carregando, recarregar };
 }
 
-/**
- * Pergunta "Descartar alterações?" se a pessoa tentar sair da tela (botão voltar, gesto)
- * com o formulário alterado e não salvo. Sem isso, o "voltar" do Android apagaria em silêncio
- * um cadastro meio preenchido.
- */
+/** Pergunta se quer descartar as alterações ao sair de um formulário não salvo. */
 export function useAvisoAoSair(temAlteracoesNaoSalvas: boolean) {
   const navigation = useNavigation();
   useEffect(

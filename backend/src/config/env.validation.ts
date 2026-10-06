@@ -1,8 +1,4 @@
-/**
- * Validação das variáveis de ambiente na subida da API.
- * Se faltar algo essencial, a API nem sobe e a mensagem diz exatamente o que falta,
- * em vez de falhar depois, no meio de uma requisição.
- */
+/** Valida as variáveis de ambiente: se faltar algo essencial, a API não sobe. */
 export function validarVariaveisDeAmbiente(config: Record<string, unknown>) {
   const obrigatorias = ['DATABASE_URL', 'JWT_SECRET'];
   const faltando = obrigatorias.filter((nome) => !config[nome]);
@@ -14,8 +10,7 @@ export function validarVariaveisDeAmbiente(config: Record<string, unknown>) {
     );
   }
 
-  // Quem descobre o segredo consegue fabricar tokens de qualquer usuário, inclusive da equipe.
-  // Um segredo curto ou o texto de exemplo do .env.example pode ser adivinhado.
+  // Com o segredo é possível gerar tokens de qualquer usuário, então ele não pode ser curto.
   const segredo = String(config.JWT_SECRET);
   if (segredo.length < 32 || segredo === 'troque-por-um-segredo-longo-e-aleatorio') {
     throw new Error('JWT_SECRET precisa ser um texto aleatório com pelo menos 32 caracteres.');

@@ -14,12 +14,11 @@ import { DoadoraResumo } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 
 /**
- * Abas da tela "Doadoras" (protótipo). Cada aba combina os DOIS status, sem misturá-los:
- * "Em análise" = cadastro ativo + aptidão pendente; "Aguardando kit" = apta sem entrega de kit registrada; "Inativas" = cadastro arquivado (qualquer aptidão).
+ * Abas da lista de doadoras. Cada aba filtra pelos dois status sem misturá-los (ex.: "Em análise"
+ * é cadastro ativo com aptidão pendente; "Inativas" é cadastro arquivado).
  */
 const ABAS = [
   { chave: 'analise', rotulo: 'Em análise', cor: 'ambar', filtro: { statusCadastro: 'ativo', statusAptidao: 'pendente' }, vazio: 'Nenhuma doadora aguardando análise.' },
-  // Aptas que ainda não receberam o kit (o backend deriva isso das coletas).
   { chave: 'kit', rotulo: 'Aguardando kit', cor: 'ambar', filtro: { aguardandoKit: true }, vazio: 'Nenhuma doadora aguardando a entrega do kit.' },
   { chave: 'aptas', rotulo: 'Aptas', cor: 'verde', filtro: { statusCadastro: 'ativo', statusAptidao: 'apta' }, vazio: 'Nenhuma doadora apta no momento.' },
   { chave: 'naoAptas', rotulo: 'Não aptas', cor: 'vermelho', filtro: { statusCadastro: 'ativo', statusAptidao: 'nao_apta' }, vazio: 'Nenhuma doadora não apta.' },
@@ -31,9 +30,9 @@ const POR_PAGINA = 20;
 
 export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
   const { width: largura } = useWindowDimensions();
-  // PC da equipe: lista mais larga, alinhada à esquerda, ao lado da barra lateral.
+  // No PC, lista mais larga.
   const posicao = useEstiloConteudo(true);
-  // Vindo de um atalho do painel, começa na aba pedida.
+  // Vindo do painel, abre na aba pedida.
   const [aba, setAba] = useState<(typeof ABAS)[number]>(ABAS.find((a) => a.chave === route.params?.aba) ?? ABAS[0]);
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
@@ -46,7 +45,7 @@ export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
   const [erro, setErro] = useState<string | null>(null);
   const consultaAtual = useRef(0);
 
-  // Espera a pessoa parar de digitar (0,4 s) antes de buscar: evita uma chamada à API por letra.
+  // Espera 0,4 s sem digitar antes de buscar.
   useEffect(() => {
     const espera = setTimeout(() => setBuscaAplicada(busca.trim()), 400);
     return () => clearTimeout(espera);
@@ -54,7 +53,7 @@ export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
 
   const carregar = useCallback(
     async (paginaDesejada: number, modo: 'inicio' | 'mais' | 'atualizar') => {
-      // Se a pessoa trocar de aba no meio de uma consulta, a resposta antiga é ignorada.
+      // Respostas de consultas antigas são ignoradas.
       const numero = ++consultaAtual.current;
       if (modo === 'inicio') setCarregando(true);
       if (modo === 'mais') setCarregandoMais(true);
@@ -80,7 +79,7 @@ export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
     [aba, buscaAplicada],
   );
 
-  // Recarrega ao trocar aba/busca e ao voltar do detalhe (onde algo pode ter mudado).
+  // Recarrega ao trocar filtros e ao voltar do detalhe.
   useFocusEffect(
     useCallback(() => {
       void carregar(1, 'inicio');
@@ -88,7 +87,7 @@ export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
   );
 
   const temMais = itens.length < total;
-  // Tela larga (PC da equipe, RNF01): a lista vira tabela, que aproveita o espaço do monitor.
+  // Tela larga (RNF01): a lista vira tabela.
   const tabela = largura >= 760;
 
   return (
@@ -108,9 +107,8 @@ export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
             <Pressable
               key={a.chave}
               onPress={() => setAba(a)}
-              hitSlop={4} // 40 px + 8 px de toque = 48 px
-              // Cor do status (protótipo) + o filtro ativo BEM marcado (borda escura e negrito),
-              // que no protótipo não dava para distinguir.
+              hitSlop={4} // área de toque de 48 px
+              // A aba ativa ganha borda e negrito (no protótipo não dava para distinguir).
               style={[estilos.aba, { backgroundColor: selos[a.cor].fundo }, a.chave === aba.chave && estilos.abaAtiva]}
               accessibilityRole="tab"
               accessibilityState={{ selected: a.chave === aba.chave }}

@@ -10,23 +10,10 @@ const TEMPO_LIMITE_MS = 5_000;
 const RAIO_TERRA_KM = 6371;
 
 /**
- * Calcula distancia_km_blh (RF26): a distância em LINHA RETA entre o endereço da doadora
- * e a sede do BLH.
- *
- * Como funciona:
- * 1. O Nominatim (OpenStreetMap, gratuito e sem chave) transforma o endereço em
- *    latitude/longitude ("geocodificação").
- * 2. A fórmula de Haversine calcula a distância entre esse ponto e o do BLH, considerando
- *    a curvatura da Terra.
- *
- * Decisões:
- * - Só é chamado quando o endereço é gravado (regra de negócio), nunca a cada consulta.
- *   Também evita estourar o limite do Nominatim (1 requisição por segundo).
- * - Busca SÓ por rua + cidade. Nos testes, buscar só pelo bairro ("Cassino, Rio Grande")
- *   devolveu um ponto de OUTRA cidade, a ~100 km. Distância errada é pior que nenhuma:
- *   a equipe planejaria a rota com um número falso. Se não achar, devolve null.
- * - Nunca derruba o cadastro: se o serviço falhar ou demorar, o endereço é salvo mesmo assim,
- *   com distância null, e o problema vai para o log (sem o endereço, que é dado pessoal).
+ * RF26: distância em linha reta entre o endereço da doadora e o BLH. O Nominatim (OpenStreetMap)
+ * dá as coordenadas e a fórmula de Haversine calcula a distância.
+ * Só roda quando o endereço é gravado (regra de negócio) e busca por rua e cidade: só pelo bairro,
+ * nos testes, o resultado caiu em outra cidade. Se falhar, a distância fica null e o cadastro é salvo.
  */
 @Injectable()
 export class GeocodificacaoService {
@@ -43,14 +30,14 @@ export class GeocodificacaoService {
     const ponto = await this.geocodificar(local.endereco, local.cidade);
     if (!ponto) return null;
 
-    return Math.round(distanciaHaversineKm(blh, ponto) * 100) / 100; // decimal(6,2) no banco
+    return Math.round(distanciaHaversineKm(blh, ponto) * 100) / 100; // 2 casas, como no banco
   }
 
   private async geocodificar(endereco: string, cidadeComUf: string): Promise<Coordenadas | null> {
     const url = this.config.get<string>('GEOCODIFICACAO_URL');
     if (!url) return null;
 
-    // "Rio Grande/RS" (formato do cadastro) → cidade "Rio Grande", estado "RS".
+    // "Rio Grande/RS" vira cidade "Rio Grande" e estado "RS".
     const [cidade, estado = 'RS'] = cidadeComUf.split('/').map((parte) => parte.trim());
     const parametros = new URLSearchParams({
       format: 'jsonv2',
@@ -71,7 +58,7 @@ export class GeocodificacaoService {
         return null;
       }
       const resultados = (await resposta.json()) as Array<{ lat: string; lon: string }>;
-      if (resultados.length === 0) return null; // endereço não encontrado no mapa
+      if (resultados.length === 0) return null; // endereço não encontrado
 
       const latitude = Number(resultados[0].lat);
       const longitude = Number(resultados[0].lon);

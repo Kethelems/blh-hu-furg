@@ -15,12 +15,8 @@ import {
 } from './conversores';
 
 /**
- * Estado, validação e conversão de cada parte da ficha (Você, Moradia, Saúde, Bebê).
- *
- * No formulário, tudo que é digitado fica como TEXTO ("20/04/1995", "1,65"), porque é o que
- * aparece no campo. A conversão para o formato da API ("1995-04-20", 1.65) só acontece no envio.
- * As regras e os limites são os mesmos do backend, para o erro aparecer na hora. O backend
- * valida de novo e é quem decide.
+ * Estado, validação e conversão de cada etapa da ficha. No formulário os valores ficam como
+ * texto e só são convertidos no envio. As regras são as mesmas do backend, que valida de novo.
  */
 export type Erros<T> = Partial<Record<keyof T, string>>;
 type Alterar<T> = <K extends keyof T>(campo: K, valor: T[K]) => void;
@@ -134,7 +130,7 @@ export const voceParaApi = (v: EstadoVoce) => ({
   profissao: textoOuNulo(v.profissao),
   naturalidade: textoOuNulo(v.naturalidade),
   jaDoouAntes: v.jaDoouAntes,
-  // Só manda a data se ela disse que já doou (o backend recusa a combinação contraditória).
+  // Só envia a data se ela já doou.
   dataDoacaoAnterior: v.jaDoouAntes ? dataBrParaIso(v.dataDoacaoAnterior) : null,
 });
 
@@ -188,7 +184,7 @@ export function validarMoradia(m: EstadoMoradia): Erros<EstadoMoradia> {
   const erros: Erros<EstadoMoradia> = {};
   const cep = somenteDigitos(m.cep);
   if (cep && cep.length !== 8) erros.cep = 'Informe um CEP válido (8 dígitos).';
-  // As quatro condições de moradia são obrigatórias (NN no modelo): requisitos sanitários da coleta.
+  // As condições de moradia são obrigatórias (requisitos para a coleta).
   const pergunta = 'Responda sim ou não.';
   if (m.aguaEncanada === null) erros.aguaEncanada = pergunta;
   if (m.redeEsgoto === null) erros.redeEsgoto = pergunta;
@@ -314,7 +310,7 @@ export const saudeParaApi = (s: EstadoSaude) => ({
   hematocrito: numeroOuNulo(s.hematocrito),
 });
 
-/** Nada preenchido na etapa Saúde → não envia histórico (fica "não preenchido", não uma linha vazia). */
+/** Etapa Saúde vazia: não envia histórico. */
 export const saudeEstaVazia = (s: EstadoSaude) => Object.values(saudeParaApi(s)).every((v) => v === null);
 
 // =============================================================================
@@ -383,7 +379,7 @@ export const bebeEstaVazio = (b: EstadoBebe) => Object.values(bebeParaApi(b)).ev
 
 // -----------------------------------------------------------------------------
 
-/** Remove as chaves sem erro (undefined), para "sem erros" ser simplesmente um objeto vazio. */
+/** Remove as chaves sem erro. */
 function limpar<T>(erros: Erros<T>): Erros<T> {
   return Object.fromEntries(Object.entries(erros).filter(([, v]) => v !== undefined)) as Erros<T>;
 }

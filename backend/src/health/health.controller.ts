@@ -4,10 +4,7 @@ import { Public } from '../common/decorators/public.decorator';
 import { RespostaErro } from '../common/dto/resposta-erro.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
-/**
- * Health-check: confirma que a API está no ar E que o banco responde.
- * Não é módulo de negócio; é infraestrutura (a convenção já prevê health-check como rota pública).
- */
+/** Health-check: confere se a API está no ar e se o banco responde. */
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {

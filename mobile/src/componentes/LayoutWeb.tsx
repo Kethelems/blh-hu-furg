@@ -6,27 +6,22 @@ import { cores, raio } from '../theme';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 
 /**
- * Layout de SISTEMA WEB para a equipe no PC (RNF01), com a mesma base de código do celular
- * (Expo for Web). Só vale no navegador, em tela larga e com a equipe logada; no celular,
- * nada muda. A regra fica aqui, num lugar só, para nenhuma tela repetir essa verificação.
+ * Layout da equipe no navegador do PC (RNF01): barra lateral, conteúdo largo, tabelas e botões
+ * compactos. Vale só no navegador, em tela larga e com a equipe logada.
  */
 
-/** A partir desta largura, o navegador ganha barra lateral, tabelas e botões compactos. */
 const LARGURA_MINIMA_PC = 900;
-/** Largura máxima do conteúdo no PC: painel e listas usam a larga; formulários, a estreita (linha curta lê melhor). */
+/** Largura máxima no PC: larga para painel e listas, estreita para formulários. */
 export const LARGURA_PC = { larga: 1180, estreita: 900 } as const;
 
 export function useModoPC(): boolean {
-  // Opcional: o modo PC também é consultado por componentes que aparecem fora da sessão.
+  // Opcional: também é usado por componentes fora da sessão.
   const usuario = useUsuarioOpcional();
   const { width } = useWindowDimensions();
   return Platform.OS === 'web' && width >= LARGURA_MINIMA_PC && usuario?.perfil === 'equipe';
 }
 
-/**
- * Como o conteúdo se posiciona: no celular/tela estreita, centralizado até 900 px (como antes);
- * no PC, alinhado à esquerda, ao lado da barra lateral, como em sistema web.
- */
+/** Centralizado até 900 px no celular; alinhado à esquerda, ao lado da barra, no PC. */
 export function useEstiloConteudo(larga = false): ViewStyle {
   const modoPC = useModoPC();
   if (!modoPC) return { width: '100%', maxWidth: LARGURA_PC.estreita, alignSelf: 'center' };
@@ -35,7 +30,7 @@ export function useEstiloConteudo(larga = false): ViewStyle {
 
 type NomeIcone = ComponentProps<typeof Ionicons>['name'];
 
-/** Seções da barra lateral: a tela de entrada de cada uma. */
+/** Seções da barra lateral. */
 export const SECOES = [
   { rota: 'Inicio', rotulo: 'Painel', icone: 'grid-outline' },
   { rota: 'Coletas', rotulo: 'Agenda de coletas', icone: 'calendar-outline' },
@@ -44,7 +39,7 @@ export const SECOES = [
 ] as const satisfies readonly { rota: string; rotulo: string; icone: NomeIcone }[];
 export type RotaSecao = (typeof SECOES)[number]['rota'];
 
-/** A qual seção cada tela pertence (para destacar o item certo da barra). */
+/** Seção de cada tela, para destacar o item da barra. */
 const SECAO_DA_TELA: Record<string, RotaSecao> = {
   Inicio: 'Inicio',
   Coletas: 'Coletas',
@@ -55,7 +50,7 @@ const SECAO_DA_TELA: Record<string, RotaSecao> = {
 };
 export const secaoDaTela = (tela: string | undefined): RotaSecao => (tela && SECAO_DA_TELA[tela]) || 'Doadoras';
 
-/** Barra lateral fixa da equipe no PC: marca, seções e "Sair". */
+/** Barra lateral da equipe no PC. */
 export function BarraLateral({ telaAtual, irPara }: { telaAtual: string | undefined; irPara: (secao: RotaSecao) => void }) {
   const { usuario, encerrar } = useSessao();
   const ativa = secaoDaTela(telaAtual);
@@ -112,7 +107,7 @@ const estilos = StyleSheet.create({
   textoItemAtivo: { color: cores.branco, fontFamily: fontes.semiNegrito },
 });
 
-/** Botões de ação: empilhados no celular (largura toda, fácil de tocar); lado a lado no PC. */
+/** Botões empilhados no celular e lado a lado no PC. */
 export function GrupoBotoes({ children }: { children: ReactNode }) {
   const modoPC = useModoPC();
   return <View style={modoPC ? estilosGrupo.linha : estilosGrupo.coluna}>{children}</View>;

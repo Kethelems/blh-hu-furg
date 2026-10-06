@@ -22,13 +22,8 @@ import { LactenteDto } from './dto/lactente.dto';
 import { ListarDoadorasDto } from './dto/listar-doadoras.dto';
 
 /**
- * Cadastro e gestão de doadoras.
- *
- * Quem pode o quê:
- * - @Roles('equipe'): só a equipe (o RolesGuard responde 403 para a doadora);
- * - sem @Roles: doadora OU equipe. A regra "doadora só o PRÓPRIO cadastro" fica no
- *   DoadorasService (garantirAcessoProprio), porque depende do id da URL.
- * Todas as rotas exigem login (JwtAuthGuard global), e nenhuma exclui registro.
+ * Cadastro e gestão de doadoras. Rotas sem @Roles servem aos dois perfis; a regra "doadora só
+ * vê o próprio cadastro" fica no Service, porque depende do id da URL. Nenhuma rota exclui registro.
  */
 @ApiTags('Doadoras')
 @ApiBearerAuth()
@@ -43,7 +38,7 @@ export class DoadorasController {
   @ApiBadRequestResponse({ type: RespostaErro })
   @ApiConflictResponse({ type: RespostaErro, description: 'E-mail ou CPF já cadastrado.' })
   async criar(@Body() ficha: FichaDoadoraDto, @UsuarioAtual() usuario: UsuarioAutenticado) {
-    const id = await this.doadorasService.criar(ficha, null); // null = sem senha (ela cria pelo "Primeiro acesso")
+    const id = await this.doadorasService.criar(ficha, null); // sem senha: ela cria no primeiro acesso
     const doadora = await this.doadorasService.buscar(id, usuario);
     return Resposta.comMensagem(doadora, 'Doadora cadastrada. O cadastro segue para a validação de aptidão.');
   }
@@ -99,7 +94,7 @@ export class DoadorasController {
     );
   }
 
-  // --- Histórico de saúde: rota separada, dado sensível (RNF08) -------------------------
+  // --- Histórico de saúde (dado sensível, RNF08) ---
 
   @Get(':id/historico-saude')
   @ApiOperation({ summary: 'Consultar histórico de saúde (a própria doadora ou a equipe)' })
@@ -121,7 +116,7 @@ export class DoadorasController {
     return Resposta.comMensagem(historico, 'Dados de saúde salvos.');
   }
 
-  // --- Lactentes (dados do bebê) --------------------------------------------------------
+  // --- Lactentes ---
 
   @Get(':id/lactentes')
   @ApiOperation({ summary: 'Listar bebês da doadora' })

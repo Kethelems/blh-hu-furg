@@ -19,10 +19,8 @@ import { ColetasService } from './coletas.service';
 import { AgendarColetaDto, CriarVisitaDto, ListarColetasDto, RegistrarColetaDto, ResultadoLaboratorioDto, SolicitarColetaDto } from './dto/coletas.dto';
 
 /**
- * Coletas (UC04, UC10, UC11, UC12, UC17). Só recebe, valida (DTO) e repassa ao Service.
- * - @Roles('doadora'): informar disponibilidade (ação exclusiva dela, UC04).
- * - @Roles('equipe'): agendar, cancelar, registrar e resultado do laboratório.
- * - Sem @Roles: listar e ver detalhe; o Service garante que a doadora só vê as dela.
+ * Coletas (UC04, UC10, UC11, UC12, UC17). Rotas sem @Roles (listar e detalhe) servem aos dois
+ * perfis; o Service garante que a doadora só vê as dela.
  */
 @ApiTags('Coletas')
 @ApiBearerAuth()
@@ -60,7 +58,7 @@ export class ColetasController {
     return Resposta.paginada(itens, { total, page: filtros.page, pageSize: filtros.pageSize });
   }
 
-  // Declarada ANTES de "coletas/:id": senão o Nest tentaria ler "rota" como um id.
+  // Precisa vir antes de "coletas/:id", senão "rota" seria lido como id.
   @Get('coletas/rota')
   @Roles('doadora')
   @ApiOperation({ summary: '(Doadora) Rota de coleta em casa pelo bairro do cadastro (RN01), para mostrar quando a equipe passa' })

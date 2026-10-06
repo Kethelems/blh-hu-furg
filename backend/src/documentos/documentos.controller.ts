@@ -30,10 +30,7 @@ const MENSAGEM_APTIDAO = {
   pendente: 'Aptidão atualizada para "em análise".',
 } as const;
 
-/**
- * Documentos e aptidão (UC03, UC09). Sem @Roles: doadora (só os próprios) ou equipe.
- * @Roles('equipe'): análise do documento e definição de aptidão.
- */
+/** Documentos e aptidão (UC03, UC09). Analisar e definir aptidão são só da equipe. */
 @ApiTags('Documentos e aptidão')
 @ApiBearerAuth()
 @ApiForbiddenResponse({ type: RespostaErro, description: 'Sem permissão (doadora acessando outra, ou rota da equipe).' })
@@ -42,8 +39,7 @@ export class DocumentosController {
   constructor(private readonly documentosService: DocumentosService) {}
 
   @Post('doadoras/:id/documentos')
-  // O upload chega como multipart/form-data. O limite de tamanho é aplicado JÁ NA LEITURA:
-  // um arquivo de 500 MB é cortado ao passar de 10 MB, sem ocupar a memória da API.
+  // O limite de 10 MB é aplicado já na leitura do upload, sem carregar o arquivo inteiro na memória.
   @UseInterceptors(FileInterceptor('arquivo', { limits: { fileSize: TAMANHO_MAXIMO_BYTES, files: 1 } }))
   @ApiOperation({ summary: 'Enviar documento ou exame (JPG, PNG ou PDF, até 10 MB)' })
   @ApiConsumes('multipart/form-data')
@@ -84,9 +80,7 @@ export class DocumentosController {
   @ApiNotFoundResponse({ type: RespostaErro })
   async baixar(@Param('id', IdPipe) id: number, @UsuarioAtual() usuario: UsuarioAutenticado) {
     const { conteudo, tipo, nome } = await this.documentosService.baixar(id, usuario);
-    // StreamableFile: a resposta é o próprio arquivo, e não JSON.
-    // "inline" = abre na tela em vez de forçar download. no-store = não guardar cópia em cache,
-    // porque é dado de saúde (RNF08).
+    // "inline" abre na tela; no-store evita cópia em cache, por ser dado de saúde (RNF08).
     return new StreamableFile(conteudo, {
       type: tipo.mime,
       disposition: `inline; filename="${nome}"`,

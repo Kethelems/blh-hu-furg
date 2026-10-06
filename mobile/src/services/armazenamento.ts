@@ -2,14 +2,9 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 /**
- * Onde o token de sessão fica guardado, conforme a plataforma.
- *
- * - Celular: SecureStore (Keychain no iOS, Keystore no Android), cofre criptografado pelo
- *   sistema. O token dá acesso a dados de saúde (RNF08).
- * - Navegador (PC da equipe, RNF01): sessionStorage, que existe só enquanto a aba está aberta.
- *   Fechou o navegador, deslogou. É o comportamento certo para uma conta COMPARTILHADA num
- *   computador do hospital: ninguém fica logado por esquecimento. (O SecureStore não existe no
- *   navegador.)
+ * Onde o token fica guardado. No celular, no SecureStore (armazenamento criptografado do sistema),
+ * por dar acesso a dados de saúde (RNF08). No navegador, no sessionStorage, que some ao fechar a
+ * aba: a conta da equipe é compartilhada e os computadores são do hospital.
  */
 const CHAVE_TOKEN = 'blh.token';
 const naWeb = Platform.OS === 'web';

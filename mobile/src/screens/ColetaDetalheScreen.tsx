@@ -16,15 +16,14 @@ import { cores, raio } from '../theme';
 import { CONFORMIDADES, Coleta, FREEZERS, GAVETAS, NOME_RESULTADO_LAB, NOME_TIPO_COLETA, POSTOS, TIPOS_FRASCO, rotuloDe } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 
-/** Resultado do laboratório pelo significado: aguardando = âmbar, aproveitado = verde, descartado = vermelho. */
+/** Cor do resultado do laboratório. */
 const COR_RESULTADO = { aguardando: 'ambar', aproveitado: 'verde', descartado: 'vermelho' } as const;
 
 const ml = (valor: number | null) => (valor === null ? null : `${String(valor).replace('.', ',')} ml`);
 
 /**
- * Detalhe de uma coleta. A doadora só vê; a equipe age conforme a situação:
- * a agendar → agendar/cancelar; agendada → registrar/remarcar/cancelar;
- * realizada (leite) → resultado do laboratório, que é um passo SEPARADO do registro (UC17).
+ * Detalhe da coleta. A doadora só vê; a equipe agenda, registra ou cancela conforme a situação e,
+ * depois da coleta, registra o resultado do laboratório (UC17), separado do registro.
  */
 export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDetalhe'>) {
   const { coletaId } = route.params;
@@ -73,7 +72,7 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
 
       <View style={estilos.cartao}>
         {ehEquipe && <Dado rotulo="Doadora" valor={`${coleta.doadora.nome}${coleta.doadora.matricula ? ` (${coleta.doadora.matricula})` : ''}`} />}
-        {/* Realizada: a data real aparece em "Realizada em"; aqui fica a que tinha sido agendada. */}
+        {/* Na realizada, a data real aparece em "Realizada em". */}
         <Dado rotulo={status === 'realizada' || status === 'cancelada' ? 'Agendada para' : 'Quando'} valor={coleta.dataAgendada ? quandoColeta(coleta) : 'A equipe vai agendar'} />
         <Dado rotulo="Onde" valor={ondeColeta(coleta)} />
         <Dado rotulo="Endereço" valor={coleta.localColeta === 'posto' ? posto?.endereco : coleta.endereco} />
@@ -87,7 +86,7 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
       {coleta.localColeta === 'domiciliar' && !ehEquipe && emAberto && (
         <CartaoHorario titulo="Quando a equipe passa" {...horarioDaRota(coleta.rota)} observacao="Você não escolhe o horário exato: a equipe organiza a rota do dia." />
       )}
-      {/* Para a equipe, a regra da rota (RN01) de ESTA coleta, calculada pelo backend. */}
+      {/* Regra da rota desta coleta (RN01), calculada pelo backend. */}
       {ehEquipe && emAberto && <Mensagem tipo="info" texto={`Rota: ${coleta.rota.descricao}.`} />}
 
       {coleta.registro && <Registro coleta={coleta} />}
@@ -114,7 +113,7 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
   );
 }
 
-/** Dados registrados na coleta (UC12) e, depois, o resultado do laboratório (UC17). */
+/** Registro da coleta (UC12) e resultado do laboratório (UC17). */
 function Registro({ coleta }: { coleta: Coleta }) {
   const r = coleta.registro!;
   return (
@@ -137,10 +136,7 @@ function Registro({ coleta }: { coleta: Coleta }) {
   );
 }
 
-/**
- * Resultado da análise de acidez pós-pasteurização (UC17), como a tela "Resultado do
- * laboratório" do protótipo. Fica separado do registro: é feito dias depois da coleta.
- */
+/** UC17: resultado da análise de acidez, registrado dias depois da coleta. */
 function ResultadoLaboratorio({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: () => Promise<void> }) {
   const registro = coleta.registro!;
   const jaTemResultado = registro.resultadoLaboratorio !== 'aguardando';
@@ -155,7 +151,7 @@ function ResultadoLaboratorio({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: 
   }
 
   async function salvar(resultado: 'aproveitado' | 'descartado') {
-    if (salvando) return; // um resultado por vez (evita clique duplo nos dois botões)
+    if (salvando) return; // evita clique duplo
     const iso = dataBrParaIso(data);
     if (!iso || dataNoFuturo(iso)) {
       setErroData('Informe a data da pasteurização (hoje ou antes).');

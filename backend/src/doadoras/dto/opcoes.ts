@@ -1,8 +1,6 @@
 /**
- * Opções fechadas da ficha de cadastro, iguais às do protótipo validado com a equipe do BLH.
- *
- * No banco essas colunas são texto (varchar). Validar contra a lista garante que "Parda",
- * "parda" e "PARDA" não virem três valores diferentes, o que estragaria filtros e relatórios.
+ * Opções fechadas da ficha, validadas com a equipe do BLH. No banco são texto; validar contra a
+ * lista evita valores diferentes para a mesma opção ("Parda", "parda").
  */
 export const CORES_RACA = ['Branca', 'Preta', 'Parda', 'Amarela', 'Indígena'] as const;
 export const ESTADOS_CIVIS = ['Solteira', 'Casada/União estável', 'Divorciada', 'Viúva'] as const;

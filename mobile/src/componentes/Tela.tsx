@@ -6,12 +6,12 @@ import { Botao } from './Botao';
 import { useEstiloConteudo, useModoPC } from './LayoutWeb';
 import { fontes } from '../tipografia';
 
-/** Largura máxima do conteúdo no PC (RNF01): no monitor, a tela fica centralizada em vez de esticada. */
-export const LARGURA_MAXIMA = 900; // a mesma em todas as telas: cabeçalho e conteúdo alinhados
+/** Largura máxima do conteúdo (RNF01). */
+export const LARGURA_MAXIMA = 900;
 
-/** Área rolável padrão das telas com formulário: o teclado não cobre o campo em edição. */
+/** Área rolável padrão; o teclado não cobre o campo em edição. */
 export function Tela({ children, rodape, larga }: { children: ReactNode; rodape?: ReactNode; larga?: boolean }) {
-  // larga: painel e listas usam mais largura no PC; formulários continuam na estreita.
+  // larga: painel e listas usam mais largura no PC.
   const posicao = useEstiloConteudo(larga);
   const modoPC = useModoPC();
   return (
@@ -20,14 +20,14 @@ export function Tela({ children, rodape, larga }: { children: ReactNode; rodape?
         <ScrollView contentContainerStyle={[estilos.conteudo, posicao]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
-        {/* No PC, os botões do rodapé ficam lado a lado (o principal primeiro), como em sistema web. */}
+        {/* No PC, os botões do rodapé ficam lado a lado. */}
         {rodape && <View style={[estilos.rodape, posicao, modoPC && estilos.rodapePC]}>{rodape}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-/** Enquanto os dados chegam da API: nunca uma tela em branco sem explicação. */
+/** Indicador de carregamento. */
 export function Carregando() {
   return (
     <View style={estilos.centro}>
@@ -36,7 +36,7 @@ export function Carregando() {
   );
 }
 
-/** Falha ao carregar (sem internet, servidor fora): explica e oferece tentar de novo. */
+/** Erro ao carregar, com "Tentar de novo". */
 export function ErroAoCarregar({ mensagem, aoTentarDeNovo }: { mensagem: string; aoTentarDeNovo: () => void }) {
   return (
     <View style={estilos.centro}>

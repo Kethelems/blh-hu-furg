@@ -1,13 +1,7 @@
 /**
- * Respostas de sucesso seguem { data, message? } ou { data, meta } (paginação).
- *
- * Por padrão o controller devolve só o objeto e o RespostaInterceptor embrulha em { data }.
- * Quando precisar de "message" ou "meta", o controller devolve uma instância de Resposta,
- * e o interceptor a envia como está.
- *
- * Por que uma classe e não "se o objeto já tem data, não embrulha"? Porque há tabela com
- * coluna chamada "data" (relatorio_rota.data). Um relatório seria confundido com uma
- * resposta já embrulhada. Com instanceof não há ambiguidade.
+ * Resposta de sucesso com "message" ou "meta". O interceptor envia instâncias desta classe como
+ * estão e embrulha o resto em { data }. É uma classe (e não uma checagem de "já tem data")
+ * porque existe coluna chamada "data" (relatorio_rota), que seria confundida.
  */
 export interface MetaPaginacao {
   total: number;
@@ -22,12 +16,10 @@ export class Resposta<T> {
     readonly meta?: MetaPaginacao,
   ) {}
 
-  /** Ex.: return Resposta.comMensagem(coleta, 'Coleta agendada com sucesso.'); */
   static comMensagem<T>(data: T, message: string): Resposta<T> {
     return new Resposta(data, message);
   }
 
-  /** Ex.: return Resposta.paginada(doadoras, { total, page, pageSize }); */
   static paginada<T>(data: T[], meta: MetaPaginacao): Resposta<T[]> {
     return new Resposta(data, undefined, meta);
   }

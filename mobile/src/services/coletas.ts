@@ -1,10 +1,7 @@
 import { Coleta, LocalColeta, Periodo, Posto, ResultadoLab, StatusColeta, TipoColeta } from '../tipos';
 import { requisicao, requisicaoPaginada } from './api';
 
-/**
- * Chamadas do módulo Coletas. Quem pode o quê é conferido no backend: a doadora só informa
- * disponibilidade e vê as próprias coletas; agendar, cancelar, registrar e resultado são da equipe.
- */
+/** Chamadas do módulo Coletas. As permissões são conferidas no backend. */
 
 export interface FiltrosColetas {
   statusColeta?: StatusColeta;
@@ -28,11 +25,11 @@ export function listarColetas(filtros: FiltrosColetas) {
 
 export const buscarColeta = (id: number) => requisicao<Coleta>(`/coletas/${id}`, { autenticada: true });
 
-/** (Doadora) "Tenho leite disponível" (UC04). */
+/** UC04: doadora informa que tem leite. */
 export const informarDisponibilidade = (dados: { localColeta: LocalColeta; postoSelecionado: Posto | null; quantidadeFrascos: number; observacoes: string | null }) =>
   requisicao<Coleta>('/coletas', { metodo: 'POST', corpo: dados, autenticada: true });
 
-/** (Equipe) Visita agendada direto, como a entrega do kit (UC10). */
+/** UC10: visita agendada pela equipe. */
 export const criarVisita = (
   doadoraId: number,
   dados: { tipo: TipoColeta; localColeta: LocalColeta; postoSelecionado: Posto | null; quantidadeFrascos: number | null; dataAgendada: string; periodo: Periodo; observacoes: string | null },
@@ -49,9 +46,6 @@ export const registrarColeta = (id: number, dados: Record<string, unknown>) =>
 export const registrarResultado = (registroId: number, dados: { resultadoLaboratorio: 'aproveitado' | 'descartado'; dataPasteurizacao: string }) =>
   requisicao<Coleta>(`/registros-coleta/${registroId}/resultado`, { metodo: 'PATCH', corpo: dados, autenticada: true });
 
-/**
- * (Doadora) Rota de coleta em casa pelo bairro do cadastro (RN01, calculada pelo backend), para
- * mostrar quando a equipe passa. domiciliar = null quando ela não pode receber em casa (motivo diz por quê).
- */
+/** Rota da coleta em casa da doadora (RN01). domiciliar = null quando não pode receber em casa. */
 export const buscarMinhaRota = () =>
   requisicao<{ domiciliar: Coleta['rota'] | null; bairro: string | null; motivo: string | null }>('/coletas/rota', { autenticada: true });

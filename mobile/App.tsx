@@ -39,16 +39,13 @@ import { Usuario } from './src/tipos';
 import { fontes } from './src/tipografia';
 
 /**
- * Ao abrir o app, se já existe token guardado, pergunta à API quem é o usuário:
- * - token válido → entra direto (não precisa digitar a senha de novo);
- * - 401/403 (token vencido ou cadastro inativo) → apaga o token e mostra o Login com o motivo;
- * - sem conexão ou erro do servidor → aviso com "Tentar de novo", SEM apagar o token.
- *   Cair a internet não é motivo para deslogar a pessoa.
+ * Ao abrir, confere o token guardado: válido, entra direto; 401/403, apaga e mostra o login com o
+ * motivo; sem conexão, oferece tentar de novo sem deslogar.
  */
 type Inicio = { tipo: 'verificando' } | { tipo: 'pronto'; usuario: Usuario | null; aviso?: string } | { tipo: 'falhou'; mensagem: string };
 
 export default function App() {
-  // Fontes do protótipo (embutidas no app). Se falharem, o app segue com a fonte do sistema.
+  // Se as fontes falharem, o app segue com a fonte do sistema.
   const [fontesProntas, erroFontes] = useFonts({
     Fraunces_400Regular,
     Fraunces_600SemiBold,
@@ -118,37 +115,32 @@ const estilos = StyleSheet.create({
 });
 
 const tema = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: cores.creme, primary: cores.rosaForte, text: cores.tinta } };
-// Cabeçalho do protótipo (seta no círculo creme) em todas as telas; ver componentes/Cabecalho.tsx.
+// Cabeçalho do protótipo em todas as telas.
 const cabecalho = { header: (props: NativeStackHeaderProps) => <Cabecalho {...props} /> };
 
-/**
- * O conjunto de telas depende de quem está logado. Quando a sessão muda (entrar, sair,
- * sessão expirada), a navegação troca inteira. Não existe tela logada acessível sem sessão,
- * e mesmo que existisse, a API recusaria sem token.
- */
+/** As telas disponíveis dependem de quem está logado; quando a sessão muda, a navegação é recriada. */
 function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
   const { usuario, aviso, encerrar } = useSessao();
 
   useEffect(() => {
     if (avisoInicial) void encerrar(avisoInicial);
-    // Qualquer chamada autenticada que receber 401/403 de sessão encerrada cai aqui.
+    // Chamadas que recebem 401/403 de sessão encerrada caem aqui.
     definirAoEncerrarSessao((motivo) => void encerrar(motivo));
-  }, []); // só ao montar: avisoInicial e encerrar não mudam depois disso
+  }, []); // só ao montar
 
-  // PC da equipe (RNF01): barra lateral fixa ao lado das telas. A navegação é acessada por uma
-  // referência, porque a barra fica FORA da pilha de telas (ela não é uma tela).
+  // Equipe no PC (RNF01): a barra lateral fica fora da pilha de telas, por isso usa uma referência à navegação.
   const navegacao = useNavigationContainerRef<Rotas>();
   const [telaAtual, setTelaAtual] = useState<string>();
   const modoPC = useModoPC();
   const atualizarTelaAtual = () => setTelaAtual(navegacao.getCurrentRoute()?.name);
 
-  /** Clicar numa seção volta ao início dela (sem acumular telas no "voltar"), como em sistema web. */
+  /** Abre a seção do início, sem acumular telas no "voltar". */
   function irParaSecao(secao: RotaSecao) {
     if (!navegacao.isReady()) return;
     navegacao.reset(secao === 'Inicio' ? { index: 0, routes: [{ name: 'Inicio' }] } : { index: 1, routes: [{ name: 'Inicio' }, { name: secao }] });
   }
 
-  // RNF01: no navegador (PC), só a interface da EQUIPE. A da doadora é exclusiva do celular.
+  // RNF01: no navegador, só a interface da equipe.
   if (NA_WEB && usuario?.perfil === 'doadora') return <DoadoraNoNavegador aoSair={() => void encerrar()} />;
 
   /*
@@ -160,7 +152,7 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
       <Pilha.Navigator
         key={usuario ? 'logado' : 'deslogado'}
         screenOptions={cabecalho}
-        // No navegador (PC), começa direto no acesso da equipe (RNF01).
+        // No navegador, começa no login da equipe.
         initialRouteName={usuario ? 'Inicio' : aviso || NA_WEB ? 'Login' : 'BoasVindas'}
       >
         {usuario === null ? (
@@ -187,7 +179,7 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
                 <Pilha.Screen name="InformarDisponibilidade" component={InformarDisponibilidadeScreen} options={{ title: 'Informar disponibilidade' }} />
               </>
             )}
-            {/* Telas só da equipe: para a doadora, elas nem existem na navegação (e a API também recusaria). */}
+            {/* Telas da equipe: para a doadora, nem existem. */}
             {usuario.perfil === 'equipe' && (
               <>
                 <Pilha.Screen name="Doadoras" component={DoadorasScreen} options={{ title: 'Doadoras' }} />

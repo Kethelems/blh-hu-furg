@@ -1,29 +1,19 @@
 import { LocalColeta, Periodo } from '@prisma/client';
 
 /**
- * RN01 — roteirização das coletas: bairro + dia da semana + período (UC10, Seção 1 do TCC).
- *
- * Fica separada do Service, sem banco e sem NestJS: é uma regra pura (entra a coleta, sai a
- * regra da rota), testada caso a caso em rotas.spec.ts. A API também devolve a regra junto
- * com cada coleta, para a tela de agendar mostrar os dias permitidos sem repetir a regra no app.
+ * RN01: roteirização das coletas por bairro, dia da semana e período.
+ * Fica separada do Service, sem acesso ao banco, para poder ser testada caso a caso (rotas.spec.ts).
  */
 
-/** Dias da semana como o JavaScript numera (getUTCDay): 0 = domingo ... 6 = sábado. */
+// Dias da semana como o getUTCDay numera (0 = domingo).
 export const SEGUNDA = 1;
 export const QUARTA = 3;
 export const SEXTA = 5;
 
-/**
- * Bairros da rota de sexta de manhã (rumo a Pelotas). O TCC diz "Quinta, Povo Novo e
- * adjacências": as adjacências ainda serão confirmadas com o BLH. Para incluir um bairro, basta
- * acrescentá-lo aqui.
- */
+// Rota de sexta de manhã (a caminho de Pelotas). As "adjacências" ainda serão confirmadas com o BLH.
 export const BAIRROS_ROTA_SEXTA_MANHA = ['Quinta', 'Povo Novo'];
 
-/**
- * Postos onde a doadora pode entregar o leite (TCC, classe Coleta). No banco, posto_selecionado
- * é texto: gravamos a chave, e o nome para exibir vem daqui.
- */
+// Postos de entrega. No banco fica a chave; o nome vem daqui.
 export const POSTOS = {
   blh_hu_furg: 'BLH HU-FURG (Rio Grande)',
   he_ufpel: 'Hospital Escola UFPel (Pelotas)',
@@ -33,7 +23,7 @@ export const POSTOS = {
 export type Posto = keyof typeof POSTOS;
 export const CHAVES_POSTOS = Object.keys(POSTOS) as Posto[];
 
-/** Só Rio Grande tem coleta domiciliar; Pelotas e São José do Norte entregam num posto. */
+// Coleta em casa só em Rio Grande; Pelotas e São José do Norte entregam num posto.
 export const CIDADE_COLETA_DOMICILIAR = 'Rio Grande/RS';
 
 export interface RegraRota {
@@ -41,15 +31,15 @@ export interface RegraRota {
   dias: number[] | null;
   /** Período obrigatório; null = qualquer um. */
   periodo: Periodo | null;
-  /** Texto para a equipe e para a doadora. */
+  /** Texto exibido no app. */
   descricao: string;
 }
 
-/** "Povo  Novo", "povo novo" e "Povo Novo " são o mesmo bairro (o bairro é digitado à mão). */
+/** O bairro é digitado à mão: ignora maiúsculas, acentos e espaços extras. */
 export function normalizarBairro(bairro: string): string {
   return bairro
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // tira os acentos
+    .replace(/[\u0300-\u036f]/g, '') // remove os acentos
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
@@ -57,7 +47,7 @@ export function normalizarBairro(bairro: string): string {
 
 const BAIRROS_SEXTA = new Set(BAIRROS_ROTA_SEXTA_MANHA.map(normalizarBairro));
 
-/** Qual rota atende esta coleta e, portanto, em que dias/período ela pode ser agendada. */
+/** Dias e período em que a coleta pode ser agendada, conforme o local e o bairro. */
 export function regraDaRota(coleta: { localColeta: LocalColeta; postoSelecionado: string | null; bairro: string | null }): RegraRota {
   if (coleta.localColeta === 'posto') {
     if (coleta.postoSelecionado === 'hidroviaria') {
@@ -73,10 +63,7 @@ export function regraDaRota(coleta: { localColeta: LocalColeta; postoSelecionado
   return { dias: [SEGUNDA, QUARTA], periodo: 'tarde', descricao: 'Segunda ou quarta-feira à tarde (rota de Rio Grande)' };
 }
 
-/**
- * Confere a data e o período escolhidos contra a rota. Devolve a explicação da violação
- * (vira o 422) ou null se estiver dentro da RN01.
- */
+/** Devolve a mensagem de erro (422) se a data e o período estiverem fora da rota, ou null. */
 export function violacaoRn01(regra: RegraRota, data: Date, periodo: Periodo): string | null {
   const diaOk = regra.dias === null || regra.dias.includes(data.getUTCDay());
   const periodoOk = regra.periodo === null || regra.periodo === periodo;

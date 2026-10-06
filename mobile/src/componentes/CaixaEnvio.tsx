@@ -15,7 +15,7 @@ interface Props {
   titulo: string;
   descricao: string;
   icone: ComponentProps<typeof Ionicons>['name'];
-  /** Chamado depois de cada envio bem-sucedido (ex.: recarregar a lista de documentos). */
+  /** Chamado depois de cada envio. */
   aoEnviar?: () => void;
 }
 
@@ -30,17 +30,12 @@ const TODAS_AS_ORIGENS: Array<{ origem: OrigemArquivo; rotulo: string; icone: Co
   { origem: 'galeria', rotulo: Platform.OS === 'web' ? 'Imagem' : 'Galeria', icone: 'images-outline' },
   { origem: 'pdf', rotulo: 'PDF', icone: 'document-outline' },
 ];
-// No navegador (PC da equipe), sem "Foto": computador não tem câmera para fotografar documento.
+// No navegador não há opção de foto.
 const ORIGENS = TODAS_AS_ORIGENS.filter((o) => Platform.OS !== 'web' || o.origem !== 'camera');
 
 /**
- * Caixa de envio de um tipo de documento (.upload-box do protótipo): tracejada enquanto
- * espera o arquivo, verde-menta depois de enviado.
- *
- * As três origens (foto, galeria, PDF) ficam dentro da própria caixa, e não num alerta: o
- * Android só aceita 3 botões num alerta, e "Foto, Galeria, PDF, Cancelar" são 4.
- * Envio com progresso, cancelamento e "Tentar de novo" (só quando reenviar adianta: queda de
- * conexão sim; arquivo recusado pela API, não).
+ * Caixa de envio de um tipo de documento, como no protótipo. As origens (foto, galeria, PDF) ficam
+ * na própria caixa porque o alerta do Android aceita só 3 botões. Mostra progresso e permite cancelar.
  */
 export function CaixaEnvio({ doadoraId, tipo, titulo, descricao, icone, aoEnviar }: Props) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'parado' });
@@ -49,7 +44,7 @@ export function CaixaEnvio({ doadoraId, tipo, titulo, descricao, icone, aoEnviar
 
   async function escolher(origem: OrigemArquivo) {
     const escolha = await escolherArquivo(origem);
-    if (!escolha) return; // a pessoa cancelou a escolha
+    if (!escolha) return; // cancelou
     if ('aviso' in escolha) {
       setEstado({ tipo: 'falhou', mensagem: escolha.aviso });
       return;
@@ -74,7 +69,7 @@ export function CaixaEnvio({ doadoraId, tipo, titulo, descricao, icone, aoEnviar
         setEstado(enviados > 0 ? { tipo: 'enviado', quantidade: enviados } : { tipo: 'parado' }); // cancelou
         return;
       }
-      // 400/413 = o arquivo em si foi recusado: reenviar o mesmo não adianta.
+      // 400/413: o arquivo foi recusado, reenviar não adianta.
       const recusado = e instanceof ErroApi && (e.status === 400 || e.status === 413);
       setEstado({ tipo: 'falhou', mensagem: mensagemDeErro(e), arquivo: recusado ? undefined : arquivo });
     } finally {

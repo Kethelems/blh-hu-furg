@@ -1,17 +1,9 @@
 import { BadRequestException, ValidationError, ValidationPipe } from '@nestjs/common';
 
 /**
- * ValidationPipe global do projeto.
- *
- * - whitelist: remove do corpo qualquer campo que não esteja declarado no DTO.
- * - forbidNonWhitelisted: em vez de só remover, recusa a requisição (400) e avisa qual campo sobrou.
- *   Assim a doadora não consegue, por exemplo, enviar "statusAptidao" no autocadastro.
- * - transform: converte o JSON recebido em instância do DTO (necessário para @Type e para
- *   parâmetros de rota/query virarem número, data etc.).
- *
- * As mensagens do class-validator vêm em inglês por padrão ("cpf must be a string").
- * Por isso os DTOs devem sempre informar `message` em português em cada decorator.
- * Se algum esquecer, a mensagem cai num texto genérico em português, e nunca em inglês.
+ * ValidationPipe global. forbidNonWhitelisted recusa (400) qualquer campo fora do DTO, então a
+ * doadora não consegue, por exemplo, enviar "statusAptidao" no cadastro. Os DTOs trazem as
+ * mensagens em português; se faltar alguma, vale um texto genérico em português.
  */
 export function criarValidationPipe(): ValidationPipe {
   return new ValidationPipe({
@@ -33,7 +25,7 @@ function montarMensagens(erros: ValidationError[], prefixo = ''): string[] {
       if (erro.constraints.whitelistValidation) {
         mensagens.push(`O campo "${campo}" não é permitido.`);
       } else {
-        // Uma mensagem por campo basta para a pessoa corrigir o formulário.
+        // Uma mensagem por campo.
         const primeira = Object.values(erro.constraints)[0];
         mensagens.push(ehMensagemPadraoEmIngles(primeira, erro.property) ? `O campo "${campo}" é inválido.` : primeira);
       }
@@ -47,7 +39,7 @@ function montarMensagens(erros: ValidationError[], prefixo = ''): string[] {
   return mensagens.length > 0 ? mensagens : ['Dados inválidos.'];
 }
 
-// As mensagens padrão do class-validator começam com o nome do campo ("cpf must be...").
+// As mensagens padrão do class-validator vêm em inglês ("cpf must be...").
 function ehMensagemPadraoEmIngles(mensagem: string, propriedade: string): boolean {
   return mensagem.startsWith(`${propriedade} `) || mensagem.startsWith('each value in ');
 }

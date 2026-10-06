@@ -5,12 +5,7 @@ import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, Matches, Max, MaxLen
 import { IsDataPassada } from '../../common/validators/data.validator';
 import { digitosOpcionais, textoOpcional } from '../../common/validators/transformacoes';
 
-/**
- * Dados do bebê (etapa "Bebê" do cadastro, ficha de lactente). Uma doadora pode ter mais de
- * um lactente: gestação gemelar, ou um novo bebê quando o cadastro é reativado.
- * Todos os campos são opcionais no modelo relacional, por isso o mesmo DTO serve para criar
- * e para editar (na edição, só muda o que for enviado).
- */
+/** Ficha do bebê (lactente). Todos os campos são opcionais, então serve para criar e editar. */
 export class LactenteDto {
   @ApiPropertyOptional({ example: 'Helena' })
   @IsOptional()

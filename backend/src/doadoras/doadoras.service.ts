@@ -28,7 +28,7 @@ import { GeocodificacaoService } from './geocodificacao.service';
 
 const MENSAGEM_NAO_ENCONTRADA = 'Doadora não encontrada.';
 
-// Campos NN no modelo relacional: na edição podem ser omitidos (não mudam), mas não apagados.
+// Campos NOT NULL no banco: na edição podem não vir, mas não podem ser apagados.
 const CAMPOS_OBRIGATORIOS = {
   nome: 'nome',
   email: 'e-mail',
@@ -48,16 +48,10 @@ export class DoadorasService {
   ) {}
 
   /**
-   * Cria usuario + doadora (+ histórico de saúde e lactentes, se vierem) numa gravação só.
-   * O Prisma executa todos os INSERTs numa transação: se um falhar, nenhum fica gravado,
-   * então não sobra cadastro pela metade.
-   *
-   * Usado pelas duas portas de entrada da mesma ficha (como no protótipo):
-   * - autocadastro da doadora (POST /auth/cadastro): com senha;
-   * - cadastro presencial pela equipe (POST /doadoras, UC08): sem senha (senhaHash null).
-   *
-   * matricula e status não são preenchidos: matricula fica null até a equipe aprovar (RN),
-   * e os status iniciais (pendente/ativo) vêm do @default do schema.
+   * Cria usuário e doadora (com histórico de saúde e bebês, se vierem) numa gravação só, que o
+   * Prisma faz em transação: se algo falhar, nada fica salvo pela metade.
+   * Serve ao autocadastro (com senha) e ao cadastro presencial da equipe, UC08 (sem senha).
+   * A matrícula fica null até a aprovação; os status iniciais vêm do default do schema.
    */
   async criar(ficha: FichaDoadoraDto, senhaHash: string | null): Promise<number> {
     await this.garantirEmailLivre(ficha.email);
@@ -65,7 +59,7 @@ export class DoadorasService {
 
     const { nome, email, telefone, historicoSaude, lactentes, ...dados } = ficha;
 
-    // RF26: distância calculada na gravação do endereço (fora da transação, é chamada de rede).
+    // RF26: distância até o BLH. Fica fora da transação por ser uma chamada externa.
     const distanciaKmBlh = await this.geocodificacao.calcularDistanciaKm(dados);
 
     const usuario = await this.prisma.usuario.create({
@@ -86,7 +80,7 @@ export class DoadorasService {
             energiaEletrica: dados.energiaEletrica,
             distanciaKmBlh,
             historicoSaude: historicoSaude ? { create: historicoParaBanco(historicoSaude) } : undefined,
-            // (l) => ... e não .map(lactenteParaBanco): o map passaria o índice como 2º argumento.
+            // (l) => ... porque o map passaria o índice como segundo argumento.
             lactentes: lactentes?.length ? { create: lactentes.map((l) => lactenteParaBanco(l)) } : undefined,
           },
         },
@@ -97,14 +91,14 @@ export class DoadorasService {
     return usuario.id;
   }
 
-  /** Listagem da equipe, com busca por nome/bairro/CPF e filtro pelos dois status (separados). */
+  /** Lista da equipe: busca por nome, bairro ou CPF e filtro pelos dois status. */
   async listar(filtros: ListarDoadorasDto) {
     const where: Prisma.DoadoraWhereInput = {
       statusCadastro: filtros.statusCadastro,
       statusAptidao: filtros.statusAptidao,
     };
     if (filtros.aguardandoKit) {
-      // Apta e ativa, sem nenhuma entrega de kit realizada (UC09 → UC10: falta entregar o kit).
+      // Apta e ativa, ainda sem entrega de kit realizada (entre o UC09 e o UC10).
       where.statusAptidao = 'apta';
       where.statusCadastro = 'ativo';
       where.coletas = { none: { tipo: 'entrega_kit', statusColeta: 'realizada' } };
@@ -115,12 +109,12 @@ export class DoadorasService {
       where.OR = [
         { usuario: { nome: { contains: filtros.busca, mode: 'insensitive' } } },
         { bairro: { contains: filtros.busca, mode: 'insensitive' } },
-        // CPF só entra na busca com 3+ dígitos, para "1" não trazer metade do cadastro.
+        // CPF só entra na busca a partir de 3 dígitos.
         ...(digitos.length >= 3 ? [{ cpf: { startsWith: digitos } }] : []),
       ];
     }
 
-    // count e findMany na mesma transação: o total bate com a página, mesmo com cadastros entrando.
+    // Contagem e busca na mesma transação, para o total bater com a página.
     const [total, doadoras] = await this.prisma.$transaction([
       this.prisma.doadora.count({ where }),
       this.prisma.doadora.findMany({
@@ -140,15 +134,11 @@ export class DoadorasService {
     return doadoraParaApi(await this.buscarNoBanco(id));
   }
 
-  /**
-   * Edição do cadastro (UC02 pela doadora, UC15 pela equipe). Não mexe em status nem dispara
-   * nova validação de aptidão (UC15: edição não passa pelo UC09).
-   */
+  /** Edição do cadastro (UC02 pela doadora, UC15 pela equipe). Não altera status nem aptidão. */
   async atualizar(id: number, dto: AtualizarDoadoraDto, usuario: UsuarioAutenticado): Promise<DoadoraApi> {
     garantirAcessoProprio(id, usuario);
 
-    // CPF e data de nascimento identificam a pessoa (e são usados no "Primeiro acesso").
-    // A doadora não pode trocá-los sozinha; correção de digitação é feita pela equipe.
+    // CPF e nascimento identificam a doadora no primeiro acesso, então só a equipe corrige.
     if (usuario.perfil === 'doadora' && (dto.cpf !== undefined || dto.dataNascimento !== undefined)) {
       throw new ForbiddenException('CPF e data de nascimento só podem ser alterados pela equipe do BLH.');
     }
@@ -167,7 +157,7 @@ export class DoadorasService {
     const { nome, email, telefone, ...dados } = dto;
     const dadosBanco: Prisma.DoadoraUpdateInput = this.dadosDoadoraParaBanco(dados);
 
-    // Data da doação anterior só faz sentido se ela já doou (coerência com o que está no banco).
+    // A data da doação anterior só vale se ela já doou.
     const jaDoou = dados.jaDoouAntes !== undefined ? dados.jaDoouAntes : atual.jaDoouAntes;
     if (jaDoou === false) {
       if (dados.dataDoacaoAnterior) {
@@ -176,7 +166,7 @@ export class DoadorasService {
       dadosBanco.dataDoacaoAnterior = null;
     }
 
-    // RF26: a busca de coordenadas usa rua + cidade. Só recalcula se um dos dois mudou.
+    // RF26: só recalcula a distância se a rua ou a cidade mudaram.
     const novoEndereco = dados.endereco !== undefined ? dados.endereco : atual.endereco;
     const novaCidade = dados.cidade !== undefined ? dados.cidade : atual.cidade;
     if (novoEndereco !== atual.endereco || novaCidade !== atual.cidade) {
@@ -190,7 +180,7 @@ export class DoadorasService {
       where: { id },
       data: {
         ...dadosBanco,
-        // usuario (nome/e-mail/telefone) e doadora na mesma gravação: nunca fica meio atualizado.
+        // Usuário e doadora são atualizados na mesma gravação.
         usuario: { update: { nome, email, telefone } },
       },
       select: selecaoDoadora,
@@ -199,10 +189,9 @@ export class DoadorasService {
   }
 
   /**
-   * Arquivar = inativar sem excluir (regra: nunca DELETE em doadora). Matrícula, ficha e
-   * histórico continuam no banco. Pode ser pedido pela própria doadora ("não quero mais ser
-   * doadora", RF28) ou feito pela equipe (UC15).
-   * Depois disso, a doadora não acessa mais o app (checado no JwtAuthGuard).
+   * Inativa sem excluir (regra: nunca DELETE em doadora); matrícula e histórico continuam no banco.
+   * Pode ser pedido pela doadora (RF28) ou feito pela equipe (UC15). Depois disso ela não entra
+   * mais no app (verificado no JwtAuthGuard).
    */
   async arquivar(id: number, usuario: UsuarioAutenticado): Promise<DoadoraApi> {
     garantirAcessoProprio(id, usuario);
@@ -214,13 +203,8 @@ export class DoadorasService {
   }
 
   /**
-   * Reativar (UC15, só equipe): o cadastro volta a ficar ativo com a MESMA matrícula, e a
-   * aptidão volta para "pendente" porque a reativação exige reenviar exames atualizados e
-   * passar por nova validação (UC09). O envio e a análise dos exames ficam no módulo de Documentos.
-   *
-   * Os dois status mudam juntos aqui por motivos diferentes, e não porque sejam o mesmo dado:
-   * statusCadastro porque o cadastro foi retomado; statusAptidao porque os exames antigos não
-   * valem para a nova fase de doação.
+   * Reativar (UC15, só equipe). O cadastro volta com a mesma matrícula e a aptidão volta para
+   * pendente, porque a reativação exige reenviar exames e passar de novo pelo UC09.
    */
   async reativar(id: number): Promise<DoadoraApi> {
     const atual = await this.buscarNoBanco(id);
@@ -231,10 +215,10 @@ export class DoadorasService {
   }
 
   // ---------------------------------------------------------------------------
-  // Histórico de saúde (rota própria: dado sensível, fora do GET do cadastro)
+  // Histórico de saúde (rota própria por ser dado sensível)
   // ---------------------------------------------------------------------------
 
-  /** null = ainda não preenchido (estado vazio, não é erro). */
+  /** null = ainda não preenchido. */
   async buscarHistorico(id: number, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(id, usuario);
     await this.garantirQueExiste(id);
@@ -242,10 +226,7 @@ export class DoadorasService {
     return historico ? historicoParaApi(historico) : null;
   }
 
-  /**
-   * PUT: substitui o histórico inteiro (cria se ainda não existir). Campo não enviado vira
-   * null, porque o formulário do app sempre manda a ficha de saúde completa.
-   */
+  /** PUT: substitui o histórico inteiro (ou cria). O app sempre envia a ficha completa. */
   async salvarHistorico(id: number, dto: HistoricoSaudeDto, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(id, usuario);
     await this.garantirQueExiste(id);
@@ -278,8 +259,7 @@ export class DoadorasService {
 
   async atualizarLactente(id: number, lactenteId: number, dto: LactenteDto, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(id, usuario);
-    // Busca pelo id do bebê E da doadora: impede editar o bebê de outra doadora trocando só o
-    // número do bebê na URL (/doadoras/MEU_ID/lactentes/ID_DE_OUTRA).
+    // Filtra também pela doadora, para não ser possível editar o bebê de outra trocando o id na URL.
     const existe = await this.prisma.lactente.findFirst({ where: { id: lactenteId, doadoraId: id }, select: { id: true } });
     if (!existe) throw new NotFoundException('Bebê não encontrado.');
 
@@ -316,11 +296,10 @@ export class DoadorasService {
   private async garantirCpfLivre(cpf: string): Promise<void> {
     const emUso = await this.prisma.doadora.findUnique({ where: { cpf }, select: { id: true } });
     if (emUso) throw new ConflictException('Este CPF já está cadastrado.');
-    // Dois cadastros com o mesmo CPF ao mesmo tempo passariam os dois por aqui; o índice único
-    // do banco barra o segundo (P2002), e o HttpExceptionFilter responde 409.
+    // Em cadastros simultâneos, o índice único do banco barra o segundo (vira 409 no filtro de erros).
   }
 
-  /** Campos opcionais da ficha → formato do banco (datas em Date; undefined = "não mexer"). */
+  /** Campos da ficha no formato do banco (undefined = não alterar). */
   private dadosDoadoraParaBanco(dados: Partial<FichaDoadoraDto>) {
     return {
       cpf: dados.cpf,
@@ -350,7 +329,7 @@ export class DoadorasService {
   }
 }
 
-/** Histórico completo para gravar: todo campo não enviado vira null (semântica de PUT). */
+/** Histórico para gravar: o que não vier vira null (é um PUT). */
 function historicoParaBanco(dto: HistoricoSaudeDto) {
   return {
     tipoParto: dto.tipoParto ?? null,
@@ -381,10 +360,7 @@ function historicoParaBanco(dto: HistoricoSaudeDto) {
   };
 }
 
-/**
- * Lactente para gravar. Na criação, campo não enviado vira null. Na edição
- * (manterNaoEnviados), campo não enviado fica undefined, e o Prisma não altera essa coluna.
- */
+/** Bebê para gravar. Na criação, o que não vier vira null; na edição, o que não vier não muda. */
 function lactenteParaBanco(dto: LactenteDto, { manterNaoEnviados = false } = {}) {
   const valor = <T>(v: T | undefined) => (v === undefined && !manterNaoEnviados ? null : v);
   return {

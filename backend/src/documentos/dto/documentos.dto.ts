@@ -4,14 +4,14 @@ import { Transform } from 'class-transformer';
 import { IsEnum, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { textoOpcional } from '../../common/validators/transformacoes';
 
-/** Campos de texto que acompanham o arquivo no upload (multipart/form-data). */
+/** Campos que acompanham o arquivo no upload. */
 export class EnviarDocumentoDto {
   @ApiProperty({ enum: TipoDocumento, example: 'exame_laboratorial' })
   @IsEnum(TipoDocumento, { message: 'Tipo de documento inválido. Use carteira_gestante, exame_laboratorial ou outro.' })
   tipoDocumento!: TipoDocumento;
 }
 
-/** Marcar um documento como analisado (ou voltar para pendente, se marcou por engano). */
+/** Marca o documento como analisado ou pendente. */
 export class AnalisarDocumentoDto {
   @ApiProperty({ enum: StatusAnalise, example: 'analisado' })
   @IsEnum(StatusAnalise, { message: 'Situação da análise inválida. Use analisado ou pendente.' })
@@ -19,10 +19,8 @@ export class AnalisarDocumentoDto {
 }
 
 /**
- * Definir a aptidão da doadora (UC09).
- * - matricula: só na aprovação (apta). Obrigatória na primeira aprovação, conferida no Service.
- * - motivo: texto que vai para a doadora como mensagem manual da equipe (UC16).
- *   Obrigatório em "nao_apta"; opcional em "pendente" (ex.: documentação incompleta).
+ * UC09: aptidão. A matrícula é informada na primeira aprovação; o motivo vira mensagem da equipe
+ * (UC16) e é obrigatório em "não apta".
  */
 export class DefinirAptidaoDto {
   @ApiProperty({ enum: StatusAptidao, example: 'apta' })

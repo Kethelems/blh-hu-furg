@@ -13,7 +13,7 @@ import { CONFORMIDADES, Coleta, FREEZERS, GAVETAS, RegistroColeta, TIPOS_FRASCO 
 
 type Conformidade = NonNullable<RegistroColeta['statusConformidade']>;
 
-/** Registrar a coleta realizada (UC12), como a tela "Registrar coleta" do protótipo. */
+/** UC12: registrar a coleta, como no protótipo. */
 export function RegistrarColetaScreen({ navigation, route }: PropsTela<'RegistrarColeta'>) {
   const { coletaId } = route.params;
   const { dados: coleta, erro, recarregar } = useCarregar(() => buscarColeta(coletaId));
@@ -24,9 +24,8 @@ export function RegistrarColetaScreen({ navigation, route }: PropsTela<'Registra
 }
 
 /**
- * - Entrega de kit: só a data e observações (regra de negócio: kit não tem dados de leite).
- * - Coleta de leite: volume, frasco, armazenamento e conformidade. O resultado do laboratório
- *   NÃO entra aqui: é registrado depois, no detalhe da coleta (UC17).
+ * Entrega de kit só tem data e observações (sem dados de leite). Coleta de leite tem volume, frasco,
+ * armazenamento e conformidade; o resultado do laboratório é registrado depois (UC17).
  */
 function FormularioRegistro({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: () => void }) {
   const ehLeite = coleta.tipo === 'coleta_leite';
@@ -56,7 +55,7 @@ function FormularioRegistro({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: ()
     setAlterado(true);
   }
 
-  /** Mesmas regras do backend, para o erro aparecer no campo. A que vale é a do backend. */
+  /** Mesmas regras do backend, para o erro aparecer no campo. */
   function validar() {
     const e: typeof erros = {};
     const realizada = dataBrParaIso(v.dataRealizada);

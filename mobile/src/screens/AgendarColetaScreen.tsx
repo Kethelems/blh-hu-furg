@@ -25,7 +25,7 @@ const LOCAIS = [
   { valor: 'posto', rotulo: 'No posto' },
 ] as const;
 
-/** Dia + período + observações: a parte comum de agendar, remarcar e nova visita. */
+/** Dia, período e observações, comuns às duas telas. */
 function useDataEPeriodo(periodoInicial: Periodo | null) {
   const [dia, setDia] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<Periodo | null>(periodoInicial);
@@ -40,10 +40,7 @@ function useDataEPeriodo(periodoInicial: Periodo | null) {
   return { dia, setDia, periodo, setPeriodo, observacoes, setObservacoes, erros, setErros, validar };
 }
 
-/**
- * Agendar (pedido da doadora) ou remarcar uma coleta (UC10). Os dias oferecidos são só os da rota
- * desta coleta (RN01, calculada pelo backend); se a rota fixa o período, só ele é oferecido.
- */
+/** UC10: agendar ou remarcar. Só oferece os dias e o período da rota da coleta (RN01). */
 export function AgendarColetaScreen({ navigation, route }: PropsTela<'AgendarColeta'>) {
   const { coletaId } = route.params;
   const { dados: coleta, erro, recarregar } = useCarregar(() => buscarColeta(coletaId));
@@ -84,10 +81,7 @@ function FormularioAgendar({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: () 
   );
 }
 
-/**
- * Visita nova, agendada pela equipe a partir do cadastro da doadora (UC10): em especial a entrega
- * do kit, que libera a doadora para avisar quando tiver leite (UC04).
- */
+/** UC10: visita nova agendada pela equipe, como a entrega do kit. */
 export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>) {
   const { doadoraId } = route.params;
   const { dados: doadora, erro: erroCarregar, recarregar } = useCarregar(() => buscarDoadora(doadoraId));

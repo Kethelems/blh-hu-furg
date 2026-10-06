@@ -8,25 +8,24 @@ export type OrigemArquivo = 'camera' | 'galeria' | 'pdf';
 const LIMITE_BYTES = 10 * 1024 * 1024; // mesmo limite do backend
 const TIPOS_ACEITOS = ['image/jpeg', 'image/png', 'application/pdf'];
 
-/** Resultado da escolha: o arquivo pronto para enviar, um aviso (permissão, formato, tamanho) ou nada (cancelou). */
+/** Arquivo escolhido, aviso de problema ou null (cancelou). */
 export type ResultadoEscolha = { arquivo: ArquivoEscolhido } | { aviso: string } | null;
 
 /**
- * Abre a câmera, a galeria ou o seletor de PDF e confere o arquivo ANTES de enviar
- * (formato e tamanho), para não gastar os dados móveis da doadora num envio que a API ia
- * recusar. A API confere de novo, inclusive o formato pelo conteúdo do arquivo.
+ * Abre câmera, galeria ou seletor de PDF e confere formato e tamanho antes de enviar, para não
+ * gastar dados móveis num envio que seria recusado. A API confere de novo.
  */
 export async function escolherArquivo(origem: OrigemArquivo): Promise<ResultadoEscolha> {
   let arquivo: ArquivoEscolhido;
 
-  // No navegador (PC da equipe) não há câmera para fotografar documento.
+  // No navegador não há câmera.
   if (origem === 'camera' && Platform.OS === 'web') return { aviso: 'No computador, envie o arquivo pela galeria ou como PDF.' };
 
   if (origem === 'pdf') {
     const resultado = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
     if (resultado.canceled) return null;
     const a = resultado.assets[0];
-    // a.file: só no navegador, o arquivo escolhido pelo seletor do navegador (usado no envio web).
+    // a.file só existe no navegador.
     arquivo = { uri: a.uri, mimeType: a.mimeType ?? 'application/pdf', nome: a.name, tamanho: a.size ?? a.file?.size ?? null, blobWeb: a.file };
   } else {
     const permissao =
@@ -39,7 +38,7 @@ export async function escolherArquivo(origem: OrigemArquivo): Promise<ResultadoE
             : 'Sem permissão para acessar a galeria. Libere nas configurações do celular.',
       };
     }
-    // quality 0.7: foto de celular às vezes passa de 10 MB; comprimida continua legível.
+    // Comprime a foto para não passar de 10 MB.
     const opcoes: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7 };
     const resultado = origem === 'camera' ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
     if (resultado.canceled) return null;

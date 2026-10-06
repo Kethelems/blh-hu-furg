@@ -41,19 +41,13 @@ const ETAPAS = ['Você', 'Moradia', 'Saúde', 'Bebê', 'Documentos'] as const;
 const ETAPA_BEBE = 3;
 const ETAPA_DOCUMENTOS = 4;
 
-/** Um bebê da etapa Bebê: a chave identifica o bebê na lista (key e erros), mesmo se outro for removido. */
+/** Bebê da etapa Bebê. A chave identifica o bebê na lista e nos erros. */
 type BebeNaLista = { chave: number; valores: EstadoBebe };
 
 /**
- * Autocadastro da doadora (UC01/UC02/UC03), em etapas como no protótipo: Você, Moradia, Saúde,
- * Bebê e Documentos.
- *
- * - Cada "Continuar" valida só a etapa atual: o erro aparece onde a pessoa está.
- * - A ficha inteira (etapas 1 a 4) é enviada numa chamada só, no "Continuar" do Bebê: se a
- *   internet cair, não sobra cadastro pela metade no banco.
- * - Os documentos vêm DEPOIS, na etapa 5, porque o envio de arquivo exige a conta já criada
- *   (o documento fica ligado à doadora). Se um envio falhar, o cadastro já está salvo.
- * - A API devolve o token no cadastro; ela só "entra" no app ao concluir a etapa 5.
+ * Autocadastro em etapas, como no protótipo (UC01 a UC03). As etapas 1 a 4 são enviadas numa
+ * chamada só, para não sobrar cadastro pela metade. Os documentos vêm na etapa 5 porque o envio
+ * precisa da conta já criada.
  */
 export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
   const { entrou } = useSessao();
@@ -70,10 +64,7 @@ export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
   );
 }
 
-/**
- * Cadastro presencial pela equipe (UC08/RF09): a MESMA ficha, sem senha, para a doadora que não
- * tem acesso ao app. Na etapa 5 a equipe já anexa os documentos; ao concluir, abre o detalhe da doadora.
- */
+/** Cadastro presencial pela equipe (UC08): a mesma ficha, sem senha. */
 export function CadastrarDoadoraScreen({ navigation }: PropsTela<'CadastrarDoadora'>) {
   return (
     <AssistenteCadastro
@@ -88,7 +79,7 @@ interface PropsAssistente {
   modo: 'doadora' | 'equipe';
   /** Grava a ficha (etapas 1 a 4) e devolve o id da doadora criada. */
   criarConta: (ficha: Record<string, unknown>) => Promise<number>;
-  /** Depois da etapa 5: a doadora entra no app; a equipe abre o detalhe da doadora. */
+  /** Depois da etapa 5: a doadora entra no app; a equipe abre o cadastro dela. */
   concluir: (doadoraId: number) => void;
 }
 
@@ -100,8 +91,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
   const [senha, setSenha] = useState({ senha: '', confirmacao: '' });
   const [moradia, setMoradia] = useState(moradiaVazia);
   const [saude, setSaude] = useState(saudeVazia);
-  // Cada bebê tem uma "chave" própria, que não muda. A posição na lista não serve para
-  // identificar: ao remover o 2º bebê, o 3º viraria o 2º e herdaria os erros dele.
+  // Cada bebê tem uma chave fixa: pela posição, ao remover um bebê o seguinte herdaria os erros dele.
   const proximaChave = useRef(1);
   const [bebes, setBebes] = useState<BebeNaLista[]>([{ chave: 0, valores: bebeVazio() }]);
 
@@ -109,16 +99,15 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
   const [errosBebes, setErrosBebes] = useState<Record<number, Erros<EstadoBebe>>>({});
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  // id da doadora depois que a ficha foi gravada (etapa 5 em diante)
+  // id da doadora depois que a ficha foi gravada
   const [doadoraCriada, setDoadoraCriada] = useState<number | null>(null);
   const concluindo = useRef(false);
 
-  // Antes de gravar: "descartar alterações?" ao tentar sair com a ficha preenchida.
+  // Antes de gravar: pergunta se quer descartar ao sair.
   const comecouAPreencher = voce.nome !== '' || voce.email !== '' || voce.cpf !== '';
   useAvisoAoSair(comecouAPreencher && doadoraCriada === null);
 
-  // Depois de gravar (etapa 5): o "voltar" não pode só fechar a tela, porque a conta já existe.
-  // Avisa e oferece concluir, deixando os documentos para depois.
+  // Depois de gravar, a conta já existe: o "voltar" oferece concluir e enviar os documentos depois.
   useEffect(() => {
     if (doadoraCriada === null) return;
     return navigation.addListener('beforeRemove', (evento) => {
@@ -133,7 +122,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
         cancelar: 'Continuar aqui',
       }).then((sair) => sair && finalizar());
     });
-  }, [doadoraCriada, navigation]); // o efeito é refeito quando a doadora é criada, com o id certo
+  }, [doadoraCriada, navigation]);
 
   function finalizar() {
     if (doadoraCriada === null) return;
@@ -141,7 +130,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
     concluir(doadoraCriada);
   }
 
-  // Setter genérico: altera um campo e apaga o erro daquele campo (a pessoa está corrigindo).
+  // Altera um campo e apaga o erro dele.
   const alterador =
     <T,>(set: React.Dispatch<React.SetStateAction<T>>) =>
     <K extends keyof T>(campo: K, valor: T[K]) => {
@@ -153,7 +142,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
     let encontrados: Record<string, string | undefined> = {};
     if (indice === 0) {
       encontrados = { ...validarVoce(voce) };
-      // Senha só no autocadastro; no cadastro pela equipe ela cria a própria senha depois.
+      // Senha só no autocadastro; no cadastro pela equipe ela cria depois.
       if (comSenha) {
         if (senha.senha.length < 8) encontrados.senha = 'A senha deve ter pelo menos 8 caracteres.';
         else if (senha.senha.length > 72) encontrados.senha = 'A senha deve ter no máximo 72 caracteres.';
@@ -194,7 +183,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
       setEnviando(false);
     } catch (e) {
       setErroEnvio(mensagemDeErro(e));
-      // E-mail ou CPF já cadastrado: volta para a etapa em que esses campos estão.
+      // E-mail ou CPF repetido: volta para a etapa desses campos.
       if (e instanceof ErroApi && e.status === 409) setEtapa(0);
       setEnviando(false);
     }
@@ -204,7 +193,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
     <Tela
       rodape={
         etapa === ETAPA_DOCUMENTOS ? (
-          // Sem "Voltar": a ficha já foi gravada (correções pelo "Meu cadastro" / detalhe da doadora).
+          // Sem "Voltar": a ficha já foi gravada.
           <Botao titulo="Concluir" aoPressionar={finalizar} />
         ) : (
           <>
@@ -274,8 +263,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
           ))}
           <Pressable
             onPress={() => {
-              // A chave é gerada fora do setBebes: a função passada ao set pode rodar mais de uma
-              // vez (modo de desenvolvimento do React) e geraria duas chaves.
+              // Fora do setBebes, que pode rodar duas vezes em desenvolvimento.
               const chave = proximaChave.current++;
               setBebes((lista) => [...lista, { chave, valores: bebeVazio() }]);
             }}
@@ -317,7 +305,7 @@ const estilos = StyleSheet.create({
   etapas: { flexDirection: 'row', gap: 6, marginBottom: 16 },
   etapa: { flex: 1 },
   barra: { height: 5, borderRadius: 99, backgroundColor: cores.cremeEscuro },
-  barraAtiva: { backgroundColor: cores.rosaMedio }, // .stepper .bar.done do protótipo
+  barraAtiva: { backgroundColor: cores.rosaMedio },
   nomeEtapa: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave, marginTop: 5 },
   nomeEtapaAtiva: { color: cores.tinta, fontFamily: fontes.semiNegrito },
   opcional: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 12, lineHeight: 19 },

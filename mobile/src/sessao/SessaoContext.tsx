@@ -2,16 +2,13 @@ import { ReactNode, createContext, useCallback, useContext, useMemo, useState } 
 import { sair } from '../services/sessao';
 import { Usuario } from '../tipos';
 
-/**
- * Quem está logado, disponível para qualquer tela (sem passar de mão em mão por props).
- * O App decide qual conjunto de telas mostrar (deslogado / doadora / equipe) a partir daqui.
- */
+/** Usuário logado, disponível para qualquer tela (Context API). */
 interface ValorSessao {
   usuario: Usuario | null;
-  /** Aviso a mostrar na tela de login (ex.: "sua sessão expirou", "cadastro inativo"). */
+  /** Aviso para a tela de login (ex.: sessão expirada). */
   aviso: string | null;
   entrou: (usuario: Usuario) => void;
-  /** Atualiza nome/e-mail/status em memória depois de editar o cadastro. */
+  /** Atualiza os dados em memória depois de editar o cadastro. */
   atualizarUsuario: (parcial: Partial<Usuario>) => void;
   encerrar: (aviso?: string) => Promise<void>;
 }
@@ -28,8 +25,7 @@ export function SessaoProvider({ inicial, children }: { inicial: Usuario | null;
     setUsuario(null);
   }, []);
 
-  // useCallback: funções ESTÁVEIS (a mesma a cada render). Uma tela que usa atualizarUsuario como
-  // dependência de efeito não entra em laço (efeito atualiza usuário → função nova → efeito de novo).
+  // useCallback mantém as funções estáveis, para não causar laço em efeitos que dependem delas.
   const entrou = useCallback((u: Usuario) => {
     setAviso(null);
     setUsuario(u);
@@ -52,11 +48,7 @@ export function useSessao(): ValorSessao {
   return valor;
 }
 
-/**
- * Quem está logado, SEM exigir o provider: devolve null fora dele (em vez de dar erro).
- * Só para componentes visuais usados também fora da sessão (ex.: o botão da tela de erro ao
- * abrir o app), que precisam saber o perfil apenas para escolher o layout.
- */
+/** Usuário logado sem exigir o provider (null fora dele), para componentes usados fora da sessão. */
 export function useUsuarioOpcional(): Usuario | null {
   return useContext(Contexto)?.usuario ?? null;
 }

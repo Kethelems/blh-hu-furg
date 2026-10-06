@@ -9,7 +9,7 @@ import { listarLactentes } from '../services/doadoras';
 import { cores } from '../theme';
 import { fontes } from '../tipografia';
 
-/** Lista dos bebês da doadora (a própria ou, para a equipe, qualquer uma). Lista vazia mostra uma mensagem, e não uma tela em branco. */
+/** Bebês da doadora. */
 export function BebesScreen({ navigation, route }: PropsTela<'Bebes'>) {
   const { doadoraId } = route.params;
   const { dados: bebes, erro, carregando, recarregar } = useCarregar(() => listarLactentes(doadoraId));

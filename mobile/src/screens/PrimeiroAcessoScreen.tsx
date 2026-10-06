@@ -17,10 +17,7 @@ interface Erros {
   confirmacao?: string;
 }
 
-/**
- * Primeiro acesso (RF27): a doadora cadastrada no BLH (pelo app ou presencialmente pela equipe)
- * que nunca criou senha confirma CPF + data de nascimento e cria a senha, sem repetir o cadastro.
- */
+/** RF27: doadora cadastrada pela equipe cria a senha confirmando CPF e data de nascimento. */
 export function PrimeiroAcessoScreen(_props: PropsTela<'PrimeiroAcesso'>) {
   const { entrou } = useSessao();
   const [cpf, setCpf] = useState('');
@@ -47,9 +44,9 @@ export function PrimeiroAcessoScreen(_props: PropsTela<'PrimeiroAcesso'>) {
     setEnviando(true);
     try {
       const usuario = await primeiroAcesso({ cpf: somenteDigitos(cpf), dataNascimento: iso, senha });
-      entrou(usuario); // o App troca para as telas de quem está logado
+      entrou(usuario);
     } catch (e) {
-      // 401 (dados não conferem), 409 (já tem senha), 403 (inativo), 429 (tentativas): a API já manda a mensagem certa.
+      // A API já manda a mensagem certa para cada caso.
       setErroEnvio(mensagemDeErro(e));
       setEnviando(false);
     }

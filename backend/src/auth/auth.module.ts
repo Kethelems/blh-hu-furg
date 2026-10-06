@@ -8,9 +8,8 @@ import { AuthService } from './auth.service';
 
 @Module({
   imports: [
-    DoadorasModule, // o autocadastro usa o DoadorasService para criar a doadora
-    // global: true deixa o JwtService disponível para o JwtAuthGuard, que é registrado no
-    // AppModule (guard global) e não dentro deste módulo.
+    DoadorasModule, // o autocadastro usa o DoadorasService
+    // global: o JwtAuthGuard (registrado no AppModule) também usa o JwtService.
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],
@@ -18,16 +17,13 @@ import { AuthService } from './auth.service';
         secret: config.getOrThrow<string>('JWT_SECRET'),
         signOptions: {
           algorithm: 'HS256',
-          // Expiração obrigatória: um token vazado deixa de valer sozinho. Sem refresh token
-          // no MVP, quando expira a pessoa entra de novo.
+          // O token expira; sem refresh token no MVP, depois disso a pessoa entra de novo.
           expiresIn: config.get<string>('JWT_EXPIRES_IN') ?? '1d',
         } as JwtModuleOptions['signOptions'],
       }),
     }),
-    // Limite de tentativas (LimiteTentativasGuard). Padrão: 10 requisições por minuto.
-    // O login tem limite próprio, mais rígido (ver @Throttle no AuthController).
-    // O contador fica na memória da API e zera se ela reiniciar. Para uma API de instância
-    // única, como esta, é suficiente e dispensa um banco extra (Redis), que está fora do escopo.
+    // Limite de tentativas: 10 por minuto por padrão. O contador fica na memória da API, o que
+    // basta para uma instância única (sem Redis, que está fora do escopo).
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: UM_MINUTO, limit: 10 }],
       errorMessage: 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.',

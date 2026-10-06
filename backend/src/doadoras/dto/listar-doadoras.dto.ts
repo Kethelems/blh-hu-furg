@@ -4,11 +4,7 @@ import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { textoOpcional } from '../../common/validators/transformacoes';
 
-/**
- * Filtros de GET /doadoras (tela "Doadoras" da equipe: busca + abas por status).
- * Os valores chegam pela URL (query string) sempre como texto; o @Type(() => Number)
- * converte "2" em 2 antes de validar.
- */
+/** Filtros da lista de doadoras. Na URL tudo chega como texto; @Type converte os números. */
 export class ListarDoadorasDto {
   @ApiPropertyOptional({ description: 'Busca por nome, bairro ou CPF.' })
   @IsOptional()
@@ -27,10 +23,7 @@ export class ListarDoadorasDto {
   @IsEnum(StatusAptidao, { message: 'Filtro de aptidão inválido.' })
   statusAptidao?: StatusAptidao;
 
-  /**
-   * "Aguardando kit": aptas e ativas, ainda SEM entrega de kit registrada. Não é coluna do banco:
-   * é derivado das coletas (um campo próprio poderia ficar desatualizado em relação a elas).
-   */
+  /** Aptas e ativas sem entrega de kit. É calculado a partir das coletas, não é coluna do banco. */
   @ApiPropertyOptional({ description: 'true = aptas, ativas e ainda sem entrega de kit registrada.' })
   @IsOptional()
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
@@ -44,7 +37,6 @@ export class ListarDoadorasDto {
   @Min(1, { message: 'Página inválida.' })
   page: number = 1;
 
-  // Máximo de 100 por página: impede que um único pedido traga o banco inteiro.
   @ApiPropertyOptional({ default: 20, maximum: 100 })
   @IsOptional()
   @Type(() => Number)

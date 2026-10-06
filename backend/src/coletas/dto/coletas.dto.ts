@@ -6,15 +6,12 @@ import { IsDataPassada, IsDataValida } from '../../common/validators/data.valida
 import { textoOpcional } from '../../common/validators/transformacoes';
 import { CHAVES_POSTOS, Posto } from '../rotas';
 
-const MAXIMO_FRASCOS = 12; // o mesmo limite do contador de frascos do protótipo
+const MAXIMO_FRASCOS = 12; // limite do contador do protótipo
 const MAXIMO_VOLUME_ML = 99999.9; // coluna decimal(6,1)
 
 const MENSAGEM_POSTO = `Posto inválido. Use ${CHAVES_POSTOS.join(', ')}.`;
 
-/**
- * Onde a coleta acontece. O posto só é obrigatório quando o local é "posto" (ValidateIf);
- * mandar posto numa coleta domiciliar é recusado no Service.
- */
+/** Local da coleta. O posto só é obrigatório quando o local é "posto". */
 class LocalDaColetaDto {
   @ApiProperty({ enum: LocalColeta, example: 'domiciliar' })
   @IsEnum(LocalColeta, { message: 'Local inválido. Use domiciliar ou posto.' })
@@ -33,7 +30,7 @@ class LocalDaColetaDto {
   observacoes?: string | null;
 }
 
-/** Doadora informa que tem leite para doar (UC04). A equipe agenda depois. */
+/** UC04: a doadora informa que tem leite. */
 export class SolicitarColetaDto extends LocalDaColetaDto {
   @ApiProperty({ example: 3, minimum: 1, maximum: MAXIMO_FRASCOS, description: 'Quantos frascos estão prontos (estimativa).' })
   @Type(() => Number)
@@ -43,7 +40,7 @@ export class SolicitarColetaDto extends LocalDaColetaDto {
   quantidadeFrascos!: number;
 }
 
-/** Data e período de um agendamento. Se a data respeita a RN01 é conferido no Service (422). */
+/** Data e período. A RN01 é conferida no Service. */
 class DataEPeriodoDto extends LocalDaColetaDto {
   @ApiProperty({ example: '2026-10-19', description: 'AAAA-MM-DD' })
   @IsDataValida({ message: 'Informe uma data válida.' })
@@ -54,7 +51,7 @@ class DataEPeriodoDto extends LocalDaColetaDto {
   periodo!: Periodo;
 }
 
-/** Equipe agenda uma visita direto, sem pedido da doadora (ex.: entrega do kit, UC10). */
+/** UC10: visita agendada pela equipe (ex.: entrega do kit). */
 export class CriarVisitaDto extends DataEPeriodoDto {
   @ApiProperty({ enum: TipoColeta, example: 'entrega_kit' })
   @IsEnum(TipoColeta, { message: 'Tipo de visita inválido. Use coleta_leite ou entrega_kit.' })
@@ -69,7 +66,7 @@ export class CriarVisitaDto extends DataEPeriodoDto {
   quantidadeFrascos?: number | null;
 }
 
-/** Agendar (ou reagendar) uma coleta existente. O local já está na coleta. */
+/** Agendar ou remarcar uma coleta existente. */
 export class AgendarColetaDto {
   @ApiProperty({ example: '2026-10-19', description: 'AAAA-MM-DD' })
   @IsDataValida({ message: 'Informe uma data válida.' })
@@ -94,9 +91,8 @@ const volume = (campo: string) => ({
 });
 
 /**
- * Registro da coleta realizada (UC12). Volume, frasco, armazenamento e conformidade só valem
- * para coleta de leite: quais são obrigatórios depende do tipo da coleta, e isso é conferido
- * no Service. O resultado do laboratório NÃO entra aqui: é outro momento (UC17).
+ * UC12: registro da coleta. Os campos de leite são opcionais aqui porque dependem do tipo da
+ * coleta (conferido no Service). O resultado do laboratório é registrado depois (UC17).
  */
 export class RegistrarColetaDto {
   @ApiProperty({ example: '2026-10-19', description: 'Dia em que a coleta de fato aconteceu (pode diferir do agendado).' })
@@ -171,7 +167,7 @@ export class RegistrarColetaDto {
   observacoes?: string | null;
 }
 
-/** Resultado da análise de acidez pós-pasteurização (UC17), registrado DEPOIS da coleta. */
+/** UC17: resultado da análise de acidez pós-pasteurização. */
 export class ResultadoLaboratorioDto {
   @ApiProperty({ enum: ['aproveitado', 'descartado'] })
   @IsIn(['aproveitado', 'descartado'], { message: 'Resultado inválido. Use aproveitado ou descartado.' })
@@ -182,7 +178,7 @@ export class ResultadoLaboratorioDto {
   dataPasteurizacao!: string;
 }
 
-/** Filtros da lista de coletas (UC11: por bairro e por dia). */
+/** Filtros da lista de coletas (UC11). */
 export class ListarColetasDto {
   @ApiPropertyOptional({ enum: StatusColeta })
   @IsOptional()

@@ -8,10 +8,7 @@ import { mensagemDeErro, useAvisoAoSair, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { buscarHistorico, salvarHistorico } from '../services/doadoras';
 
-/**
- * Dados de saúde da doadora (rota separada do cadastro, dado sensível). A própria doadora ou a equipe.
- * Se ainda não preencheu, a tela abre vazia com um aviso, em vez de dar erro.
- */
+/** Dados de saúde (dado sensível, rota própria). Se ainda não foram preenchidos, a tela abre vazia. */
 export function SaudeScreen({ route }: PropsTela<'Saude'>) {
   const id = route.params.doadoraId;
   const { dados: historico, erro, carregando, recarregar } = useCarregar(() => buscarHistorico(id));
@@ -46,7 +43,7 @@ export function SaudeScreen({ route }: PropsTela<'Saude'>) {
     try {
       await salvarHistorico(id, saudeParaApi(saude));
       setAlterado(false);
-      setSalvo(true); // confirma na própria tela, em vez de voltar em silêncio
+      setSalvo(true);
     } catch (e) {
       setErroSalvar(mensagemDeErro(e));
     } finally {

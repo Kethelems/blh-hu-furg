@@ -1,29 +1,22 @@
 import { Prisma } from '@prisma/client';
 
 /**
- * Conversão entre o formato do banco (Prisma) e o formato da API.
- *
- * Por que existe:
- * - Datas "date" chegam do Prisma como Date com hora (2026-03-10T00:00:00.000Z). Para a API,
- *   uma data de nascimento é só "2026-03-10".
- * - Colunas decimal chegam como objeto Decimal, que o JSON transformaria em TEXTO ("1.65").
- *   O app espera número (1.65).
- * - As seleções (select) definem campo a campo o que sai do banco: o histórico de saúde nunca
- *   entra na consulta do cadastro, então não tem como "vazar" junto por descuido.
+ * Conversão entre o banco e a API: datas viram "AAAA-MM-DD" e decimais viram número (no JSON
+ * o Decimal do Prisma viraria texto). Os selects listam campo a campo o que sai do banco, então
+ * o histórico de saúde nunca vem junto com o cadastro.
  */
 
 export const dataParaApi = (data: Date | null): string | null => (data ? data.toISOString().slice(0, 10) : null);
-// Number() converte tanto o Decimal do Prisma quanto um number comum.
 export const decimalParaApi = (valor: Prisma.Decimal | number | null): number | null => (valor === null ? null : Number(valor));
 
-/** "2026-03-10" → Date à meia-noite UTC (coluna date). undefined continua undefined (= "não mexer"). */
+/** "2026-03-10" para Date (meia-noite UTC). undefined continua undefined (não alterar). */
 export function dataParaBanco(valor: string | null | undefined): Date | null | undefined {
   if (valor === undefined || valor === null) return valor;
   return new Date(`${valor}T00:00:00Z`);
 }
 
 // ---------------------------------------------------------------------------
-// Doadora (cadastro, sem dado de saúde)
+// Doadora (sem dados de saúde)
 // ---------------------------------------------------------------------------
 
 export const selecaoDoadora = {
@@ -76,7 +69,7 @@ export function doadoraParaApi(d: DoadoraDoBanco) {
 }
 export type DoadoraApi = ReturnType<typeof doadoraParaApi>;
 
-/** Versão curta para a listagem da equipe (não carrega a ficha inteira de cada doadora). */
+/** Resumo para a lista da equipe. */
 export const selecaoResumo = {
   id: true,
   cpf: true,
@@ -87,11 +80,10 @@ export const selecaoResumo = {
   statusAptidao: true,
   statusCadastro: true,
   usuario: { select: { nome: true } },
-  // Só para saber se o kit já foi entregue: no máximo 1 entrega realizada, e só o id.
+  // Só para saber se o kit foi entregue.
   coletas: { where: { tipo: 'entrega_kit', statusColeta: 'realizada' }, select: { id: true }, take: 1 },
 } satisfies Prisma.DoadoraSelect;
 
-/** kitEntregue: a lista mostra "Aguardando kit" para quem está apta, mas ainda não recebeu o kit. */
 export function resumoParaApi(d: Prisma.DoadoraGetPayload<{ select: typeof selecaoResumo }>) {
   const { usuario, distanciaKmBlh, coletas, ...resto } = d;
   return { ...resto, nome: usuario.nome, distanciaKmBlh: decimalParaApi(distanciaKmBlh), kitEntregue: coletas.length > 0 };

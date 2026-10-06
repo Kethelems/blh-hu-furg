@@ -22,13 +22,9 @@ import { HistoricoSaudeDto } from './historico-saude.dto';
 import { LactenteDto } from './lactente.dto';
 import { CORES_RACA, ESCOLARIDADES, ESTADOS_CIVIS, RENDAS_FAMILIARES } from './opcoes';
 
-/**
- * Ficha de cadastro da doadora, dividida como as etapas do protótipo.
- * As mesmas classes são usadas pelo autocadastro (POST /auth/cadastro) e pelo cadastro feito
- * pela equipe (POST /doadoras), então uma regra de validação nunca fica diferente entre os dois.
- */
+/** Ficha de cadastro da doadora, usada no autocadastro e no cadastro pela equipe. */
 
-/** Identificação: os campos NN do modelo relacional (sem eles, o banco não aceita a doadora). */
+/** Identificação (campos obrigatórios no banco). */
 export class IdentificacaoDto {
   @ApiProperty({ example: 'Maria da Silva' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
@@ -57,7 +53,7 @@ export class IdentificacaoDto {
   @Matches(/^\d{10,11}$/, { message: 'Informe um telefone válido com DDD.' })
   telefone?: string | null;
 
-  // Condições de moradia: NN em "doadora". São requisitos sanitários para a coleta domiciliar.
+  // Condições de moradia: obrigatórias, por serem requisitos para a coleta domiciliar.
   @ApiProperty({ example: true })
   @IsBoolean({ message: 'Informe se a casa tem água encanada.' })
   aguaEncanada!: boolean;
@@ -75,7 +71,7 @@ export class IdentificacaoDto {
   energiaEletrica!: boolean;
 }
 
-/** Dados cadastrais opcionais (etapas "Você" e "Moradia"). */
+/** Dados cadastrais opcionais. */
 export class DadosCadastraisDto {
   @ApiPropertyOptional({ example: 'Ana da Silva' })
   @IsOptional()
@@ -184,7 +180,7 @@ export class DadosCadastraisDto {
   dataDoacaoAnterior?: string | null;
 }
 
-/** Saúde e bebê(s): vão para tabelas próprias (historico_saude e lactente). */
+/** Saúde e bebês, gravados em tabelas próprias. */
 export class SaudeEBebeDto {
   @ApiPropertyOptional({ type: HistoricoSaudeDto })
   @IsOptional()
@@ -201,13 +197,10 @@ export class SaudeEBebeDto {
   lactentes?: LactenteDto[];
 }
 
-/** Ficha completa, sem senha: cadastro feito pela EQUIPE (UC08), para doadora sem acesso ao app. */
+/** Ficha completa sem senha: cadastro pela equipe (UC08). */
 export class FichaDoadoraDto extends IntersectionType(IdentificacaoDto, DadosCadastraisDto, SaudeEBebeDto) {}
 
-/**
- * "Data da doação anterior" só faz sentido se ela já doou. Se jaDoouAntes vier false junto
- * com uma data, a combinação é contraditória → 400.
- */
+/** A data da doação anterior só vale se ela já doou. */
 function SoComDoacaoAnterior(opcoes: { message: string }) {
   return (objeto: object, propriedade: string) =>
     registerDecorator({

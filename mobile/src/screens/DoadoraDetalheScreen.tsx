@@ -27,11 +27,7 @@ const OPCOES_APTIDAO = [
   { valor: 'nao_apta', rotulo: 'Não apta' },
 ] as const;
 
-/**
- * Detalhe da doadora para a EQUIPE (UC09 + UC15): dados, documentos, definição de aptidão,
- * edição da ficha e inativar/reativar. A tela só existe na navegação da equipe, e cada ação
- * é conferida de novo pela API (@Roles('equipe')).
- */
+/** Cadastro da doadora para a equipe (UC09 e UC15): dados, documentos, aptidão, coletas e inativação. */
 export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDetalhe'>) {
   const { doadoraId } = route.params;
   const { dados, erro, carregando, recarregar } = useCarregar(() => Promise.all([buscarDoadora(doadoraId), listarDocumentos(doadoraId)]));
@@ -126,7 +122,7 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
     <Tela>
       <Text style={estilos.nome}>{doadora.nome}</Text>
       <View style={estilos.selos}>
-        {/* Os dois status aparecem separados (nunca misturados num só) */}
+        {/* Os dois status aparecem separados. */}
         <Selo texto={`Cadastro: ${TEXTO_CADASTRO[doadora.statusCadastro]}`} cor={inativa ? 'cinza' : 'verde'} />
         <Selo texto={TEXTO_APTIDAO[doadora.statusAptidao]} cor={COR_APTIDAO[doadora.statusAptidao]} />
       </View>
@@ -196,7 +192,7 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
       <Botao titulo="Confirmar aptidão" aoPressionar={confirmarAptidao} carregando={salvandoAptidao} desabilitado={!aptidao} />
 
       <Secao titulo="Coletas" />
-      {/* Visita só para doadora apta e com cadastro ativo (o backend confere de novo). */}
+      {/* Visita só para doadora apta e ativa. */}
       {doadora.statusAptidao === 'apta' && !inativa ? (
         <GrupoBotoes>
           <Botao titulo="Agendar visita (kit ou coleta)" aoPressionar={() => navigation.navigate('NovaVisita', { doadoraId })} />

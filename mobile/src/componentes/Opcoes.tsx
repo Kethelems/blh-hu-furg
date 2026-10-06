@@ -16,11 +16,7 @@ interface Props<T> {
   obrigatorio?: boolean;
 }
 
-/**
- * Escolha única entre poucas opções, em "chips" (como no protótipo). Tocar de novo na opção
- * marcada desmarca, o que só vale para campo opcional: volta a "não informado".
- * Aceita lista simples de textos (valor = rótulo) ou pares { valor, rotulo } (enums do banco).
- */
+/** Escolha única em chips, como no protótipo. Em campo opcional, tocar de novo desmarca. */
 export function Opcoes<T extends string | boolean>({ rotulo, opcoes, valor, aoMudar, erro, obrigatorio }: Props<T>) {
   const lista = opcoes.map((o) => (typeof o === 'string' ? { valor: o as unknown as T, rotulo: o } : o)) as Opcao<T>[];
 
@@ -37,7 +33,7 @@ export function Opcoes<T extends string | boolean>({ rotulo, opcoes, valor, aoMu
             <Pressable
               key={String(opcao.valor)}
               onPress={() => aoMudar(marcada && !obrigatorio ? null : opcao.valor)}
-              hitSlop={{ top: 2, bottom: 2 }} // 44 px de altura + 4 px de toque = 48 px (mínimo do Android)
+              hitSlop={{ top: 2, bottom: 2 }} // área de toque de 48 px
               style={[estilos.chip, marcada && estilos.chipMarcado, erro ? estilos.chipComErro : null]}
               accessibilityRole="radio"
               accessibilityState={{ checked: marcada }}
@@ -58,7 +54,7 @@ const SIM_NAO = [
   { valor: false, rotulo: 'Não' },
 ] as const;
 
-/** Pergunta de sim/não (condições de moradia, hábitos). */
+/** Pergunta de sim ou não. */
 export function SimNao(props: Omit<Props<boolean>, 'opcoes'>) {
   return <Opcoes<boolean> {...props} opcoes={SIM_NAO} />;
 }
@@ -70,7 +66,7 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingHorizontal: 16,
-    minHeight: 44, // área de toque mínima recomendada
+    minHeight: 44,
     justifyContent: 'center',
     borderRadius: 999,
     borderWidth: 1,

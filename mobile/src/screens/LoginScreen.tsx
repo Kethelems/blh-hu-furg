@@ -21,10 +21,8 @@ import { cores, raio } from '../theme';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 
 /**
- * Textos da tela conforme por onde a pessoa chegou (boas-vindas: "Começar" ou "Sou da equipe").
- * É SÓ texto: a chamada de login é a mesma, e o perfil de quem entra é decidido pela API, pela
- * tabela em que a conta existe (doadora ou profissional_blh). Escolher "equipe" aqui não dá
- * permissão nenhuma (docs/convencoes-tecnicas.md: toda permissão é reforçada no backend).
+ * Textos da tela conforme a entrada (doadora ou equipe). É só texto: o perfil de quem entra é
+ * decidido pela API.
  */
 const TEXTOS = {
   doadora: {
@@ -45,26 +43,25 @@ const TEXTOS = {
   },
 } as const;
 
-/** Tela "Entrar" (UC01), baseada no protótipo. */
+/** Tela de login (UC01). */
 export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
   const perfil = route.params?.perfil ?? 'doadora';
   const textos = TEXTOS[perfil];
-  // aviso = motivo de uma sessão encerrada (ex.: expirou, cadastro inativado).
+  // aviso: motivo de uma sessão encerrada.
   const { entrou: onEntrou, aviso } = useSessao();
   const [emailOuCpf, setEmailOuCpf] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  // Erros da API chegam prontos para exibir: 401 (senha), 403 (cadastro inativo), 429 (muitas tentativas).
   const [erro, setErro] = useState<string | null>(aviso ?? null);
   const campoSenha = useRef<TextInput>(null);
-  // Indicador de foco: borda vinho no campo em que a pessoa está digitando (acessibilidade).
+  // Indicador de foco (acessibilidade).
   const [focado, setFocado] = useState<'login' | 'senha' | null>(null);
 
   async function enviar() {
-    if (enviando) return; // evita login duplicado com dois toques rápidos
+    if (enviando) return; // evita clique duplo
 
-    // Checagem só de preenchimento, para responder na hora. O resto quem valida é a API.
+    // Só confere o preenchimento; o resto é validado pela API.
     if (!emailOuCpf.trim() || !senha) {
       setErro(textos.preencha);
       return;
@@ -82,7 +79,6 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
   }
 
   return (
-    // edges bottom: o topo já é tratado pelo cabeçalho da navegação (seta de voltar).
     <SafeAreaView style={estilos.tela} edges={['bottom']}>
       <KeyboardAvoidingView style={estilos.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={estilos.conteudo} keyboardShouldPersistTaps="handled">

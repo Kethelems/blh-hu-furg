@@ -6,7 +6,7 @@ import { GeocodificacaoService } from './geocodificacao.service';
 @Module({
   controllers: [DoadorasController],
   providers: [DoadorasService, GeocodificacaoService],
-  // Exportado para o AuthModule: o autocadastro usa a mesma criação de doadora.
+  // Usado também pelo AuthModule no autocadastro.
   exports: [DoadorasService],
 })
 export class DoadorasModule {}

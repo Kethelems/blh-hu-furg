@@ -15,10 +15,8 @@ import { fontes, rotuloMaiusculo } from '../tipografia';
 const EM_ABERTO = ['solicitada', 'agendada'];
 
 /**
- * Agenda da doadora, como a tela "Agenda" do protótipo: faixa da semana, próximas coletas e
- * histórico. O botão "Tenho leite disponível" só aparece quando ela pode usá-lo (UC04: apta e com
- * o kit recebido, sem outra coleta em aberto); quando não pode, a tela explica por quê.
- * O backend confere tudo de novo ao receber o pedido.
+ * Agenda da doadora, como no protótipo. "Tenho leite disponível" só aparece quando ela pode usar
+ * (UC04); quando não pode, a tela explica o motivo.
  */
 export function MinhasColetasScreen({ navigation }: PropsTela<'MinhasColetas'>) {
   const { usuario } = useSessao();
@@ -33,7 +31,7 @@ export function MinhasColetasScreen({ navigation }: PropsTela<'MinhasColetas'>) 
   const coletaEmAberto = coletas.some((c) => c.tipo === 'coleta_leite' && EM_ABERTO.includes(c.statusColeta));
   const podeInformar = apta && kitRecebido && !coletaEmAberto;
 
-  // Próximas: a mais próxima primeiro (pedido ainda sem data por último).
+  // A mais próxima primeiro; pedido sem data por último.
   const proximas = coletas.filter((c) => EM_ABERTO.includes(c.statusColeta)).sort((a, b) => (a.dataAgendada ?? '9999').localeCompare(b.dataAgendada ?? '9999'));
   const historico = coletas.filter((c) => !EM_ABERTO.includes(c.statusColeta));
   const diasComColeta = new Set(proximas.map((c) => c.dataAgendada).filter((d): d is string => d !== null));

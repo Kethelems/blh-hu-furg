@@ -10,18 +10,14 @@ interface Props {
   icone: NomeIcone;
   titulo: string;
   descricao?: string;
-  /** Algo à direita no lugar da seta (ex.: selo de status). */
+  /** Conteúdo no lugar da seta (ex.: selo). */
   direita?: ReactNode;
   aoPressionar?: () => void;
-  /** Última linha do grupo: sem a linha divisória embaixo. */
+  /** Última linha: sem divisória. */
   ultimo?: boolean;
 }
 
-/**
- * Linha de lista do protótipo (.list-row): ícone num quadradinho rosa, título, descrição e
- * seta ›. É o "item de lista" padrão dos guias do Android e do iPhone.
- * Usa ícones de verdade (Ionicons) no lugar dos emojis do protótipo.
- */
+/** Linha de lista do protótipo, com ícones (Ionicons) no lugar dos emojis. */
 export function ItemLista({ icone, titulo, descricao, direita, aoPressionar, ultimo }: Props) {
   return (
     <Pressable
@@ -43,7 +39,7 @@ export function ItemLista({ icone, titulo, descricao, direita, aoPressionar, ult
   );
 }
 
-/** Cartão branco que agrupa linhas (.card-solid do protótipo). */
+/** Cartão que agrupa linhas. */
 export function GrupoLista({ children }: { children: ReactNode }) {
   return <View style={estilos.grupo}>{children}</View>;
 }
@@ -51,7 +47,7 @@ export function GrupoLista({ children }: { children: ReactNode }) {
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 56 },
   divisoria: { borderBottomWidth: 1, borderBottomColor: cores.borda },
-  // Cores da marca (rosa e vinho): o ícone identifica o item, não indica situação. Contraste 5,8:1.
+  // Cores da marca (o ícone não indica situação). Contraste 5,8:1.
   icone: { width: 38, height: 38, borderRadius: 12, backgroundColor: cores.rosaClaro, alignItems: 'center', justifyContent: 'center' },
   textos: { flex: 1 },
   titulo: { fontFamily: fontes.semiNegrito, fontSize: 15, color: cores.tinta },

@@ -18,7 +18,7 @@ import { CIDADE_COLETA_DOMICILIAR, regraDaRota, violacaoRn01 } from './rotas';
 const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const NOME_PERIODO: Record<Periodo, string> = { manha: 'de manhã', tarde: 'à tarde' };
 
-/** Endereço da doadora, lido no momento do pedido para ser COPIADO para a coleta. */
+// Endereço da doadora, copiado para a coleta no momento do pedido.
 const selecaoEnderecoDoadora = {
   statusAptidao: true,
   statusCadastro: true,
@@ -34,10 +34,8 @@ export class ColetasService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Doadora informa que tem leite disponível (UC04). A coleta nasce "solicitada", sem data:
-   * quem agenda é a equipe, seguindo a RN01.
-   *
-   * Só depois da validação de aptidão (UC09) e da entrega do kit (UC10), como diz o UC04.
+   * UC04: a doadora informa que tem leite. Só vale depois da aptidão (UC09) e da entrega do kit
+   * (UC10). A coleta nasce como "solicitada", sem data; quem agenda é a equipe (RN01).
    */
   async solicitar(dto: SolicitarColetaDto, doadora: UsuarioAutenticado): Promise<ColetaApi> {
     const cadastro = await this.buscarDoadora(doadora.id);
@@ -51,8 +49,7 @@ export class ColetasService {
     if (!kitEntregue) {
       throw new UnprocessableEntityException('Você poderá informar disponibilidade de leite depois de receber o kit de coleta.');
     }
-    // Um pedido em aberto por vez: evita pedido duplicado (toque duplo, ou pedir de novo sem
-    // saber que já pediu). Para mudar o pedido, a doadora fala com a equipe.
+    // Um pedido em aberto por vez, para não haver pedidos duplicados.
     const emAberto = await this.prisma.coleta.findFirst({
       where: { doadoraId: doadora.id, tipo: 'coleta_leite', statusColeta: { in: ['solicitada', 'agendada'] } },
       select: { id: true },
@@ -77,10 +74,8 @@ export class ColetasService {
   }
 
   /**
-   * A rota de coleta EM CASA da doadora, a partir do bairro do cadastro, para a tela de informar
-   * disponibilidade mostrar "quando a equipe passa" antes de a coleta existir. Usa a mesma regra
-   * do agendamento (RN01): o app só exibe, não calcula.
-   * Se ela não pode receber em casa (fora de Rio Grande, ou sem bairro), devolve o motivo.
+   * Rota da coleta em casa pelo bairro do cadastro (mesma regra RN01 do agendamento), para o app
+   * mostrar quando a equipe passa. Se ela não pode receber em casa, devolve o motivo.
    */
   async rotaDaDoadora(doadora: UsuarioAutenticado) {
     const cadastro = await this.buscarDoadora(doadora.id);
@@ -93,10 +88,7 @@ export class ColetasService {
     return { domiciliar: regraDaRota({ localColeta: 'domiciliar', postoSelecionado: null, bairro: cadastro.bairro }), bairro: cadastro.bairro, motivo: null };
   }
 
-  /**
-   * Equipe agenda uma visita direto (UC10), sem pedido da doadora: em especial a entrega do
-   * kit, que é o que libera a doadora para informar disponibilidade (UC04).
-   */
+  /** UC10: a equipe agenda uma visita sem pedido da doadora, como a entrega do kit. */
   async criarVisita(doadoraId: number, dto: CriarVisitaDto): Promise<ColetaApi> {
     const cadastro = await this.buscarDoadora(doadoraId);
     this.garantirPodeAgendar(cadastro);
@@ -127,13 +119,13 @@ export class ColetasService {
   }
 
   /**
-   * Lista de coletas. Equipe: todas, com filtros por situação, tipo, bairro e dia (UC11), na
-   * ordem da rota (dia, período, bairro). Doadora: só as dela, das mais recentes para as antigas.
+   * UC11: a equipe vê todas, com filtros, na ordem da rota (dia, período, bairro).
+   * A doadora vê só as dela, das mais recentes para as mais antigas.
    */
   async listar(filtros: ListarColetasDto, usuario: UsuarioAutenticado) {
     const ehDoadora = usuario.perfil === 'doadora';
     const where: Prisma.ColetaWhereInput = {
-      // A doadora vê só as dela, mesmo que mande outro doadoraId no filtro.
+      // A doadora vê só as dela, mesmo que envie outro doadoraId.
       doadoraId: ehDoadora ? usuario.id : filtros.doadoraId,
       statusColeta: filtros.statusColeta,
       tipo: filtros.tipo,
@@ -146,7 +138,7 @@ export class ColetasService {
 
     const orderBy: Prisma.ColetaOrderByWithRelationInput[] = ehDoadora
       ? [{ criadoEm: 'desc' }]
-      : // Pedidos sem data primeiro (precisam ser agendados); depois, a ordem da rota.
+      : // Pedidos sem data primeiro; depois, a ordem da rota.
         [{ dataAgendada: { sort: 'asc', nulls: 'first' } }, { periodo: 'asc' }, { bairro: 'asc' }, { criadoEm: 'asc' }];
 
     const [total, coletas] = await this.prisma.$transaction([
@@ -171,10 +163,7 @@ export class ColetasService {
     return coletaParaApi(coleta);
   }
 
-  /**
-   * Agendar ou reagendar (UC10). A data e o período têm de respeitar a rota do bairro (RN01):
-   * fora dela é 422, porque o dado é válido, mas a regra de negócio não permite.
-   */
+  /** UC10: agendar ou remarcar. Fora da rota do bairro (RN01) é 422: o dado é válido, a regra é que não permite. */
   async agendar(id: number, dto: AgendarColetaDto): Promise<ColetaApi> {
     const coleta = await this.buscarParaAlterar(id);
     if (coleta.statusColeta === 'cancelada') {
@@ -195,7 +184,7 @@ export class ColetasService {
           dataAgendada,
           periodo: dto.periodo,
           statusColeta: 'agendada',
-          // Sem observação nova, mantém a que já existe (pode ser a da doadora).
+          // Sem observação nova, mantém a que já existe.
           ...(dto.observacoes ? { observacoes: dto.observacoes } : {}),
         },
         select: selecaoColeta,
@@ -209,7 +198,7 @@ export class ColetasService {
     return coletaParaApi(atualizada);
   }
 
-  /** Cancelar (UC10). Não apaga: a coleta fica no histórico como "cancelada". */
+  /** UC10: cancelar. A coleta não é apagada, fica no histórico como cancelada. */
   async cancelar(id: number): Promise<ColetaApi> {
     const coleta = await this.buscarParaAlterar(id);
     if (coleta.statusColeta === 'cancelada') throw new ConflictException('Esta coleta já está cancelada.');
@@ -227,13 +216,9 @@ export class ColetasService {
   }
 
   /**
-   * Registrar a coleta realizada (UC12): cria o registro_coleta (um por coleta) e marca a
-   * coleta como "realizada", na mesma transação.
-   *
-   * - coleta_leite: volume, frasco e conformidade são obrigatórios; o resultado do laboratório
-   *   começa como "aguardando" e só é preenchido depois (UC17).
-   * - entrega_kit: sem dados de leite (regra de negócio). É o registro da entrega do kit que
-   *   libera a doadora para informar disponibilidade (UC04).
+   * UC12: cria o registro_coleta e marca a coleta como realizada, na mesma transação.
+   * Coleta de leite exige volume, frasco e conformidade, e o resultado do laboratório começa
+   * como "aguardando" (UC17). Entrega de kit não tem dados de leite.
    */
   async registrar(id: number, dto: RegistrarColetaDto): Promise<ColetaApi> {
     const coleta = await this.buscarParaAlterar(id);
@@ -277,11 +262,7 @@ export class ColetasService {
     return coletaParaApi(atualizada);
   }
 
-  /**
-   * Resultado da análise de acidez pós-pasteurização (UC17). É um passo separado e posterior
-   * ao registro da coleta (regra de negócio): o registro é feito no dia da coleta; o resultado,
-   * dias depois.
-   */
+  /** UC17: resultado da análise de acidez, registrado dias depois da coleta, em passo separado. */
   async registrarResultado(registroId: number, dto: ResultadoLaboratorioDto): Promise<ColetaApi> {
     const registro = await this.prisma.registroColeta.findUnique({
       where: { id: registroId },
@@ -299,7 +280,7 @@ export class ColetasService {
     const operacoes: Prisma.PrismaPromise<unknown>[] = [
       this.prisma.registroColeta.update({ where: { id: registroId }, data: { resultadoLaboratorio: dto.resultadoLaboratorio, dataPasteurizacao } }),
     ];
-    // Avisa a doadora só quando o resultado muda (corrigir a data não gera aviso repetido).
+    // Só avisa a doadora quando o resultado muda.
     if (registro.resultadoLaboratorio !== dto.resultadoLaboratorio) {
       const diaColeta = registro.dataRealizada ? ` em ${diaMes(hojeNoBlh(registro.dataRealizada))}` : '';
       operacoes.push(
@@ -335,7 +316,7 @@ export class ColetasService {
     return coleta;
   }
 
-  /** Só se agenda visita para doadora com cadastro ativo e apta. */
+  /** Visita só para doadora ativa e apta. */
   private garantirPodeAgendar(doadora: DoadoraParaColeta): void {
     if (doadora.statusCadastro === 'arquivado') {
       throw new UnprocessableEntityException('O cadastro desta doadora está arquivado. Reative o cadastro antes de agendar.');
@@ -346,8 +327,8 @@ export class ColetasService {
   }
 
   /**
-   * Onde a coleta acontece, com o endereço COPIADO do cadastro (regra de negócio: a coleta
-   * guarda o endereço usado naquele dia, e uma mudança de endereço depois não altera o histórico).
+   * Local da coleta. O endereço é copiado do cadastro (regra de negócio) para que uma mudança
+   * de endereço depois não altere o histórico.
    */
   private localDaColeta(localColeta: LocalColeta, postoSelecionado: string | null | undefined, doadora: DoadoraParaColeta, quem: 'doadora' | 'equipe') {
     if (localColeta === 'posto') {
@@ -385,7 +366,7 @@ export class ColetasService {
     return data;
   }
 
-  /** Notificação automática para a doadora (enviadaPor fica null: regra de negócio). */
+  /** Notificação automática (enviadaPor fica null). */
   private notificar(doadoraId: number, tipo: TipoNotificacao, mensagem: string) {
     return this.prisma.notificacao.create({ data: { doadoraId, tipo, mensagem } });
   }
@@ -393,7 +374,7 @@ export class ColetasService {
 
 // -----------------------------------------------------------------------------
 
-/** Coleta de leite: obrigatórios e coerência entre volume, descarte e datas. */
+/** Coleta de leite: campos obrigatórios e coerência entre volume, descarte e datas. */
 function validarDadosDoLeite(dto: RegistrarColetaDto): void {
   if (dto.volumeMl == null) throw new BadRequestException('Informe o volume coletado, em ml.');
   if (!dto.numeroFrasco) throw new BadRequestException('Informe o número do frasco.');
@@ -424,7 +405,7 @@ const nomeDaVisita = (tipo: 'coleta_leite' | 'entrega_kit') => (tipo === 'entreg
 
 const diaMes = (data: Date) => `${String(data.getUTCDate()).padStart(2, '0')}/${String(data.getUTCMonth() + 1).padStart(2, '0')}`;
 
-/** "sexta-feira, 17/10, de manhã" (o período é a única granularidade de horário do sistema). */
+/** Ex.: "sexta-feira, 17/10, de manhã". */
 const quando = (data: Date, periodo: Periodo) => `${DIAS_DA_SEMANA[data.getUTCDay()]}, ${diaMes(data)}, ${NOME_PERIODO[periodo]}`;
 
 const formatarVolume = (ml: number) => `${String(ml).replace('.', ',')} ml`;

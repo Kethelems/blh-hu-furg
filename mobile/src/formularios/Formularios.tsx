@@ -19,11 +19,7 @@ import { mascaraCep, mascaraCpf, mascaraData, mascaraTelefone } from './converso
 import { EstadoBebe, EstadoMoradia, EstadoSaude, EstadoVoce, PropsFormulario } from './ficha';
 import { fontes } from '../tipografia';
 
-/**
- * Os formulários de cada etapa da ficha. São usados tanto no assistente de cadastro quanto nas
- * telas de edição do "Meu cadastro": um campo ajustado aqui muda nos dois lugares.
- * Só desenham os campos; validação e conversão ficam em ficha.ts.
- */
+/** Formulários de cada etapa da ficha, usados no cadastro e na edição. A validação fica em ficha.ts. */
 
 export function Secao({ titulo }: { titulo: string }) {
   return <Text style={estilos.secao}>{titulo}</Text>;
@@ -32,7 +28,7 @@ export function Secao({ titulo }: { titulo: string }) {
 // ---------------------------------------------------------------------------
 
 interface PropsVoce extends PropsFormulario<EstadoVoce> {
-  /** CPF e data de nascimento: a doadora informa no cadastro, mas depois só a equipe altera. */
+  /** CPF e nascimento: depois do cadastro, só a equipe altera. */
   identidadeEditavel: boolean;
 }
 

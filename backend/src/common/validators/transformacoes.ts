@@ -1,11 +1,8 @@
 import { somenteDigitos } from './cpf.validator';
 
 /**
- * Transformações aplicadas nos DTOs ANTES da validação (usadas com @Transform).
- *
- * Os formulários do app mandam "" quando um campo opcional fica em branco. Para o banco,
- * "não informado" é null, então texto vazio vira null. Assim uma busca por "campos não
- * preenchidos" não precisa procurar por dois valores diferentes.
+ * Transformações aplicadas antes da validação (@Transform). Campo em branco ("") vira null,
+ * para "não informado" ter um só valor no banco.
  */
 type Valor = { value: unknown };
 
@@ -16,13 +13,13 @@ export const textoOpcional = ({ value }: Valor) => {
   return aparado === '' ? null : aparado;
 };
 
-/** Mantém só os dígitos; "" vira null. Ex.: "(53) 99999-8888" → "53999998888". */
+/** Mantém só os dígitos; "" vira null. */
 export const digitosOpcionais = ({ value }: Valor) => {
   const digitos = somenteDigitos(value);
   return digitos === '' ? null : digitos;
 };
 
-/** CEP gravado sempre como "96200-000", aceite ele com ou sem traço. */
+/** CEP sempre gravado como "96200-000", com ou sem traço na entrada. */
 export const cepFormatado = ({ value }: Valor) => {
   const digitos = somenteDigitos(value);
   if (digitos === '') return null;

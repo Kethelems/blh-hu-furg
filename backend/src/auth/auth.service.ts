@@ -13,27 +13,21 @@ import { LoginDto } from './dto/login.dto';
 import { PrimeiroAcessoDto } from './dto/primeiro-acesso.dto';
 import { SessaoDto, UsuarioAutenticadoDto } from './dto/sessao.dto';
 
-/**
- * Custo do bcrypt: o hash é recalculado 2^10 vezes. Deixa cada tentativa de senha lenta
- * (~70 ms) para quem tentar adivinhar em massa, sem pesar para quem faz um login normal.
- */
+// Custo do bcrypt (2^10 rodadas): cada tentativa leva ~70 ms, o que dificulta ataques de força bruta.
 export const CUSTO_BCRYPT = 10;
 
-/** Mesma mensagem para qualquer falha de login: não revela se o erro foi no e-mail/CPF ou na senha. */
+// Mesma mensagem para qualquer falha de login, para não revelar se o erro foi no usuário ou na senha.
 export const MENSAGEM_CREDENCIAIS_INVALIDAS = 'E-mail/CPF ou senha incorretos.';
 
-/** Primeiro acesso: mesma mensagem para CPF inexistente e para nascimento que não confere. */
+// No primeiro acesso, a mesma mensagem para CPF inexistente e para nascimento errado.
 export const MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE =
   'CPF ou data de nascimento não conferem com um cadastro do BLH. Confira os dados ou fale com a equipe.';
 
-/**
- * Hash de uma senha que ninguém usa. Serve para comparar a senha digitada mesmo quando o
- * usuário não existe: assim a resposta demora o mesmo tempo nos dois casos. Sem isso, um login
- * com e-mail inexistente responderia mais rápido, e a demora revelaria quais e-mails têm conta.
- */
+// Hash de uma senha que ninguém usa. A comparação roda mesmo quando o usuário não existe, para
+// a resposta levar o mesmo tempo nos dois casos e o tempo não revelar quais e-mails têm conta.
 const HASH_FALSO = bcrypt.hashSync('usuario-inexistente', CUSTO_BCRYPT);
 
-// Só as colunas que o app pode ver. senha_hash é lida apenas no login (ver buscarParaLogin).
+// Só as colunas que o app pode ver; senha_hash é lida apenas no login.
 const selecaoUsuario = {
   id: true,
   nome: true,
@@ -54,10 +48,8 @@ export class AuthService {
   ) {}
 
   /**
-   * Autocadastro da doadora (ficha completa + senha). A criação em si (validações de e-mail/CPF,
-   * distância, gravação atômica de usuario + doadora + saúde + bebês) é do DoadorasService, o
-   * mesmo usado no cadastro presencial pela equipe. Aqui fica só o que é de autenticação:
-   * gerar o hash da senha e já abrir a sessão, para ela entrar direto no app.
+   * Autocadastro (UC01). A criação da ficha fica no DoadorasService, o mesmo do cadastro pela
+   * equipe; aqui só se gera o hash da senha e se abre a sessão.
    */
   async cadastrar(dto: CadastroDto): Promise<SessaoDto> {
     const { senha, ...ficha } = dto;
@@ -70,26 +62,22 @@ export class AuthService {
   }
 
   /**
-   * Login por e-mail ou CPF. Qualquer falha devolve o mesmo 401:
-   * - e-mail/CPF não cadastrado;
-   * - conta sem senha (senha_hash nulo: doadora que só entra pelo Google, RF27, ou que ainda
-   *   não fez o "primeiro acesso");
-   * - senha errada.
+   * Login por e-mail ou CPF. Usuário inexistente, conta ainda sem senha (RF27) e senha errada
+   * devolvem o mesmo 401.
    */
   async login(dto: LoginDto): Promise<SessaoDto> {
     const encontrado = await this.buscarParaLogin(dto.emailOuCpf);
 
-    // A comparação roda SEMPRE, inclusive sem usuário (contra o HASH_FALSO), pelo motivo de tempo explicado acima.
+    // Compara sempre, mesmo sem usuário (contra o HASH_FALSO).
     const senhaConfere = await bcrypt.compare(dto.senha, encontrado?.senhaHash ?? HASH_FALSO);
 
     if (!encontrado || !encontrado.senhaHash || !senhaConfere) {
       throw new UnauthorizedException(MENSAGEM_CREDENCIAIS_INVALIDAS);
     }
 
-    // RN: doadora arquivada não acessa o app até a equipe reativar (UC15). Esta checagem vem
-    // DEPOIS da senha, de propósito: só quem acertou a senha fica sabendo que o cadastro está
-    // inativo. Com a senha errada, a resposta continua sendo o 401 genérico.
-    // Só statusCadastro bloqueia; statusAptidao (ex.: nao_apta) não impede o acesso.
+    // Regra: doadora arquivada não acessa o app até ser reativada (UC15). A verificação vem depois
+    // da senha para que só quem acertou a senha saiba que o cadastro está inativo.
+    // Só o statusCadastro bloqueia; não apta continua entrando para ver a mensagem da equipe.
     if (encontrado.doadora?.statusCadastro === 'arquivado') {
       throw new ForbiddenException(MENSAGEM_CADASTRO_INATIVO);
     }
@@ -99,13 +87,9 @@ export class AuthService {
   }
 
   /**
-   * Primeiro acesso (RF27): doadora já cadastrada (ex.: pela equipe, UC08) que nunca entrou no
-   * app confirma CPF + data de nascimento e cria a própria senha. Depois disso, já entra.
-   *
-   * - CPF inexistente ou nascimento que não confere: a MESMA mensagem, para não revelar quais
-   *   CPFs estão cadastrados (junto com o limite de tentativas da rota).
-   * - Conta que já tem senha: 409. Esse aviso só aparece depois de CPF + nascimento conferirem.
-   * - Cadastro inativo: 403, a mesma regra do login (arquivada não acessa o app).
+   * Primeiro acesso (RF27): doadora cadastrada pela equipe confirma CPF e data de nascimento e
+   * cria a senha. Erros de CPF ou nascimento têm a mesma mensagem; conta que já tem senha é 409
+   * e cadastro inativo é 403, como no login.
    */
   async primeiroAcesso(dto: PrimeiroAcessoDto): Promise<SessaoDto> {
     const doadora = await this.prisma.doadora.findUnique({
@@ -126,9 +110,8 @@ export class AuthService {
 
     const senhaHash = await bcrypt.hash(dto.senha, CUSTO_BCRYPT);
 
-    // Grava SÓ SE a conta continuar sem senha, numa operação única no banco. Se dois pedidos
-    // chegarem ao mesmo tempo, o primeiro grava e o segundo não altera nada (count = 0) → 409.
-    // Sem essa condição, o segundo sobrescreveria a senha que o primeiro acabou de criar.
+    // Só grava se a conta ainda estiver sem senha. Em dois pedidos simultâneos, o segundo não
+    // altera nada (count = 0) e recebe 409.
     const { count } = await this.prisma.usuario.updateMany({
       where: { id: doadora.id, senhaHash: null },
       data: { senhaHash },
@@ -141,14 +124,11 @@ export class AuthService {
     return this.abrirSessao(usuario);
   }
 
-  /**
-   * Dados do usuário dono do token. Busca no banco (e não só no token) para devolver
-   * informação atual, como a matrícula recém-gerada ou uma mudança de status.
-   */
+  /** Dados do usuário do token, lidos do banco para virem atualizados (matrícula, status). */
   async buscarUsuarioAtual(id: number): Promise<UsuarioAutenticadoDto> {
     const usuario = await this.prisma.usuario.findUnique({ where: { id }, select: selecaoUsuario });
 
-    // Token válido de um usuário que não existe mais: tratado como sessão inválida.
+    // Token de um usuário que não existe mais: sessão inválida.
     if (!usuario) {
       throw new UnauthorizedException('Sua sessão não é mais válida. Entre novamente.');
     }
@@ -157,7 +137,7 @@ export class AuthService {
 
   // ---------------------------------------------------------------------------
 
-  /** Com "@" é e-mail. Sem "@", 11 dígitos é CPF, com ou sem pontuação. Qualquer outra coisa não encontra ninguém. */
+  /** Com "@" é e-mail; sem "@", 11 dígitos é CPF. */
   private async buscarParaLogin(emailOuCpf: string) {
     const selecaoComSenha = { ...selecaoUsuario, senhaHash: true } satisfies Prisma.UsuarioSelect;
 
@@ -180,18 +160,14 @@ export class AuthService {
 
   private async abrirSessao(usuario: UsuarioSelecionado): Promise<SessaoDto> {
     const dados = this.montarUsuario(usuario);
-    // O token leva só o id (sub) e o perfil: o mínimo para os guards decidirem acesso.
-    // Nada de nome, CPF ou status: o conteúdo de um JWT é só codificado, não criptografado,
-    // e qualquer pessoa com o token consegue lê-lo.
+    // O token leva só o id e o perfil. O conteúdo de um JWT pode ser lido por quem tiver o token,
+    // então nenhum dado pessoal vai nele.
     const payload: PayloadJwt = { sub: dados.id, perfil: dados.perfil };
     const token = await this.jwt.signAsync(payload);
     return { token, usuario: dados };
   }
 
-  /**
-   * O perfil sai de QUAL tabela especializada tem a linha (generalização do diagrama:
-   * usuario → doadora | profissional_blh), e não de um campo que o próprio usuário possa enviar.
-   */
+  /** O perfil vem da tabela especializada que tem o registro (doadora ou profissional_blh). */
   private montarUsuario(usuario: UsuarioSelecionado): UsuarioAutenticadoDto {
     const perfil = this.definirPerfil(usuario);
     return {
@@ -207,7 +183,7 @@ export class AuthService {
   private definirPerfil(usuario: UsuarioSelecionado): Perfil {
     if (usuario.profissionalBlh) return 'equipe';
     if (usuario.doadora) return 'doadora';
-    // Usuário sem nenhuma especialização é dado inconsistente: não recebe acesso.
+    // Usuário sem especialização é inconsistente e não recebe acesso.
     throw new UnauthorizedException(MENSAGEM_CREDENCIAIS_INVALIDAS);
   }
 }

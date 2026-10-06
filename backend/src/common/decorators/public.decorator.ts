@@ -2,8 +2,5 @@ import { SetMetadata } from '@nestjs/common';
 
 export const IS_PUBLIC_KEY = 'isPublic';
 
-/**
- * Marca uma rota como pública (sem token). Só deve ser usado em login, cadastro e health-check.
- * Toda rota SEM este decorator é protegida pelo JwtAuthGuard global.
- */
+/** Rota pública (sem token): só login, cadastro, primeiro acesso e health-check. */
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);

@@ -18,11 +18,7 @@ import { PropsTela } from '../navegacao';
 import { atualizarDoadora, buscarDoadora } from '../services/doadoras';
 import { useSessao } from '../sessao/SessaoContext';
 
-/**
- * Editar dados pessoais e endereço: pela doadora (UC02) ou pela equipe (UC15). CPF e data de
- * nascimento só a equipe altera; para a doadora eles aparecem bloqueados (e a API recusaria com 403).
- * Se o endereço mudar, a API recalcula a distância até o BLH (RF26).
- */
+/** Edição de dados pessoais e endereço (UC02 e UC15). CPF e nascimento só a equipe altera. */
 export function EditarDadosScreen({ route }: PropsTela<'EditarDados'>) {
   const { usuario, atualizarUsuario } = useSessao();
   const id = route.params.doadoraId;
@@ -37,7 +33,7 @@ export function EditarDadosScreen({ route }: PropsTela<'EditarDados'>) {
   const [erroSalvar, setErroSalvar] = useState<string | null>(null);
   const [salvo, setSalvo] = useState<string | null>(null);
 
-  // Preenche o formulário quando os dados chegam (só na primeira vez, para não apagar a edição).
+  // Preenche o formulário só na primeira carga, para não apagar a edição.
   useEffect(() => {
     if (doadora && !voce) {
       setVoce(voceDeDoadora(doadora));
@@ -71,13 +67,13 @@ export function EditarDadosScreen({ route }: PropsTela<'EditarDados'>) {
     setErroSalvar(null);
     setSalvando(true);
     try {
-      // CPF e data de nascimento só vão quando quem edita é a equipe (a API recusaria da doadora).
+      // CPF e nascimento só são enviados pela equipe.
       const { cpf, dataNascimento, ...dadosPessoais } = voceParaApi(voce);
       const atualizada = await atualizarDoadora(id, { ...dadosPessoais, ...moradiaParaApi(moradia), ...(ehEquipe ? { cpf, dataNascimento } : {}) });
-      // Se a doadora editou o próprio cadastro, atualiza o nome/e-mail mostrados no app.
+      // Atualiza nome e e-mail exibidos no app.
       if (id === usuario?.id) atualizarUsuario({ nome: atualizada.nome, email: atualizada.email, telefone: atualizada.telefone });
       setAlterado(false);
-      // Fica na tela e confirma, em vez de voltar em silêncio: a pessoa VÊ que salvou.
+      // Fica na tela e mostra que salvou.
       setSalvo(atualizada.distanciaKmBlh === null && atualizada.endereco
         ? 'Dados salvos. Não conseguimos calcular a distância até o BLH com esse endereço; confira a rua e a cidade.'
         : 'Dados salvos.');

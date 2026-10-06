@@ -13,11 +13,8 @@ import { NOME_TIPO_DOCUMENTO } from '../tipos';
 import { fontes } from '../tipografia';
 
 /**
- * Mostra um documento enviado. A imagem aparece aqui mesmo; o PDF abre no leitor de PDF do
- * celular ou, no navegador da equipe, numa aba nova (o React Native não exibe PDF sozinho).
- *
- * Privacidade (dado de saúde, RNF08): a cópia baixada é temporária e descartada ao sair desta
- * tela. Nada fica guardado no aparelho.
+ * Mostra um documento. Imagem aparece na tela; PDF abre no leitor do celular ou numa aba nova no
+ * navegador. A cópia baixada é apagada ao sair (dado de saúde, RNF08).
  */
 export function VerDocumentoScreen({ route }: PropsTela<'VerDocumento'>) {
   const { documentoId, tipoDocumento } = route.params;
@@ -40,7 +37,7 @@ export function VerDocumentoScreen({ route }: PropsTela<'VerDocumento'>) {
 
   useEffect(() => {
     void baixar();
-    // Ao sair da tela, descarta a cópia local do documento.
+    // Ao sair, apaga a cópia local.
     return () => baixado.current?.apagar();
   }, [baixar]);
 
@@ -52,7 +49,6 @@ export function VerDocumentoScreen({ route }: PropsTela<'VerDocumento'>) {
   async function abrirPdf() {
     setErroAbrir(null);
     if (naWeb) {
-      // No navegador, o PDF abre numa aba nova (o próprio navegador mostra PDF).
       globalThis.open?.(arquivo!.uri, '_blank');
       return;
     }

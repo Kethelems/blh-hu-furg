@@ -1,8 +1,4 @@
-/**
- * Cores do protótipo (docs/blh-prototipo-v3.html), num lugar só.
- * As telas usam estes nomes em vez de repetir o código da cor, então um ajuste de
- * identidade visual é feito aqui e vale para o app inteiro.
- */
+/** Cores do protótipo, num lugar só para valerem no app inteiro. */
 export const cores = {
   creme: '#f9f5e9',
   cremeEscuro: '#f4e6ca',
@@ -13,30 +9,27 @@ export const cores = {
   tintaSuave: '#7a6a58', // texto secundário
   borda: 'rgba(93,80,65,0.12)',
   branco: '#ffffff',
-  campo: 'rgba(255,255,255,0.7)', // fundo dos campos (levemente transparente, como no protótipo)
+  campo: 'rgba(255,255,255,0.7)', // fundo dos campos
   cartao: 'rgba(255,255,255,0.72)',
-  // Cores de apoio do BLH (avisos, ícones e selos)
+  // Cores de apoio
   azul: '#bddae6',
   lilas: '#d2c8e8',
   menta: '#cde5d4',
   mentaTexto: '#1d4a35',
   erroFundo: '#fbe4e6',
-  // Ajustes de acessibilidade (WCAG 2.1), com contraste calculado sobre o fundo creme:
-  bordaCampo: '#948574', // contorno de campos e chips: 3,3:1 (mínimo 3:1 para componentes)
-  foco: '#8a3547', // borda do campo em que a pessoa está digitando: 7,2:1
-  erro: '#b3261e', // erro e ações destrutivas, separado do vinho das ações principais: 6:1
-  rosaClaro: '#f6d6da', // início do degradê do cartão de destaque (texto escuro legível por cima)
+  // Acessibilidade (WCAG 2.1), contraste sobre o fundo creme:
+  bordaCampo: '#948574', // contorno de campos: 3,3:1 (mínimo 3:1)
+  foco: '#8a3547', // campo em foco: 7,2:1
+  erro: '#b3261e', // erros e ações destrutivas: 6:1
+  rosaClaro: '#f6d6da',
 } as const;
 
 export const raio = { grande: 26, medio: 20, pequeno: 16 } as const;
 
 /**
- * Cores de SITUAÇÃO, pelo significado (padrão visual que a pessoa reconhece sem ler):
- * verde = deu certo/liberado · âmbar = aguardando/precisa de atenção · vermelho = problema/bloqueado
- * azul = marcado/em andamento · cinza = inativo/encerrado · neutro = sem significado de situação.
- * O rosa e o vinho ficam só para a MARCA (botões, destaque), para o vermelho significar problema.
- * Tons pastel do protótipo, com texto escuro do mesmo tom: contraste de 6,5:1 a 8,1:1 (mínimo 4,5:1).
- * O selo sempre tem TEXTO, além da cor: a informação não depende só da cor (daltonismo).
+ * Cores de situação pelo significado: verde (liberado), âmbar (aguardando), vermelho (problema),
+ * azul (agendado), cinza (inativo) e neutro. Rosa e vinho ficam só para a marca.
+ * Contraste do texto de 6,5:1 a 8,1:1, e o selo sempre tem texto além da cor.
  */
 export const selos = {
   verde: { fundo: '#d8ecdd', texto: '#1d4a35' },
