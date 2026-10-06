@@ -10,20 +10,8 @@ import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { agendarColeta, buscarColeta, criarVisita } from '../services/coletas';
 import { buscarDoadora } from '../services/doadoras';
-import { Coleta, LocalColeta, NOME_PERIODO, POSTOS, Periodo, Posto, TipoColeta } from '../tipos';
+import { Coleta, LOCAIS_COLETA, LocalColeta, MAXIMO_FRASCOS, NOME_PERIODO, PERIODOS, POSTOS, Periodo, Posto, TIPOS_COLETA, TipoColeta } from '../tipos';
 
-const PERIODOS = [
-  { valor: 'manha', rotulo: 'Manhã' },
-  { valor: 'tarde', rotulo: 'Tarde' },
-] as const;
-const TIPOS = [
-  { valor: 'entrega_kit', rotulo: 'Entrega de kit' },
-  { valor: 'coleta_leite', rotulo: 'Coleta de leite' },
-] as const;
-const LOCAIS = [
-  { valor: 'domiciliar', rotulo: 'Em casa' },
-  { valor: 'posto', rotulo: 'No posto' },
-] as const;
 
 /** Dia, período e observações, comuns às duas telas. */
 function useDataEPeriodo(periodoInicial: Periodo | null) {
@@ -127,8 +115,8 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
     <Tela rodape={<Botao titulo="Confirmar agendamento" aoPressionar={salvar} carregando={salvando} />}>
       <Mensagem tipo="info" texto={`${doadora.nome}\n${endereco}`} />
       {erro && <Mensagem texto={erro} />}
-      <Opcoes<TipoColeta> rotulo="Tipo de visita" opcoes={TIPOS} valor={tipo} aoMudar={(v) => v && setTipo(v)} obrigatorio />
-      <Opcoes<LocalColeta> rotulo="Onde" opcoes={LOCAIS} valor={local} aoMudar={(v) => v && setLocal(v)} obrigatorio />
+      <Opcoes<TipoColeta> rotulo="Tipo de visita" opcoes={TIPOS_COLETA} valor={tipo} aoMudar={(v) => v && setTipo(v)} obrigatorio />
+      <Opcoes<LocalColeta> rotulo="Onde" opcoes={LOCAIS_COLETA} valor={local} aoMudar={(v) => v && setLocal(v)} obrigatorio />
       {local === 'posto' && (
         <Opcoes<Posto>
           rotulo="Posto"
@@ -142,7 +130,7 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
           obrigatorio
         />
       )}
-      {tipo === 'coleta_leite' && <Contador rotulo="Frascos" valor={frascos} minimo={1} maximo={12} aoMudar={setFrascos} />}
+      {tipo === 'coleta_leite' && <Contador rotulo="Frascos" valor={frascos} minimo={1} maximo={MAXIMO_FRASCOS} aoMudar={setFrascos} />}
       <EscolherDia dias={null} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
       <Opcoes<Periodo> rotulo="Período" opcoes={PERIODOS} valor={campos.periodo} aoMudar={(p) => campos.setPeriodo(p)} erro={campos.erros.periodo} obrigatorio />
       <Mensagem

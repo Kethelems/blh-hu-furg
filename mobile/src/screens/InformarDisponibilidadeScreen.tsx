@@ -10,12 +10,8 @@ import { textoOuNulo } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { buscarMinhaRota, informarDisponibilidade } from '../services/coletas';
-import { LocalColeta, POSTOS, Posto } from '../tipos';
+import { LOCAIS_COLETA, LocalColeta, MAXIMO_FRASCOS, POSTOS, Posto } from '../tipos';
 
-const LOCAIS = [
-  { valor: 'domiciliar', rotulo: 'Em casa' },
-  { valor: 'posto', rotulo: 'No posto' },
-] as const;
 
 /**
  * UC04: a doadora informa onde entrega e quantos frascos tem. A data é marcada pela equipe,
@@ -61,7 +57,7 @@ export function InformarDisponibilidadeScreen({ navigation }: PropsTela<'Informa
     <Tela rodape={<Botao titulo="Confirmar disponibilidade" aoPressionar={confirmar} carregando={enviando} />}>
       {erro && <Mensagem texto={erro} />}
 
-      <Opcoes<LocalColeta> rotulo="Como você vai entregar?" opcoes={LOCAIS} valor={local} aoMudar={(v) => v && setLocal(v)} obrigatorio />
+      <Opcoes<LocalColeta> rotulo="Como você vai entregar?" opcoes={LOCAIS_COLETA} valor={local} aoMudar={(v) => v && setLocal(v)} obrigatorio />
 
       {local === 'domiciliar' ? (
         minhaRota?.domiciliar ? (
@@ -99,7 +95,7 @@ export function InformarDisponibilidadeScreen({ navigation }: PropsTela<'Informa
         </>
       )}
 
-      <Contador rotulo="Frascos a doar" dica="A equipe confere o volume exato na coleta" valor={frascos} minimo={1} maximo={12} aoMudar={setFrascos} />
+      <Contador rotulo="Frascos a doar" dica="A equipe confere o volume exato na coleta" valor={frascos} minimo={1} maximo={MAXIMO_FRASCOS} aoMudar={setFrascos} />
 
       <Campo rotulo="Observações (opcional)" value={observacoes} onChangeText={setObservacoes} placeholder="Ex.: prefiro que liguem antes de chegar" multiline maxLength={500} />
 

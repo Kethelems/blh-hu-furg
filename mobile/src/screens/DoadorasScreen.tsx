@@ -1,15 +1,13 @@
-import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { Botao } from '../componentes/Botao';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { ItemLista } from '../componentes/ItemLista';
+import { AbasFiltro, CampoBusca, ListaPaginada, TopoLista } from '../componentes/Lista';
 import { SeloSituacao } from '../componentes/Selo';
-import { useEstiloConteudo } from '../componentes/LayoutWeb';
-import { ErroAoCarregar } from '../componentes/Tela';
-import { mensagemDeErro } from '../hooks';
+import { numeroParaTextoBr } from '../formularios/conversores';
+import { useComEspera, useListaPaginada } from '../hooks';
 import { PropsTela } from '../navegacao';
-import { FiltrosDoadoras, listarDoadoras } from '../services/doadoras';
-import { cores, raio, selos } from '../theme';
+import { listarDoadoras } from '../services/doadoras';
+import { cores } from '../theme';
 import { DoadoraResumo } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 
@@ -30,137 +28,50 @@ const POR_PAGINA = 20;
 
 export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
   const { width: largura } = useWindowDimensions();
-  // No PC, lista mais larga.
-  const posicao = useEstiloConteudo(true);
   // Vindo do painel, abre na aba pedida.
   const [aba, setAba] = useState<(typeof ABAS)[number]>(ABAS.find((a) => a.chave === route.params?.aba) ?? ABAS[0]);
   const [busca, setBusca] = useState('');
-  const [buscaAplicada, setBuscaAplicada] = useState('');
-  const [itens, setItens] = useState<DoadoraResumo[]>([]);
-  const [total, setTotal] = useState(0);
-  const [pagina, setPagina] = useState(1);
-  const [carregando, setCarregando] = useState(true);
-  const [carregandoMais, setCarregandoMais] = useState(false);
-  const [atualizando, setAtualizando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const consultaAtual = useRef(0);
+  const buscaAplicada = useComEspera(busca);
 
-  // Espera 0,4 s sem digitar antes de buscar.
-  useEffect(() => {
-    const espera = setTimeout(() => setBuscaAplicada(busca.trim()), 400);
-    return () => clearTimeout(espera);
-  }, [busca]);
-
-  const carregar = useCallback(
-    async (paginaDesejada: number, modo: 'inicio' | 'mais' | 'atualizar') => {
-      // Respostas de consultas antigas são ignoradas.
-      const numero = ++consultaAtual.current;
-      if (modo === 'inicio') setCarregando(true);
-      if (modo === 'mais') setCarregandoMais(true);
-      if (modo === 'atualizar') setAtualizando(true);
-      setErro(null);
-      try {
-        const filtros: FiltrosDoadoras = { ...aba.filtro, busca: buscaAplicada || undefined, page: paginaDesejada, pageSize: POR_PAGINA };
-        const { itens: novos, meta } = await listarDoadoras(filtros);
-        if (numero !== consultaAtual.current) return;
-        setItens((atuais) => (paginaDesejada === 1 ? novos : [...atuais, ...novos]));
-        setTotal(meta.total);
-        setPagina(paginaDesejada);
-      } catch (e) {
-        if (numero === consultaAtual.current) setErro(mensagemDeErro(e));
-      } finally {
-        if (numero === consultaAtual.current) {
-          setCarregando(false);
-          setCarregandoMais(false);
-          setAtualizando(false);
-        }
-      }
-    },
+  const buscar = useCallback(
+    (page: number) => listarDoadoras({ ...aba.filtro, busca: buscaAplicada || undefined, page, pageSize: POR_PAGINA }),
     [aba, buscaAplicada],
   );
-
-  // Recarrega ao trocar filtros e ao voltar do detalhe.
-  useFocusEffect(
-    useCallback(() => {
-      void carregar(1, 'inicio');
-    }, [carregar]),
-  );
-
-  const temMais = itens.length < total;
+  const lista = useListaPaginada(buscar);
   // Tela larga (RNF01): a lista vira tabela.
   const tabela = largura >= 760;
 
   return (
     <View style={estilos.tela}>
-      <View style={[estilos.topo, posicao]}>
-        <TextInput
-          style={estilos.busca}
-          value={busca}
-          onChangeText={setBusca}
-          placeholder="Buscar por nome, bairro ou CPF..."
-          placeholderTextColor={cores.tintaSuave}
-          accessibilityLabel="Buscar doadora"
-          returnKeyType="search"
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={estilos.abas}>
-          {ABAS.map((a) => (
-            <Pressable
-              key={a.chave}
-              onPress={() => setAba(a)}
-              hitSlop={4} // área de toque de 48 px
-              // A aba ativa ganha borda e negrito (no protótipo não dava para distinguir).
-              style={[estilos.aba, { backgroundColor: selos[a.cor].fundo }, a.chave === aba.chave && estilos.abaAtiva]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: a.chave === aba.chave }}
-            >
-              <Text style={[estilos.textoAba, { color: selos[a.cor].texto }, a.chave === aba.chave && estilos.textoAbaAtiva]}>{a.rotulo}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
+      <TopoLista>
+        <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Buscar por nome, bairro ou CPF..." rotulo="Buscar doadora" />
+        <AbasFiltro abas={ABAS} ativa={aba} aoMudar={setAba} />
+      </TopoLista>
 
-      {carregando && itens.length === 0 ? (
-        <ActivityIndicator style={estilos.centro} size="large" color={cores.rosaForte} />
-      ) : erro && itens.length === 0 ? (
-        <ErroAoCarregar mensagem={erro} aoTentarDeNovo={() => carregar(1, 'inicio')} />
-      ) : (
-        <FlatList
-          data={itens}
-          keyExtractor={(d) => String(d.id)}
-          contentContainerStyle={[estilos.lista, posicao]}
-          refreshControl={<RefreshControl refreshing={atualizando} onRefresh={() => carregar(1, 'atualizar')} colors={[cores.rosaForte]} />}
-          onEndReachedThreshold={0.3}
-          onEndReached={() => temMais && !carregandoMais && !carregando && void carregar(pagina + 1, 'mais')}
-          ListHeaderComponent={
-            total > 0 ? (
-              <>
-                <Text style={estilos.contagem}>{total} {total === 1 ? 'doadora' : 'doadoras'}</Text>
-                {tabela && <CabecalhoTabela />}
-              </>
-            ) : null
-          }
-          ListEmptyComponent={<Text style={estilos.vazio}>{buscaAplicada ? `Nenhuma doadora encontrada para "${buscaAplicada}".` : aba.vazio}</Text>}
-          ListFooterComponent={
-            carregandoMais ? <ActivityIndicator color={cores.rosaForte} style={{ margin: 16 }} /> : erro ? <Botao titulo="Tentar carregar mais" variante="secundario" aoPressionar={() => carregar(pagina + 1, 'mais')} /> : null
-          }
-          renderItem={({ item }) => {
-            const abrir = () => navigation.navigate('DoadoraDetalhe', { doadoraId: item.id });
-            return tabela ? <LinhaTabela doadora={item} aoPressionar={abrir} /> : <ItemDoadora doadora={item} aoPressionar={abrir} />;
-          }}
-        />
-      )}
+      <ListaPaginada
+        lista={lista}
+        contagem={(n) => `${n} ${n === 1 ? 'doadora' : 'doadoras'}`}
+        cabecalho={tabela ? <CabecalhoTabela /> : undefined}
+        vazio={buscaAplicada ? `Nenhuma doadora encontrada para "${buscaAplicada}".` : aba.vazio}
+        renderItem={(item) => {
+          const abrir = () => navigation.navigate('DoadoraDetalhe', { doadoraId: item.id });
+          return tabela ? <LinhaTabela doadora={item} aoPressionar={abrir} /> : <ItemDoadora doadora={item} aoPressionar={abrir} />;
+        }}
+      />
     </View>
   );
 }
 
+const distancia = (km: number | null) => (km === null ? null : `${numeroParaTextoBr(km)} km`);
+
 function ItemDoadora({ doadora, aoPressionar }: { doadora: DoadoraResumo; aoPressionar: () => void }) {
   const local = [doadora.bairro, doadora.cidade].filter(Boolean).join(' · ') || 'Endereço não informado';
-  const distancia = doadora.distanciaKmBlh !== null ? ` · ${String(doadora.distanciaKmBlh).replace('.', ',')} km` : '';
+  const km = distancia(doadora.distanciaKmBlh);
   return (
     <ItemLista
       icone="person-outline"
       titulo={doadora.nome}
-      descricao={`${local}${distancia}\n${doadora.matricula ? `Matrícula ${doadora.matricula}` : 'Sem matrícula'}`}
+      descricao={`${local}${km ? ` · ${km}` : ''}\n${doadora.matricula ? `Matrícula ${doadora.matricula}` : 'Sem matrícula'}`}
       direita={<SeloSituacao statusCadastro={doadora.statusCadastro} statusAptidao={doadora.statusAptidao} kitEntregue={doadora.kitEntregue} />}
       aoPressionar={aoPressionar}
     />
@@ -199,7 +110,7 @@ function LinhaTabela({ doadora, aoPressionar }: { doadora: DoadoraResumo; aoPres
     >
       <Text style={[estilos.celula, estilos.celulaNome, { flex: COLUNAS[0].flex }]} numberOfLines={1}>{doadora.nome}</Text>
       <Text style={[estilos.celula, { flex: COLUNAS[1].flex }]} numberOfLines={1}>{local}</Text>
-      <Text style={[estilos.celula, { flex: COLUNAS[2].flex }]}>{doadora.distanciaKmBlh !== null ? `${String(doadora.distanciaKmBlh).replace('.', ',')} km` : '—'}</Text>
+      <Text style={[estilos.celula, { flex: COLUNAS[2].flex }]}>{distancia(doadora.distanciaKmBlh) ?? '—'}</Text>
       <Text style={[estilos.celula, { flex: COLUNAS[3].flex }]}>{doadora.matricula ?? '—'}</Text>
       <View style={{ flex: COLUNAS[4].flex }}>
         <SeloSituacao statusCadastro={doadora.statusCadastro} statusAptidao={doadora.statusAptidao} kitEntregue={doadora.kitEntregue} />
@@ -210,21 +121,10 @@ function LinhaTabela({ doadora, aoPressionar }: { doadora: DoadoraResumo; aoPres
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
-  topo: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
   linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: cores.borda, minHeight: 52 },
   cabecalhoTabela: { borderBottomColor: cores.bordaCampo, minHeight: 40, paddingVertical: 8 },
   tituloColuna: { ...rotuloMaiusculo },
   linhaDestacada: { backgroundColor: cores.cremeEscuro },
   celula: { fontFamily: fontes.texto, fontSize: 14, color: cores.tinta },
   celulaNome: { fontFamily: fontes.semiNegrito },
-  busca: { height: 48, backgroundColor: cores.campo, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.bordaCampo, paddingHorizontal: 14, fontFamily: fontes.texto, fontSize: 15, color: cores.tinta },
-  abas: { gap: 8, paddingBottom: 8 },
-  aba: { paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: 'transparent' },
-  abaAtiva: { borderColor: cores.tinta },
-  textoAba: { fontFamily: fontes.medio, fontSize: 14 },
-  textoAbaAtiva: { fontFamily: fontes.negrito },
-  centro: { flex: 1 },
-  lista: { padding: 16, paddingTop: 4, flexGrow: 1 },
-  contagem: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 8 },
-  vazio: { textAlign: 'center', color: cores.tintaSuave, fontFamily: fontes.texto, fontSize: 14, marginTop: 40 },
 });

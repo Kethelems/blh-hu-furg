@@ -4,11 +4,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentProps, ReactNode, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
-import { AcaoCartao, CartaoColeta, SeloColeta, janelaHorario, ondeColeta, quandoColeta } from '../componentes/Coletas';
+import { AcaoCartao, CartaoColeta, SeloColeta, janelaHorario, ondeColeta, quandoColeta, resumoColetasDoadora } from '../componentes/Coletas';
 import { useModoPC } from '../componentes/LayoutWeb';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
-import { agoraNoBlh, hojeIso } from '../formularios/conversores';
+import { agoraNoBlh, dataPorExtenso, hojeIso, somarDias } from '../formularios/conversores';
 import { useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { listarColetas } from '../services/coletas';
@@ -85,12 +85,10 @@ function InicioDoadora({ usuario, doadora, navigation }: { usuario: Usuario; doa
   const coletas = dados?.itens;
 
   const apta = doadora.statusAptidao === 'apta';
-  const kitRecebido = coletas?.some((c) => c.tipo === 'entrega_kit' && c.statusColeta === 'realizada') ?? false;
-  // A mais próxima primeiro; pedido sem data por último.
-  const proxima = coletas
-    ?.filter((c) => c.statusColeta === 'solicitada' || c.statusColeta === 'agendada')
-    .sort((a, b) => (a.dataAgendada ?? '9999').localeCompare(b.dataAgendada ?? '9999'))[0];
-  const leiteEmAberto = coletas?.some((c) => c.tipo === 'coleta_leite' && (c.statusColeta === 'solicitada' || c.statusColeta === 'agendada')) ?? false;
+  const resumo = coletas ? resumoColetasDoadora(coletas) : null;
+  const kitRecebido = resumo?.kitRecebido ?? false;
+  const leiteEmAberto = resumo?.leiteEmAberto ?? false;
+  const proxima = resumo?.abertas[0];
 
   // Situação com cor pelo significado e ícone, para não depender só da cor.
   const visualApta = { tom: 'verde', icone: 'checkmark-circle' } as const;
@@ -191,7 +189,7 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
       listarColetas({ statusColeta: 'solicitada', page: 1, pageSize: 1 }),
       listarColetas({ statusColeta: 'realizada', tipo: 'coleta_leite', resultadoLaboratorio: 'aguardando', page: 1, pageSize: 1 }),
       listarColetas({ dataInicio: hoje, dataFim: hoje, page: 1, pageSize: 100 }),
-      listarColetas({ statusColeta: 'agendada', dataInicio: amanha(hoje), page: 1, pageSize: 5 }),
+      listarColetas({ statusColeta: 'agendada', dataInicio: somarDias(hoje, 1), page: 1, pageSize: 5 }),
     ]);
     return {
       ativas: ativas.meta.total,
@@ -208,7 +206,7 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
   const topo = (
     <View style={[estilos.topoPainel, largo && estilos.topoPainelPC]}>
       <View style={{ flex: 1 }}>
-        <Text style={estilos.sobretitulo}>{dataPorExtenso()}</Text>
+        <Text style={estilos.sobretitulo}>{dataPorExtenso(hojeIso())}</Text>
         <Text style={estilos.titulo}>{saudacao()}!</Text>
         {dados && <Text style={estilos.resumo}>{dados.ativas === 1 ? '1 doadora ativa' : `${dados.ativas} doadoras ativas`} no Banco de Leite</Text>}
       </View>
@@ -341,22 +339,6 @@ function Vazio({ icone, texto }: { icone: NomeIcone; texto: string }) {
       <Text style={estilos.vazio}>{texto}</Text>
     </View>
   );
-}
-
-const DIAS_SEMANA = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
-const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-
-/** Ex.: "Terça-feira, 6 de outubro". */
-function dataPorExtenso(): string {
-  const data = new Date(`${hojeIso()}T00:00:00Z`);
-  return `${DIAS_SEMANA[data.getUTCDay()]}, ${data.getUTCDate()} de ${MESES[data.getUTCMonth()]}`;
-}
-
-/** O dia seguinte, "AAAA-MM-DD". */
-function amanha(hoje: string): string {
-  const data = new Date(`${hoje}T00:00:00Z`);
-  data.setUTCDate(data.getUTCDate() + 1);
-  return data.toISOString().slice(0, 10);
 }
 
 const estilos = StyleSheet.create({

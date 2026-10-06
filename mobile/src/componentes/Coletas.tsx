@@ -1,13 +1,31 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { dataCurta, proximosDias } from '../formularios/conversores';
+import { MESES, dataCurta, diaDaSemana, diaDaSemanaCurto, diaMes, proximosDias, somarDias, volumeMl } from '../formularios/conversores';
 import { CorSelo, cores, raio, selos } from '../theme';
 import { Coleta, NOME_PERIODO, NOME_STATUS_COLETA, NOME_TIPO_COLETA, StatusColeta } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 import { Selo } from './Selo';
 
 const COR_STATUS: Record<StatusColeta, CorSelo> = { solicitada: 'ambar', agendada: 'azul', realizada: 'verde', cancelada: 'cinza' };
+
+const EM_ABERTO: readonly StatusColeta[] = ['solicitada', 'agendada'];
+
+/**
+ * Situação das coletas da doadora, usada na Home e em Minhas coletas: kit recebido, coleta de
+ * leite em aberto, coletas abertas (a mais próxima primeiro) e histórico.
+ */
+export function resumoColetasDoadora(coletas: Coleta[]) {
+  const abertas = coletas
+    .filter((c) => EM_ABERTO.includes(c.statusColeta))
+    .sort((a, b) => (a.dataAgendada ?? '9999').localeCompare(b.dataAgendada ?? '9999')); // sem data por último
+  return {
+    kitRecebido: coletas.some((c) => c.tipo === 'entrega_kit' && c.statusColeta === 'realizada'),
+    leiteEmAberto: abertas.some((c) => c.tipo === 'coleta_leite'),
+    abertas,
+    historico: coletas.filter((c) => !EM_ABERTO.includes(c.statusColeta)),
+  };
+}
 
 /** Selo da situação da coleta. */
 export function SeloColeta({ status }: { status: StatusColeta }) {
@@ -62,16 +80,6 @@ export function CartaoHorario({ titulo, dias, horario, detalhe, observacao }: { 
 /** Bairro (em casa) ou nome do posto. */
 export const ondeColeta = (coleta: Coleta) => (coleta.localColeta === 'posto' ? `Posto: ${coleta.nomePosto}` : `Em casa · ${coleta.bairro ?? 'bairro não informado'}`);
 
-/** Cor do bloco da data conforme a situação. */
-const COR_BLOCO: Record<StatusColeta, { backgroundColor: string }> = {
-  solicitada: { backgroundColor: selos.ambar.fundo },
-  agendada: { backgroundColor: selos.azul.fundo },
-  realizada: { backgroundColor: selos.verde.fundo },
-  cancelada: { backgroundColor: selos.cinza.fundo },
-};
-
-const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-
 /** Cartão de coleta do protótipo: data à esquerda, dados e situação. "acoes" são os botões da equipe. */
 export function CartaoColeta({ coleta, paraEquipe, aoPressionar, acoes }: { coleta: Coleta; paraEquipe: boolean; aoPressionar: () => void; acoes?: ReactNode }) {
   const tipo = NOME_TIPO_COLETA[coleta.tipo];
@@ -80,14 +88,13 @@ export function CartaoColeta({ coleta, paraEquipe, aoPressionar, acoes }: { cole
   // Realizada: mostra a data em que aconteceu, que pode diferir da agendada.
   const realizadaEm = coleta.statusColeta === 'realizada' ? (coleta.registro?.dataRealizada ?? null) : null;
   const diaExibido = realizadaEm ?? coleta.dataAgendada;
-  const data = diaExibido ? new Date(`${diaExibido}T00:00:00Z`) : null;
   // A janela de horário só aparece enquanto a coleta não aconteceu.
-  const volume = coleta.registro?.volumeMl != null ? ` · ${String(coleta.registro.volumeMl).replace('.', ',')} ml` : '';
+  const volume = coleta.registro?.volumeMl != null ? ` · ${volumeMl(coleta.registro.volumeMl)}` : '';
   const quando =
     coleta.statusColeta === 'cancelada'
       ? 'Cancelada'
       : realizadaEm
-        ? `${coleta.tipo === 'entrega_kit' ? 'Entregue' : 'Coletada'} em ${dataCurta(realizadaEm).split(' ')[1]}${volume}`
+        ? `${coleta.tipo === 'entrega_kit' ? 'Entregue' : 'Coletada'} em ${diaMes(realizadaEm)}${volume}`
         : (janela ?? 'A equipe vai agendar');
 
   return (
@@ -98,12 +105,13 @@ export function CartaoColeta({ coleta, paraEquipe, aoPressionar, acoes }: { cole
         accessibilityRole="button"
         accessibilityLabel={`${paraEquipe ? `${coleta.doadora.nome}, ` : ''}${tipo}, ${quandoColeta(coleta)}, ${NOME_STATUS_COLETA[coleta.statusColeta]}`}
       >
-        <View style={[estilos.blocoData, COR_BLOCO[coleta.statusColeta]]}>
-          {data ? (
+        {/* Cor do bloco = cor do selo da situação. */}
+        <View style={[estilos.blocoData, { backgroundColor: selos[COR_STATUS[coleta.statusColeta]].fundo }]}>
+          {diaExibido ? (
             <>
-              <Text style={estilos.blocoMes}>{dataCurta(diaExibido!).split(' ')[0]}</Text>
-              <Text style={estilos.blocoDia}>{data.getUTCDate()}</Text>
-              <Text style={estilos.blocoMes}>{MESES_CURTOS[data.getUTCMonth()]}</Text>
+              <Text style={estilos.blocoMes}>{diaDaSemanaCurto(diaExibido)}</Text>
+              <Text style={estilos.blocoDia}>{Number(diaExibido.slice(8, 10))}</Text>
+              <Text style={estilos.blocoMes}>{MESES[Number(diaExibido.slice(5, 7)) - 1].slice(0, 3)}</Text>
             </>
           ) : (
             <Ionicons name="time-outline" size={22} color={cores.tinta} />
@@ -194,32 +202,24 @@ export function AcaoCartao({ titulo, aoPressionar, principal }: { titulo: string
 
 /** Faixa da semana do protótipo; um ponto marca os dias com coleta. */
 export function FaixaDaSemana({ hoje, diasComColeta }: { hoje: string; diasComColeta: Set<string> }) {
-  const base = new Date(`${hoje}T00:00:00Z`);
-  // Segunda-feira desta semana.
-  base.setUTCDate(base.getUTCDate() - ((base.getUTCDay() + 6) % 7));
-  const dias = Array.from({ length: 5 }, (_, i) => {
-    const d = new Date(base);
-    d.setUTCDate(base.getUTCDate() + i);
-    return d.toISOString().slice(0, 10);
-  });
-  const mes = new Date(`${hoje}T00:00:00Z`);
-  const NOMES_MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  // Segunda-feira desta semana e os quatro dias seguintes.
+  const segunda = somarDias(hoje, -((diaDaSemana(hoje) + 6) % 7));
+  const dias = [0, 1, 2, 3, 4].map((i) => somarDias(segunda, i));
 
   return (
     <View style={estilos.faixa}>
       <Text style={estilos.faixaMes}>
-        {NOMES_MESES[mes.getUTCMonth()]} {mes.getUTCFullYear()}
+        {MESES[Number(hoje.slice(5, 7)) - 1]} {hoje.slice(0, 4)}
       </Text>
       <Text style={estilos.faixaTitulo}>Sua agenda</Text>
       <View style={estilos.faixaDias}>
         {dias.map((iso) => {
-          const [semana, diaMes] = dataCurta(iso).split(' ');
           const ehHoje = iso === hoje;
           const temColeta = diasComColeta.has(iso);
           return (
             <View key={iso} style={[estilos.faixaDia, ehHoje && estilos.faixaHoje]} accessibilityLabel={`${dataCurta(iso)}${temColeta ? ', com coleta' : ''}`}>
-              <Text style={[estilos.semana, ehHoje && estilos.textoMarcado]}>{semana}</Text>
-              <Text style={[estilos.diaMes, ehHoje && estilos.textoMarcado]}>{diaMes.split('/')[0]}</Text>
+              <Text style={[estilos.semana, ehHoje && estilos.textoMarcado]}>{diaDaSemanaCurto(iso)}</Text>
+              <Text style={[estilos.diaMes, ehHoje && estilos.textoMarcado]}>{iso.slice(8, 10)}</Text>
               <View style={[estilos.ponto, temColeta && (ehHoje ? estilos.pontoClaro : estilos.pontoCheio)]} />
             </View>
           );
@@ -238,7 +238,6 @@ export function EscolherDia({ dias, valor, aoMudar, erro }: { dias: number[] | n
       <View style={estilos.linha}>
         {opcoes.map((iso) => {
           const marcado = iso === valor;
-          const [semana, diaMes] = dataCurta(iso).split(' ');
           return (
             <Pressable
               key={iso}
@@ -248,8 +247,8 @@ export function EscolherDia({ dias, valor, aoMudar, erro }: { dias: number[] | n
               accessibilityState={{ checked: marcado }}
               accessibilityLabel={dataCurta(iso)}
             >
-              <Text style={[estilos.semana, marcado && estilos.textoMarcado]}>{semana}</Text>
-              <Text style={[estilos.diaMes, marcado && estilos.textoMarcado]}>{diaMes}</Text>
+              <Text style={[estilos.semana, marcado && estilos.textoMarcado]}>{diaDaSemanaCurto(iso)}</Text>
+              <Text style={[estilos.diaMes, marcado && estilos.textoMarcado]}>{diaMes(iso)}</Text>
             </Pressable>
           );
         })}

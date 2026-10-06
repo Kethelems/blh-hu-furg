@@ -12,7 +12,7 @@ import { fontes, rotuloMaiusculo } from '../tipografia';
 
 const LARGURA_MINIMA_PC = 900;
 /** Largura máxima no PC: larga para painel e listas, estreita para formulários. */
-export const LARGURA_PC = { larga: 1180, estreita: 900 } as const;
+const LARGURA_PC = { larga: 1180, estreita: 900 } as const;
 
 export function useModoPC(): boolean {
   // Opcional: também é usado por componentes fora da sessão.
@@ -48,7 +48,7 @@ const SECAO_DA_TELA: Record<string, RotaSecao> = {
   RegistrarColeta: 'Coletas',
   CadastrarDoadora: 'CadastrarDoadora',
 };
-export const secaoDaTela = (tela: string | undefined): RotaSecao => (tela && SECAO_DA_TELA[tela]) || 'Doadoras';
+const secaoDaTela = (tela: string | undefined): RotaSecao => (tela && SECAO_DA_TELA[tela]) || 'Doadoras';
 
 /** Barra lateral da equipe no PC. */
 export function BarraLateral({ telaAtual, irPara }: { telaAtual: string | undefined; irPara: (secao: RotaSecao) => void }) {

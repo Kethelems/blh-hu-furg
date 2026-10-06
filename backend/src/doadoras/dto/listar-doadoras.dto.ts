@@ -1,11 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { StatusAptidao, StatusCadastro } from '@prisma/client';
-import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { PaginacaoDto } from '../../common/dto/paginacao.dto';
 import { textoOpcional } from '../../common/validators/transformacoes';
 
 /** Filtros da lista de doadoras. Na URL tudo chega como texto; @Type converte os números. */
-export class ListarDoadorasDto {
+export class ListarDoadorasDto extends PaginacaoDto {
   @ApiPropertyOptional({ description: 'Busca por nome, bairro ou CPF.' })
   @IsOptional()
   @Transform(textoOpcional)
@@ -29,19 +30,4 @@ export class ListarDoadorasDto {
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean({ message: 'Filtro "aguardando kit" inválido. Use true ou false.' })
   aguardandoKit?: boolean;
-
-  @ApiPropertyOptional({ default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'Página inválida.' })
-  @Min(1, { message: 'Página inválida.' })
-  page: number = 1;
-
-  @ApiPropertyOptional({ default: 20, maximum: 100 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'Tamanho de página inválido.' })
-  @Min(1, { message: 'Tamanho de página inválido.' })
-  @Max(100, { message: 'O tamanho de página deve ser no máximo 100.' })
-  pageSize: number = 20;
 }

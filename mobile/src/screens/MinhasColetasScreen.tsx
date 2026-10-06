@@ -1,6 +1,6 @@
 import { StyleSheet, Text } from 'react-native';
 import { Botao } from '../componentes/Botao';
-import { CartaoColeta, FaixaDaSemana } from '../componentes/Coletas';
+import { CartaoColeta, FaixaDaSemana, resumoColetasDoadora } from '../componentes/Coletas';
 import { Mensagem } from '../componentes/Mensagem';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { hojeIso } from '../formularios/conversores';
@@ -11,8 +11,6 @@ import { useSessao } from '../sessao/SessaoContext';
 import { cores } from '../theme';
 import { Coleta } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
-
-const EM_ABERTO = ['solicitada', 'agendada'];
 
 /**
  * Agenda da doadora, como no protótipo. "Tenho leite disponível" só aparece quando ela pode usar
@@ -27,13 +25,8 @@ export function MinhasColetasScreen({ navigation }: PropsTela<'MinhasColetas'>) 
 
   const coletas = dados?.itens ?? [];
   const apta = usuario?.doadora?.statusAptidao === 'apta';
-  const kitRecebido = coletas.some((c) => c.tipo === 'entrega_kit' && c.statusColeta === 'realizada');
-  const coletaEmAberto = coletas.some((c) => c.tipo === 'coleta_leite' && EM_ABERTO.includes(c.statusColeta));
+  const { kitRecebido, leiteEmAberto: coletaEmAberto, abertas: proximas, historico } = resumoColetasDoadora(coletas);
   const podeInformar = apta && kitRecebido && !coletaEmAberto;
-
-  // A mais próxima primeiro; pedido sem data por último.
-  const proximas = coletas.filter((c) => EM_ABERTO.includes(c.statusColeta)).sort((a, b) => (a.dataAgendada ?? '9999').localeCompare(b.dataAgendada ?? '9999'));
-  const historico = coletas.filter((c) => !EM_ABERTO.includes(c.statusColeta));
   const diasComColeta = new Set(proximas.map((c) => c.dataAgendada).filter((d): d is string => d !== null));
   const abrir = (c: Coleta) => navigation.navigate('ColetaDetalhe', { coletaId: c.id });
 

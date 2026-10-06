@@ -73,22 +73,40 @@ export function agoraNoBlh(agora = new Date()): { dataIso: string; hora: number 
 /** Hoje, "AAAA-MM-DD", em Rio Grande. */
 export const hojeIso = (agora = new Date()) => agoraNoBlh(agora).dataIso;
 
-const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+export const DIAS_SEMANA = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
-/** "2026-10-17" para "Sex 17/10". */
-export function dataCurta(iso: string): string {
-  const [, mes, dia] = iso.split('-');
-  return `${DIAS_CURTOS[new Date(`${iso}T00:00:00Z`).getUTCDay()]} ${dia}/${mes}`;
+// As datas "AAAA-MM-DD" não têm hora: as contas usam UTC para não depender do fuso.
+const paraData = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+/** Data somada de n dias, "AAAA-MM-DD". */
+export function somarDias(iso: string, n: number): string {
+  const data = paraData(iso);
+  data.setUTCDate(data.getUTCDate() + n);
+  return data.toISOString().slice(0, 10);
 }
+
+/** Dia da semana: 0 = domingo. */
+export const diaDaSemana = (iso: string) => paraData(iso).getUTCDay();
+
+/** "Sex" */
+export const diaDaSemanaCurto = (iso: string) => DIAS_SEMANA[diaDaSemana(iso)].slice(0, 3);
+
+/** "17/10" */
+export const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/** "Sex 17/10" */
+export const dataCurta = (iso: string) => `${diaDaSemanaCurto(iso)} ${diaMes(iso)}`;
+
+/** "Terça-feira, 6 de outubro" */
+export const dataPorExtenso = (iso: string) => `${DIAS_SEMANA[diaDaSemana(iso)]}, ${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}`;
 
 /** Próximos dias que caem nos dias da semana da rota (null = todos, menos domingo). */
 export function proximosDias(quantidade: number, dias: number[] | null, inicio = hojeIso()): string[] {
   const resultado: string[] = [];
-  const data = new Date(`${inicio}T00:00:00Z`);
-  while (resultado.length < quantidade) {
-    const diaSemana = data.getUTCDay();
-    if (dias ? dias.includes(diaSemana) : diaSemana !== 0) resultado.push(data.toISOString().slice(0, 10));
-    data.setUTCDate(data.getUTCDate() + 1);
+  for (let iso = inicio; resultado.length < quantidade; iso = somarDias(iso, 1)) {
+    const semana = diaDaSemana(iso);
+    if (dias ? dias.includes(semana) : semana !== 0) resultado.push(iso);
   }
   return resultado;
 }
@@ -100,6 +118,9 @@ export function numeroBrParaNumero(texto: string): number | null {
 }
 
 export const numeroParaTextoBr = (valor: number | null) => (valor === null ? '' : String(valor).replace('.', ','));
+
+/** Volume em ml no formato brasileiro ("150,5 ml"); null continua null. */
+export const volumeMl = (valor: number | null) => (valor === null ? null : `${numeroParaTextoBr(valor)} ml`);
 
 /** Campo em branco vira null. */
 export const textoOuNulo = (texto: string) => (texto.trim() === '' ? null : texto.trim());

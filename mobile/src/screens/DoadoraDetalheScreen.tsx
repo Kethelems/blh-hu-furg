@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { GrupoBotoes } from '../componentes/LayoutWeb';
 import { Campo } from '../componentes/Campo';

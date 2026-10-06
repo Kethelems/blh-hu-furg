@@ -1,4 +1,6 @@
+import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PaginacaoDto } from '../../common/dto/paginacao.dto';
 import { Freezer, Gaveta, LocalColeta, Periodo, ResultadoLab, StatusColeta, StatusConformidade, TipoColeta, TipoFrasco } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
@@ -11,6 +13,16 @@ const MAXIMO_VOLUME_ML = 99999.9; // coluna decimal(6,1)
 
 const MENSAGEM_POSTO = `Posto inválido. Use ${CHAVES_POSTOS.join(', ')}.`;
 
+/** Observações opcionais (texto livre de até 500 caracteres), usadas em vários DTOs. */
+const Observacoes = () =>
+  applyDecorators(
+    ApiPropertyOptional({ maxLength: 500 }),
+    IsOptional(),
+    Transform(textoOpcional),
+    IsString({ message: 'Observações inválidas.' }),
+    MaxLength(500, { message: 'As observações devem ter no máximo 500 caracteres.' }),
+  );
+
 /** Local da coleta. O posto só é obrigatório quando o local é "posto". */
 class LocalDaColetaDto {
   @ApiProperty({ enum: LocalColeta, example: 'domiciliar' })
@@ -22,11 +34,7 @@ class LocalDaColetaDto {
   @IsIn(CHAVES_POSTOS, { message: MENSAGEM_POSTO })
   postoSelecionado?: Posto | null;
 
-  @ApiPropertyOptional({ example: 'Prefiro que toquem a campainha duas vezes.' })
-  @IsOptional()
-  @Transform(textoOpcional)
-  @IsString({ message: 'Observações inválidas.' })
-  @MaxLength(500, { message: 'As observações devem ter no máximo 500 caracteres.' })
+  @Observacoes()
   observacoes?: string | null;
 }
 
@@ -76,11 +84,7 @@ export class AgendarColetaDto {
   @IsEnum(Periodo, { message: 'Período inválido. Use manha ou tarde.' })
   periodo!: Periodo;
 
-  @ApiPropertyOptional({ example: 'Levar frascos extras.' })
-  @IsOptional()
-  @Transform(textoOpcional)
-  @IsString({ message: 'Observações inválidas.' })
-  @MaxLength(500, { message: 'As observações devem ter no máximo 500 caracteres.' })
+  @Observacoes()
   observacoes?: string | null;
 }
 
@@ -159,11 +163,7 @@ export class RegistrarColetaDto {
   @Max(MAXIMO_VOLUME_ML, volume('volume descartado').maximo)
   volumeDescartadoMl?: number | null;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Transform(textoOpcional)
-  @IsString({ message: 'Observações inválidas.' })
-  @MaxLength(500, { message: 'As observações devem ter no máximo 500 caracteres.' })
+  @Observacoes()
   observacoes?: string | null;
 }
 
@@ -179,7 +179,7 @@ export class ResultadoLaboratorioDto {
 }
 
 /** Filtros da lista de coletas (UC11). */
-export class ListarColetasDto {
+export class ListarColetasDto extends PaginacaoDto {
   @ApiPropertyOptional({ enum: StatusColeta })
   @IsOptional()
   @IsEnum(StatusColeta, { message: 'Filtro de situação inválido.' })
@@ -218,19 +218,4 @@ export class ListarColetasDto {
   @IsInt({ message: 'Doadora inválida.' })
   @Min(1, { message: 'Doadora inválida.' })
   doadoraId?: number;
-
-  @ApiPropertyOptional({ default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'Página inválida.' })
-  @Min(1, { message: 'Página inválida.' })
-  page: number = 1;
-
-  @ApiPropertyOptional({ default: 20, maximum: 100 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'Tamanho de página inválido.' })
-  @Min(1, { message: 'Tamanho de página inválido.' })
-  @Max(100, { message: 'O tamanho de página deve ser no máximo 100.' })
-  pageSize: number = 20;
 }

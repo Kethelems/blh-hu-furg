@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ErroApi } from './services/api';
+import { ErroApi, MetaPaginacao } from './services/api';
 import { confirmar } from './dialogos';
 
 const MENSAGEM_GENERICA = 'Ocorreu um erro inesperado. Tente novamente.';
@@ -54,3 +54,72 @@ export function useAvisoAoSair(temAlteracoesNaoSalvas: boolean) {
     [navigation, temAlteracoesNaoSalvas],
   );
 }
+
+/** O texto só "chega" depois de alguns instantes sem digitação, para não buscar a cada letra. */
+export function useComEspera(texto: string, ms = 400): string {
+  const [aplicado, setAplicado] = useState(texto.trim());
+  useEffect(() => {
+    const espera = setTimeout(() => setAplicado(texto.trim()), ms);
+    return () => clearTimeout(espera);
+  }, [texto, ms]);
+  return aplicado;
+}
+
+type Modo = 'inicio' | 'mais' | 'atualizar';
+
+/**
+ * Lista paginada da API, com "carregar mais" ao rolar e "puxar para atualizar". Recarrega ao
+ * voltar para a tela e quando "buscar" muda (o chamador usa useCallback com os filtros).
+ * Respostas de consultas antigas são ignoradas, para a troca rápida de filtro não misturar listas.
+ */
+export function useListaPaginada<T>(buscar: (pagina: number) => Promise<{ itens: T[]; meta: MetaPaginacao }>) {
+  const [itens, setItens] = useState<T[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pagina, setPagina] = useState(1);
+  const [modo, setModo] = useState<Modo | null>('inicio');
+  const [erro, setErro] = useState<string | null>(null);
+  const consultaAtual = useRef(0);
+
+  const carregar = useCallback(
+    async (paginaDesejada: number, novoModo: Modo) => {
+      const numero = ++consultaAtual.current;
+      setModo(novoModo);
+      setErro(null);
+      try {
+        const { itens: novos, meta } = await buscar(paginaDesejada);
+        if (numero !== consultaAtual.current) return;
+        setItens((atuais) => (paginaDesejada === 1 ? novos : [...atuais, ...novos]));
+        setTotal(meta.total);
+        setPagina(paginaDesejada);
+      } catch (e) {
+        if (numero === consultaAtual.current) setErro(mensagemDeErro(e));
+      } finally {
+        if (numero === consultaAtual.current) setModo(null);
+      }
+    },
+    [buscar],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void carregar(1, 'inicio');
+    }, [carregar]),
+  );
+
+  const temMais = itens.length < total;
+  return {
+    itens,
+    total,
+    erro,
+    carregando: modo === 'inicio',
+    carregandoMais: modo === 'mais',
+    atualizando: modo === 'atualizar',
+    recarregar: () => void carregar(1, 'inicio'),
+    atualizar: () => void carregar(1, 'atualizar'),
+    carregarMais: () => {
+      if (temMais && modo === null) void carregar(pagina + 1, 'mais');
+    },
+  };
+}
+
+export type ListaPaginada<T> = ReturnType<typeof useListaPaginada<T>>;

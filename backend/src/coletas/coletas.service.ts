@@ -38,22 +38,22 @@ export class ColetasService {
    * (UC10). A coleta nasce como "solicitada", sem data; quem agenda é a equipe (RN01).
    */
   async solicitar(dto: SolicitarColetaDto, doadora: UsuarioAutenticado): Promise<ColetaApi> {
-    const cadastro = await this.buscarDoadora(doadora.id);
+    // As três consultas são independentes e vão juntas; a ordem das verificações define o erro.
+    const [cadastro, kitEntregue, emAberto] = await Promise.all([
+      this.buscarDoadora(doadora.id),
+      this.prisma.coleta.findFirst({ where: { doadoraId: doadora.id, tipo: 'entrega_kit', statusColeta: 'realizada' }, select: { id: true } }),
+      this.prisma.coleta.findFirst({
+        where: { doadoraId: doadora.id, tipo: 'coleta_leite', statusColeta: { in: ['solicitada', 'agendada'] } },
+        select: { id: true },
+      }),
+    ]);
     if (cadastro.statusAptidao !== 'apta') {
       throw new UnprocessableEntityException('Você poderá informar disponibilidade de leite depois que a equipe do BLH validar seus exames.');
     }
-    const kitEntregue = await this.prisma.coleta.findFirst({
-      where: { doadoraId: doadora.id, tipo: 'entrega_kit', statusColeta: 'realizada' },
-      select: { id: true },
-    });
     if (!kitEntregue) {
       throw new UnprocessableEntityException('Você poderá informar disponibilidade de leite depois de receber o kit de coleta.');
     }
     // Um pedido em aberto por vez, para não haver pedidos duplicados.
-    const emAberto = await this.prisma.coleta.findFirst({
-      where: { doadoraId: doadora.id, tipo: 'coleta_leite', statusColeta: { in: ['solicitada', 'agendada'] } },
-      select: { id: true },
-    });
     if (emAberto) {
       throw new ConflictException('Você já tem uma coleta em aberto. Aguarde o agendamento ou fale com a equipe do BLH para alterá-la.');
     }

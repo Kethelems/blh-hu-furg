@@ -7,7 +7,7 @@ import { Mensagem } from '../componentes/Mensagem';
 import { GrupoBotoes } from '../componentes/LayoutWeb';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { confirmar } from '../dialogos';
-import { dataBrParaIso, dataNoFuturo, hojeIso, isoParaDataBr, mascaraData } from '../formularios/conversores';
+import { dataBrParaIso, dataNoFuturo, hojeIso, isoParaDataBr, mascaraData, volumeMl } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { buscarColeta, cancelarColeta, registrarResultado } from '../services/coletas';
@@ -19,7 +19,6 @@ import { fontes, rotuloMaiusculo } from '../tipografia';
 /** Cor do resultado do laboratório. */
 const COR_RESULTADO = { aguardando: 'ambar', aproveitado: 'verde', descartado: 'vermelho' } as const;
 
-const ml = (valor: number | null) => (valor === null ? null : `${String(valor).replace('.', ',')} ml`);
 
 /**
  * Detalhe da coleta. A doadora só vê; a equipe agenda, registra ou cancela conforme a situação e,
@@ -121,13 +120,13 @@ function Registro({ coleta }: { coleta: Coleta }) {
       <Text style={estilos.secao}>{coleta.tipo === 'entrega_kit' ? 'Entrega' : 'Registro da coleta'}</Text>
       <View style={estilos.cartao}>
         <Dado rotulo="Realizada em" valor={r.dataRealizada && isoParaDataBr(r.dataRealizada)} />
-        <Dado rotulo="Volume" valor={ml(r.volumeMl)} />
+        <Dado rotulo="Volume" valor={volumeMl(r.volumeMl)} />
         <Dado rotulo="Frasco" valor={r.numeroFrasco && `${r.numeroFrasco}${r.tipoFrasco ? ` · ${rotuloDe(TIPOS_FRASCO, r.tipoFrasco)}` : ''}`} />
         <Dado rotulo="Nº do atendimento" valor={r.numeroAtendimento} />
         <Dado rotulo="1ª ordenha" valor={r.dataPrimeiraColeta && isoParaDataBr(r.dataPrimeiraColeta)} />
         <Dado rotulo="Armazenamento" valor={[rotuloDe(FREEZERS, r.freezer), rotuloDe(GAVETAS, r.gaveta), r.numeroCaixa && `Caixa ${r.numeroCaixa}`].filter(Boolean).join(' · ')} />
         <Dado rotulo="Conformidade" valor={rotuloDe(CONFORMIDADES, r.statusConformidade)} cor={r.statusConformidade === 'descartado' ? 'vermelho' : 'verde'} />
-        <Dado rotulo="Volume descartado" valor={ml(r.volumeDescartadoMl)} />
+        <Dado rotulo="Volume descartado" valor={volumeMl(r.volumeDescartadoMl)} />
         <Dado rotulo="Pasteurização" valor={r.dataPasteurizacao && isoParaDataBr(r.dataPasteurizacao)} />
         <Dado rotulo="Laboratório" valor={r.resultadoLaboratorio && NOME_RESULTADO_LAB[r.resultadoLaboratorio]} cor={r.resultadoLaboratorio ? COR_RESULTADO[r.resultadoLaboratorio] : undefined} />
         <Dado rotulo="Observações" valor={r.observacoes} />

@@ -226,6 +226,16 @@ export const NOME_STATUS_COLETA: Record<StatusColeta, string> = {
   cancelada: 'Cancelada',
 };
 export const NOME_PERIODO: Record<Periodo, string> = { manha: 'Manhã', tarde: 'Tarde' };
+
+// Opções dos formulários de coleta.
+export const PERIODOS = (['manha', 'tarde'] as const).map((valor) => ({ valor, rotulo: NOME_PERIODO[valor] }));
+export const TIPOS_COLETA = (['entrega_kit', 'coleta_leite'] as const).map((valor) => ({ valor, rotulo: NOME_TIPO_COLETA[valor] }));
+export const LOCAIS_COLETA = [
+  { valor: 'domiciliar', rotulo: 'Em casa' },
+  { valor: 'posto', rotulo: 'No posto' },
+] as const;
+/** Máximo de frascos por coleta (o mesmo limite do backend). */
+export const MAXIMO_FRASCOS = 12;
 export const NOME_RESULTADO_LAB: Record<ResultadoLab, string> = {
   aguardando: 'Aguardando laboratório',
   aproveitado: 'Aproveitado',
