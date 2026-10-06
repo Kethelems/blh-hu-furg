@@ -20,7 +20,7 @@ import { fontes } from '../tipografia';
  * tela. Nada fica guardado no aparelho.
  */
 export function VerDocumentoScreen({ route }: PropsTela<'VerDocumento'>) {
-  const { documento } = route.params;
+  const { documentoId, tipoDocumento } = route.params;
   const [arquivo, setArquivo] = useState<ArquivoBaixado | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [erroAbrir, setErroAbrir] = useState<string | null>(null);
@@ -30,13 +30,13 @@ export function VerDocumentoScreen({ route }: PropsTela<'VerDocumento'>) {
     setErro(null);
     setArquivo(null);
     try {
-      const local = await baixarDocumento(documento.id);
+      const local = await baixarDocumento(documentoId);
       baixado.current = local;
       setArquivo(local);
     } catch (e) {
       setErro(mensagemDeErro(e));
     }
-  }, [documento.id]);
+  }, [documentoId]);
 
   useEffect(() => {
     void baixar();
@@ -61,7 +61,7 @@ export function VerDocumentoScreen({ route }: PropsTela<'VerDocumento'>) {
         setErroAbrir('Este aparelho não tem um aplicativo para abrir PDF.');
         return;
       }
-      await Sharing.shareAsync(arquivo!.uri, { mimeType: 'application/pdf', dialogTitle: NOME_TIPO_DOCUMENTO[documento.tipoDocumento] });
+      await Sharing.shareAsync(arquivo!.uri, { mimeType: 'application/pdf', dialogTitle: NOME_TIPO_DOCUMENTO[tipoDocumento] });
     } catch {
       setErroAbrir('Não foi possível abrir o PDF.');
     }
@@ -69,7 +69,7 @@ export function VerDocumentoScreen({ route }: PropsTela<'VerDocumento'>) {
 
   return (
     <Tela>
-      <Text style={estilos.titulo}>{NOME_TIPO_DOCUMENTO[documento.tipoDocumento]}</Text>
+      <Text style={estilos.titulo}>{NOME_TIPO_DOCUMENTO[tipoDocumento]}</Text>
       {arquivo.ehPdf ? (
         <View style={estilos.pdf}>
           <Text style={estilos.texto}>{naWeb ? 'Este documento é um PDF. Clique abaixo para abrir numa aba nova.' : 'Este documento é um PDF. Toque abaixo para abrir no leitor de PDF do celular.'}</Text>
@@ -77,7 +77,7 @@ export function VerDocumentoScreen({ route }: PropsTela<'VerDocumento'>) {
           <Botao titulo="Abrir PDF" aoPressionar={abrirPdf} />
         </View>
       ) : (
-        <Image source={{ uri: arquivo.uri }} style={estilos.imagem} resizeMode="contain" accessibilityLabel={`Foto: ${NOME_TIPO_DOCUMENTO[documento.tipoDocumento]}`} />
+        <Image source={{ uri: arquivo.uri }} style={estilos.imagem} resizeMode="contain" accessibilityLabel={`Foto: ${NOME_TIPO_DOCUMENTO[tipoDocumento]}`} />
       )}
     </Tela>
   );

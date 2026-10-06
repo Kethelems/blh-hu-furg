@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
+import { GrupoBotoes } from '../componentes/LayoutWeb';
 import { Campo } from '../componentes/Campo';
 import { Mensagem } from '../componentes/Mensagem';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
@@ -18,7 +19,7 @@ import { StatusAptidao, TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
 import { fontes } from '../tipografia';
 import { confirmar } from '../dialogos';
 
-const COR_APTIDAO = { apta: 'menta', pendente: 'creme', nao_apta: 'rosa' } as const;
+const COR_APTIDAO = { apta: 'verde', pendente: 'ambar', nao_apta: 'vermelho' } as const;
 
 const OPCOES_APTIDAO = [
   { valor: 'apta', rotulo: 'Apta' },
@@ -126,7 +127,7 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
       <Text style={estilos.nome}>{doadora.nome}</Text>
       <View style={estilos.selos}>
         {/* Os dois status aparecem separados (nunca misturados num só) */}
-        <Selo texto={`Cadastro: ${TEXTO_CADASTRO[doadora.statusCadastro]}`} cor={inativa ? 'creme' : 'menta'} />
+        <Selo texto={`Cadastro: ${TEXTO_CADASTRO[doadora.statusCadastro]}`} cor={inativa ? 'cinza' : 'verde'} />
         <Selo texto={TEXTO_APTIDAO[doadora.statusAptidao]} cor={COR_APTIDAO[doadora.statusAptidao]} />
       </View>
       {aviso && <Mensagem tipo={aviso.tipo} texto={aviso.texto} />}
@@ -163,7 +164,7 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
       />
       {aptidao === 'apta' && (
         <>
-          {pendentes > 0 && <Mensagem tipo="info" texto={`Atenção: ${pendentes} documento(s) ainda aguardando análise.`} />}
+          {pendentes > 0 && <Mensagem tipo="aviso" texto={`Atenção: ${pendentes} documento(s) ainda aguardando análise.`} />}
           {primeiraAprovacao ? (
             <Campo
               rotulo="Matrícula"
@@ -193,6 +194,20 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
         />
       )}
       <Botao titulo="Confirmar aptidão" aoPressionar={confirmarAptidao} carregando={salvandoAptidao} desabilitado={!aptidao} />
+
+      <Secao titulo="Coletas" />
+      {/* Visita só para doadora apta e com cadastro ativo (o backend confere de novo). */}
+      {doadora.statusAptidao === 'apta' && !inativa ? (
+        <GrupoBotoes>
+          <Botao titulo="Agendar visita (kit ou coleta)" aoPressionar={() => navigation.navigate('NovaVisita', { doadoraId })} />
+          <Botao titulo="Ver coletas desta doadora" variante="secundario" aoPressionar={() => navigation.navigate('Coletas', { doadoraId })} />
+        </GrupoBotoes>
+      ) : (
+        <>
+          <Text style={estilos.texto}>{inativa ? 'Cadastro inativo: reative para agendar visitas.' : 'Visitas são agendadas depois que a doadora é considerada apta.'}</Text>
+          <Botao titulo="Ver coletas desta doadora" variante="secundario" aoPressionar={() => navigation.navigate('Coletas', { doadoraId })} />
+        </>
+      )}
 
       <Secao titulo="Ficha da doadora" />
       <GrupoLista>

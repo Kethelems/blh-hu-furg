@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Directory, File, Paths, UploadType } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { obterToken } from './armazenamento';
@@ -15,11 +16,23 @@ import { obterToken } from './armazenamento';
  * - sessão encerrada (token vencido = 401, ou cadastro inativado = 403 do guard): avisa o app
  *   uma única vez, e o app desloga e mostra o motivo. Nenhuma tela trata isso sozinha.
  */
-// No navegador (PC), a API está no próprio computador: localhost. No emulador Android, 10.0.2.2.
-export const API_URL =
-  Platform.OS === 'web'
-    ? (process.env.EXPO_PUBLIC_API_URL_WEB ?? 'http://localhost:3000')
-    : (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3000');
+export const API_URL = Platform.OS === 'web' ? (process.env.EXPO_PUBLIC_API_URL_WEB ?? 'http://localhost:3000') : urlNoCelular();
+
+/**
+ * Endereço da API no celular ou emulador, nesta ordem:
+ * 1. EXPO_PUBLIC_API_URL, se preenchido (endereço fixo escolhido de propósito, ex.: API publicada);
+ * 2. o IP do computador em que o Expo está rodando, que o próprio Expo informa (hostUri). Assim o
+ *    celular de verdade (Expo Go, mesmo Wi-Fi) e o emulador funcionam sem editar o .env a cada
+ *    rede (dica da Aula 6 da disciplina);
+ * 3. 10.0.2.2, que é "o computador" visto de dentro do emulador Android.
+ * Se o Expo informar "localhost", no Android isso seria o próprio aparelho: usa o 10.0.2.2.
+ */
+function urlNoCelular(): string {
+  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  if (host && host !== 'localhost' && host !== '127.0.0.1') return `http://${host}:3000`;
+  return 'http://10.0.2.2:3000';
+}
 const TEMPO_LIMITE_MS = 15_000;
 
 export const MENSAGEM_SEM_CONEXAO =

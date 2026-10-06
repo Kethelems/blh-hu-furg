@@ -5,6 +5,8 @@ export interface FiltrosDoadoras {
   busca?: string;
   statusCadastro?: StatusCadastro;
   statusAptidao?: StatusAptidao;
+  /** Aptas e ativas, ainda sem entrega de kit registrada. */
+  aguardandoKit?: boolean;
   page: number;
   pageSize: number;
 }

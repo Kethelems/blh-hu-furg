@@ -1,5 +1,5 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Documento, Lactente } from './tipos';
+import { TipoDocumento } from './tipos';
 
 /**
  * Mapa das telas e dos parâmetros de cada uma. Com isso, o TypeScript acusa uma navegação
@@ -7,6 +7,9 @@ import { Documento, Lactente } from './tipos';
  *
  * As telas de edição recebem "doadoraId": a mesma tela serve para a doadora (o próprio id)
  * e para a equipe (id de qualquer doadora). Quem pode o quê o backend confere de novo.
+ *
+ * O parâmetro IDENTIFICA o dado, não o carrega: passa-se o id e a tela busca o resto na API.
+ * Assim a tela nunca mostra uma cópia antiga do dado que veio da tela anterior.
  */
 export type Rotas = {
   // Deslogado
@@ -21,13 +24,28 @@ export type Rotas = {
   EditarDados: { doadoraId: number };
   Saude: { doadoraId: number };
   Bebes: { doadoraId: number };
-  Bebe: { doadoraId: number; lactente?: Lactente };
+  /** Sem lactenteId = adicionar bebê novo. */
+  Bebe: { doadoraId: number; lactenteId?: number };
   Documentos: { doadoraId: number };
-  VerDocumento: { documento: Documento };
+  /** tipoDocumento vai junto só para o título: ele nunca muda depois do envio. */
+  VerDocumento: { documentoId: number; tipoDocumento: TipoDocumento };
+  /** Detalhe de uma coleta: a doadora vê a dela; a equipe vê e age (agendar, registrar...). */
+  ColetaDetalhe: { coletaId: number };
+  // Só doadora
+  MinhasColetas: undefined;
+  InformarDisponibilidade: undefined;
   // Só equipe
-  Doadoras: undefined;
+  /** aba: em qual aba abrir (ex.: atalho "Kits a entregar" do painel). */
+  Doadoras: { aba?: 'analise' | 'kit' } | undefined;
   DoadoraDetalhe: { doadoraId: number };
   CadastrarDoadora: undefined;
+  /** Agenda da equipe. Com doadoraId: só as coletas daquela doadora. aba: em qual aba abrir (ex.: atalho do painel). */
+  Coletas: { doadoraId?: number; aba?: 'agendar' | 'agendadas' | 'laboratorio' } | undefined;
+  /** Agendar ou remarcar uma coleta existente (RN01). */
+  AgendarColeta: { coletaId: number };
+  /** Visita nova agendada pela equipe (ex.: entrega do kit). */
+  NovaVisita: { doadoraId: number };
+  RegistrarColeta: { coletaId: number };
 };
 
 export type PropsTela<Nome extends keyof Rotas> = NativeStackScreenProps<Rotas, Nome>;

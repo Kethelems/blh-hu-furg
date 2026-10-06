@@ -4,7 +4,8 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sty
 import { Botao } from '../componentes/Botao';
 import { ItemLista } from '../componentes/ItemLista';
 import { SeloSituacao } from '../componentes/Selo';
-import { ErroAoCarregar, LARGURA_MAXIMA } from '../componentes/Tela';
+import { useEstiloConteudo } from '../componentes/LayoutWeb';
+import { ErroAoCarregar } from '../componentes/Tela';
 import { mensagemDeErro } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { FiltrosDoadoras, listarDoadoras } from '../services/doadoras';
@@ -14,21 +15,26 @@ import { fontes, rotuloMaiusculo } from '../tipografia';
 
 /**
  * Abas da tela "Doadoras" (protótipo). Cada aba combina os DOIS status, sem misturá-los:
- * "Em análise" = cadastro ativo + aptidão pendente; "Inativas" = cadastro arquivado (qualquer aptidão).
+ * "Em análise" = cadastro ativo + aptidão pendente; "Aguardando kit" = apta sem entrega de kit registrada; "Inativas" = cadastro arquivado (qualquer aptidão).
  */
 const ABAS = [
-  { chave: 'analise', rotulo: 'Em análise', cor: 'creme', filtro: { statusCadastro: 'ativo', statusAptidao: 'pendente' }, vazio: 'Nenhuma doadora aguardando análise.' },
-  { chave: 'aptas', rotulo: 'Aptas', cor: 'menta', filtro: { statusCadastro: 'ativo', statusAptidao: 'apta' }, vazio: 'Nenhuma doadora apta no momento.' },
-  { chave: 'naoAptas', rotulo: 'Não aptas', cor: 'rosa', filtro: { statusCadastro: 'ativo', statusAptidao: 'nao_apta' }, vazio: 'Nenhuma doadora não apta.' },
-  { chave: 'inativas', rotulo: 'Inativas', cor: 'creme', filtro: { statusCadastro: 'arquivado' }, vazio: 'Nenhum cadastro inativo.' },
-  { chave: 'todas', rotulo: 'Todas', cor: 'lilas', filtro: {}, vazio: 'Nenhuma doadora cadastrada ainda.' },
+  { chave: 'analise', rotulo: 'Em análise', cor: 'ambar', filtro: { statusCadastro: 'ativo', statusAptidao: 'pendente' }, vazio: 'Nenhuma doadora aguardando análise.' },
+  // Aptas que ainda não receberam o kit (o backend deriva isso das coletas).
+  { chave: 'kit', rotulo: 'Aguardando kit', cor: 'ambar', filtro: { aguardandoKit: true }, vazio: 'Nenhuma doadora aguardando a entrega do kit.' },
+  { chave: 'aptas', rotulo: 'Aptas', cor: 'verde', filtro: { statusCadastro: 'ativo', statusAptidao: 'apta' }, vazio: 'Nenhuma doadora apta no momento.' },
+  { chave: 'naoAptas', rotulo: 'Não aptas', cor: 'vermelho', filtro: { statusCadastro: 'ativo', statusAptidao: 'nao_apta' }, vazio: 'Nenhuma doadora não apta.' },
+  { chave: 'inativas', rotulo: 'Inativas', cor: 'cinza', filtro: { statusCadastro: 'arquivado' }, vazio: 'Nenhum cadastro inativo.' },
+  { chave: 'todas', rotulo: 'Todas', cor: 'neutro', filtro: {}, vazio: 'Nenhuma doadora cadastrada ainda.' },
 ] as const;
 
 const POR_PAGINA = 20;
 
-export function DoadorasScreen({ navigation }: PropsTela<'Doadoras'>) {
+export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
   const { width: largura } = useWindowDimensions();
-  const [aba, setAba] = useState<(typeof ABAS)[number]>(ABAS[0]);
+  // PC da equipe: lista mais larga, alinhada à esquerda, ao lado da barra lateral.
+  const posicao = useEstiloConteudo(true);
+  // Vindo de um atalho do painel, começa na aba pedida.
+  const [aba, setAba] = useState<(typeof ABAS)[number]>(ABAS.find((a) => a.chave === route.params?.aba) ?? ABAS[0]);
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [itens, setItens] = useState<DoadoraResumo[]>([]);
@@ -87,7 +93,7 @@ export function DoadorasScreen({ navigation }: PropsTela<'Doadoras'>) {
 
   return (
     <View style={estilos.tela}>
-      <View style={estilos.topo}>
+      <View style={[estilos.topo, posicao]}>
         <TextInput
           style={estilos.busca}
           value={busca}
@@ -123,7 +129,7 @@ export function DoadorasScreen({ navigation }: PropsTela<'Doadoras'>) {
         <FlatList
           data={itens}
           keyExtractor={(d) => String(d.id)}
-          contentContainerStyle={estilos.lista}
+          contentContainerStyle={[estilos.lista, posicao]}
           refreshControl={<RefreshControl refreshing={atualizando} onRefresh={() => carregar(1, 'atualizar')} colors={[cores.rosaForte]} />}
           onEndReachedThreshold={0.3}
           onEndReached={() => temMais && !carregandoMais && !carregando && void carregar(pagina + 1, 'mais')}
@@ -157,7 +163,7 @@ function ItemDoadora({ doadora, aoPressionar }: { doadora: DoadoraResumo; aoPres
       icone="person-outline"
       titulo={doadora.nome}
       descricao={`${local}${distancia}\n${doadora.matricula ? `Matrícula ${doadora.matricula}` : 'Sem matrícula'}`}
-      direita={<SeloSituacao statusCadastro={doadora.statusCadastro} statusAptidao={doadora.statusAptidao} />}
+      direita={<SeloSituacao statusCadastro={doadora.statusCadastro} statusAptidao={doadora.statusAptidao} kitEntregue={doadora.kitEntregue} />}
       aoPressionar={aoPressionar}
     />
   );
@@ -198,7 +204,7 @@ function LinhaTabela({ doadora, aoPressionar }: { doadora: DoadoraResumo; aoPres
       <Text style={[estilos.celula, { flex: COLUNAS[2].flex }]}>{doadora.distanciaKmBlh !== null ? `${String(doadora.distanciaKmBlh).replace('.', ',')} km` : '—'}</Text>
       <Text style={[estilos.celula, { flex: COLUNAS[3].flex }]}>{doadora.matricula ?? '—'}</Text>
       <View style={{ flex: COLUNAS[4].flex }}>
-        <SeloSituacao statusCadastro={doadora.statusCadastro} statusAptidao={doadora.statusAptidao} />
+        <SeloSituacao statusCadastro={doadora.statusCadastro} statusAptidao={doadora.statusAptidao} kitEntregue={doadora.kitEntregue} />
       </View>
     </Pressable>
   );
@@ -206,7 +212,7 @@ function LinhaTabela({ doadora, aoPressionar }: { doadora: DoadoraResumo; aoPres
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
-  topo: { paddingHorizontal: 16, paddingTop: 12, gap: 10, width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center' },
+  topo: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
   linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: cores.borda, minHeight: 52 },
   cabecalhoTabela: { borderBottomColor: cores.bordaCampo, minHeight: 40, paddingVertical: 8 },
   tituloColuna: { ...rotuloMaiusculo },
@@ -220,7 +226,7 @@ const estilos = StyleSheet.create({
   textoAba: { fontFamily: fontes.medio, fontSize: 14 },
   textoAbaAtiva: { fontFamily: fontes.negrito },
   centro: { flex: 1 },
-  lista: { padding: 16, paddingTop: 4, flexGrow: 1, width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center' },
+  lista: { padding: 16, paddingTop: 4, flexGrow: 1 },
   contagem: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 8 },
   vazio: { textAlign: 'center', color: cores.tintaSuave, fontFamily: fontes.texto, fontSize: 14, marginTop: 40 },
 });

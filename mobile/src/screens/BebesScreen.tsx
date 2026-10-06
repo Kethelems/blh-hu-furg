@@ -33,7 +33,7 @@ export function BebesScreen({ navigation, route }: PropsTela<'Bebes'>) {
               icone="happy-outline"
               titulo={bebe.nome ?? 'Bebê (sem nome informado)'}
               descricao={bebe.dataNascimento ? `Nascimento: ${isoParaDataBr(bebe.dataNascimento)}` : 'Data de nascimento não informada'}
-              aoPressionar={() => navigation.navigate('Bebe', { doadoraId, lactente: bebe })}
+              aoPressionar={() => navigation.navigate('Bebe', { doadoraId, lactenteId: bebe.id })}
               ultimo={i === bebes.length - 1}
             />
           ))}

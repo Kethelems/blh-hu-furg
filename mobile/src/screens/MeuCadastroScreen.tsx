@@ -1,7 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Botao } from '../componentes/Botao';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Mensagem } from '../componentes/Mensagem';
 import { SeloSituacao } from '../componentes/Selo';
@@ -97,16 +96,25 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
       )}
 
       {erroInativar && <Mensagem texto={erroInativar} />}
-      <View style={estilos.acoes}>
-        <Botao
-          titulo="Sair da conta"
-          variante="secundario"
-          carregando={saindo}
-          aoPressionar={async () => {
-            setSaindo(true);
-            await encerrar();
-          }}
+      {/* Sair fica aqui (e não na Home): é uma ação rara, então não ocupa o lugar mais visível do app.
+          Grupo separado dos dados, para não ser tocado sem querer junto com "editar". */}
+      <GrupoLista>
+        <ItemLista
+          icone="log-out-outline"
+          titulo={saindo ? 'Saindo…' : 'Sair da conta'}
+          descricao="Você pode entrar de novo quando quiser"
+          aoPressionar={
+            saindo
+              ? undefined
+              : async () => {
+                  setSaindo(true);
+                  await encerrar();
+                }
+          }
+          ultimo
         />
+      </GrupoLista>
+      <View style={estilos.acoes}>
         {/* Link discreto, como no protótipo; a confirmação explica o que acontece antes de inativar. */}
         <Pressable onPress={confirmarInativacao} disabled={inativando} style={estilos.inativar} accessibilityRole="button">
           {inativando ? <ActivityIndicator color={cores.erro} /> : <Text style={estilos.textoInativar}>Não quero mais ser doadora</Text>}

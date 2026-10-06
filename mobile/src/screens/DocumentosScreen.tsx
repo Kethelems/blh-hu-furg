@@ -62,8 +62,8 @@ export function DocumentosScreen({ navigation, route }: PropsTela<'Documentos'>)
                 icone={ICONE_TIPO[documento.tipoDocumento]}
                 titulo={NOME_TIPO_DOCUMENTO[documento.tipoDocumento]}
                 descricao={`Enviado em ${momentoParaDataBr(documento.dataEnvio)} · ${Platform.OS === 'web' ? 'clique' : 'toque'} para ver`}
-                direita={documento.statusAnalise === 'analisado' ? <Selo texto="Analisado" cor="menta" /> : <Selo texto="Aguardando análise" cor="creme" />}
-                aoPressionar={() => navigation.navigate('VerDocumento', { documento })}
+                direita={documento.statusAnalise === 'analisado' ? <Selo texto="Analisado" cor="verde" /> : <Selo texto="Aguardando análise" cor="ambar" />}
+                aoPressionar={() => navigation.navigate('VerDocumento', { documentoId: documento.id, tipoDocumento: documento.tipoDocumento })}
                 // Para a equipe, a divisória fica abaixo do botão de análise (o botão é do mesmo documento).
                 ultimo={ehEquipe || i === documentos.length - 1}
               />

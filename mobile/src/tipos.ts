@@ -115,6 +115,8 @@ export interface DoadoraResumo {
   distanciaKmBlh: number | null;
   statusAptidao: StatusAptidao;
   statusCadastro: StatusCadastro;
+  /** Já recebeu o kit de coleta (entrega registrada). Apta sem kit = "Aguardando kit". */
+  kitEntregue: boolean;
 }
 
 export const TIPOS_DOCUMENTO = [
@@ -170,3 +172,96 @@ export const TEXTO_APTIDAO: Record<StatusAptidao, string> = {
   nao_apta: 'Pendências nos exames',
 };
 export const TEXTO_CADASTRO: Record<StatusCadastro, string> = { ativo: 'Ativo', arquivado: 'Inativo' };
+
+// -----------------------------------------------------------------------------
+// Coletas (espelha backend/src/coletas)
+// -----------------------------------------------------------------------------
+
+export type TipoColeta = 'coleta_leite' | 'entrega_kit';
+export type StatusColeta = 'solicitada' | 'agendada' | 'realizada' | 'cancelada';
+export type LocalColeta = 'domiciliar' | 'posto';
+export type Periodo = 'manha' | 'tarde';
+export type Posto = 'blh_hu_furg' | 'he_ufpel' | 'hu_ucpel' | 'hidroviaria';
+export type ResultadoLab = 'aguardando' | 'aproveitado' | 'descartado';
+
+export interface RegistroColeta {
+  id: number;
+  dataRealizada: string | null;
+  dataPrimeiraColeta: string | null;
+  volumeMl: number | null;
+  numeroFrasco: string | null;
+  tipoFrasco: 'plastico' | 'vidro' | null;
+  numeroAtendimento: string | null;
+  freezer: 'freezer1' | null;
+  gaveta: 'gaveta1' | 'gaveta2' | 'gaveta3' | 'gaveta4' | null;
+  numeroCaixa: string | null;
+  statusConformidade: 'conforme' | 'descartado' | null;
+  volumeDescartadoMl: number | null;
+  dataPasteurizacao: string | null;
+  resultadoLaboratorio: ResultadoLab | null;
+  observacoes: string | null;
+}
+
+export interface Coleta {
+  id: number;
+  doadora: { id: number; nome: string; matricula: string | null };
+  tipo: TipoColeta;
+  statusColeta: StatusColeta;
+  localColeta: LocalColeta;
+  postoSelecionado: Posto | null;
+  nomePosto: string | null;
+  endereco: string | null;
+  bairro: string | null;
+  quantidadeFrascos: number | null;
+  dataAgendada: string | null;
+  periodo: Periodo | null;
+  observacoes: string | null;
+  criadoEm: string;
+  /** Regra da rota (RN01), calculada pelo backend: dias da semana (0 = domingo) e período. */
+  rota: { dias: number[] | null; periodo: Periodo | null; descricao: string };
+  registro: RegistroColeta | null;
+}
+
+export const NOME_TIPO_COLETA: Record<TipoColeta, string> = { coleta_leite: 'Coleta de leite', entrega_kit: 'Entrega de kit' };
+export const NOME_STATUS_COLETA: Record<StatusColeta, string> = {
+  solicitada: 'Aguardando agendamento',
+  agendada: 'Agendada',
+  realizada: 'Realizada',
+  cancelada: 'Cancelada',
+};
+export const NOME_PERIODO: Record<Periodo, string> = { manha: 'Manhã', tarde: 'Tarde' };
+export const NOME_RESULTADO_LAB: Record<ResultadoLab, string> = {
+  aguardando: 'Aguardando laboratório',
+  aproveitado: 'Aproveitado',
+  descartado: 'Descartado',
+};
+
+/**
+ * Postos de entrega (mesmas chaves do backend). Horários do protótipo: o app só MOSTRA; quem
+ * confere a RN01 no agendamento é o backend.
+ */
+export const POSTOS: { valor: Posto; rotulo: string; endereco: string; dias: string; horario: string | null; observacao: string }[] = [
+  { valor: 'blh_hu_furg', rotulo: 'BLH HU-FURG', endereco: 'Rua Visconde de Paranaguá, 102, Centro, Rio Grande', dias: 'Combine o dia com a equipe', horario: null, observacao: 'Entrega direta no Banco de Leite.' },
+  { valor: 'he_ufpel', rotulo: 'Hospital Escola UFPel', endereco: 'Rua Professor Dr. Araújo, 358, Centro, Pelotas', dias: 'Todos os dias', horario: '7h às 23h55', observacao: 'Na recepção do hospital. Não precisa agendar horário.' },
+  { valor: 'hu_ucpel', rotulo: 'Hospital da UCPel', endereco: 'Rua Marechal Deodoro, 1123, Centro, Pelotas', dias: 'Todos os dias', horario: '7h às 23h55', observacao: 'Na recepção do hospital. Não precisa agendar horário.' },
+  { valor: 'hidroviaria', rotulo: 'Hidroviária (São José do Norte)', endereco: 'Hidroviária, Rua Riachuelo, Rio Grande', dias: 'Sextas-feiras', horario: '14h30 às 14h55', observacao: 'Horário fixo: a equipe fica lá só nessa janela.' },
+];
+
+// Opções do registro da coleta (UC12), com o rótulo que aparece na tela.
+export const TIPOS_FRASCO = [
+  { valor: 'vidro', rotulo: 'Vidro' },
+  { valor: 'plastico', rotulo: 'Plástico' },
+] as const;
+export const FREEZERS = [{ valor: 'freezer1', rotulo: 'Freezer 1' }] as const;
+export const GAVETAS = [
+  { valor: 'gaveta1', rotulo: 'Gaveta 1' },
+  { valor: 'gaveta2', rotulo: 'Gaveta 2' },
+  { valor: 'gaveta3', rotulo: 'Gaveta 3' },
+  { valor: 'gaveta4', rotulo: 'Gaveta 4' },
+] as const;
+export const CONFORMIDADES = [
+  { valor: 'conforme', rotulo: 'Conforme' },
+  { valor: 'descartado', rotulo: 'Descartado' },
+] as const;
+/** Rótulo de uma opção pelo valor gravado (ex.: "gaveta2" → "Gaveta 2"). */
+export const rotuloDe = (opcoes: readonly { valor: string; rotulo: string }[], valor: string | null) => opcoes.find((o) => o.valor === valor)?.rotulo ?? null;

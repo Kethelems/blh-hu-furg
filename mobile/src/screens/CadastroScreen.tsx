@@ -41,6 +41,9 @@ const ETAPAS = ['Você', 'Moradia', 'Saúde', 'Bebê', 'Documentos'] as const;
 const ETAPA_BEBE = 3;
 const ETAPA_DOCUMENTOS = 4;
 
+/** Um bebê da etapa Bebê: a chave identifica o bebê na lista (key e erros), mesmo se outro for removido. */
+type BebeNaLista = { chave: number; valores: EstadoBebe };
+
 /**
  * Autocadastro da doadora (UC01/UC02/UC03), em etapas como no protótipo: Você, Moradia, Saúde,
  * Bebê e Documentos.
@@ -97,10 +100,13 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
   const [senha, setSenha] = useState({ senha: '', confirmacao: '' });
   const [moradia, setMoradia] = useState(moradiaVazia);
   const [saude, setSaude] = useState(saudeVazia);
-  const [bebes, setBebes] = useState<EstadoBebe[]>([bebeVazio()]);
+  // Cada bebê tem uma "chave" própria, que não muda. A posição na lista não serve para
+  // identificar: ao remover o 2º bebê, o 3º viraria o 2º e herdaria os erros dele.
+  const proximaChave = useRef(1);
+  const [bebes, setBebes] = useState<BebeNaLista[]>([{ chave: 0, valores: bebeVazio() }]);
 
   const [erros, setErros] = useState<Record<string, string | undefined>>({});
-  const [errosBebes, setErrosBebes] = useState<Erros<EstadoBebe>[]>([]);
+  const [errosBebes, setErrosBebes] = useState<Record<number, Erros<EstadoBebe>>>({});
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   // id da doadora depois que a ficha foi gravada (etapa 5 em diante)
@@ -157,9 +163,9 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
     if (indice === 1) encontrados = { ...validarMoradia(moradia) };
     if (indice === 2) encontrados = { ...validarSaude(saude) };
     if (indice === 3) {
-      const porBebe = bebes.map(validarBebe);
+      const porBebe = Object.fromEntries(bebes.map((b) => [b.chave, validarBebe(b.valores)]));
       setErrosBebes(porBebe);
-      if (!porBebe.every(valido)) return false;
+      if (!Object.values(porBebe).every(valido)) return false;
     }
     setErros(encontrados);
     return Object.values(encontrados).every((v) => v === undefined);
@@ -175,7 +181,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
     setErroEnvio(null);
     setEnviando(true);
     try {
-      const bebesPreenchidos = bebes.filter((b) => !bebeEstaVazio(b));
+      const bebesPreenchidos = bebes.map((b) => b.valores).filter((b) => !bebeEstaVazio(b));
       const id = await criarConta({
         ...voceParaApi(voce),
         ...moradiaParaApi(moradia),
@@ -248,25 +254,33 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
       {etapa === 3 && (
         <>
           <Text style={estilos.opcional}>Dados do bebê (ficha de lactente). Você pode completar depois.</Text>
-          {bebes.map((bebe, i) => (
-            <View key={i} style={i > 0 ? estilos.outroBebe : undefined}>
+          {bebes.map(({ chave, valores }, i) => (
+            <View key={chave} style={i > 0 ? estilos.outroBebe : undefined}>
               {bebes.length > 1 && <Secao titulo={`Bebê ${i + 1}`} />}
               <FormBebe
-                valores={bebe}
-                erros={errosBebes[i] ?? {}}
+                valores={valores}
+                erros={errosBebes[chave] ?? {}}
                 alterar={(campo, valor) => {
-                  setBebes((lista) => lista.map((b, j) => (j === i ? { ...b, [campo]: valor } : b)));
-                  setErrosBebes((lista) => lista.map((e, j) => (j === i ? { ...e, [campo]: undefined } : e)));
+                  setBebes((lista) => lista.map((b) => (b.chave === chave ? { ...b, valores: { ...b.valores, [campo]: valor } } : b)));
+                  setErrosBebes((atuais) => ({ ...atuais, [chave]: { ...atuais[chave], [campo]: undefined } }));
                 }}
               />
               {i > 0 && (
-                <Pressable onPress={() => setBebes((lista) => lista.filter((_, j) => j !== i))} accessibilityRole="button">
+                <Pressable onPress={() => setBebes((lista) => lista.filter((b) => b.chave !== chave))} accessibilityRole="button">
                   <Text style={estilos.link}>Remover este bebê</Text>
                 </Pressable>
               )}
             </View>
           ))}
-          <Pressable onPress={() => setBebes((lista) => [...lista, bebeVazio()])} accessibilityRole="button">
+          <Pressable
+            onPress={() => {
+              // A chave é gerada fora do setBebes: a função passada ao set pode rodar mais de uma
+              // vez (modo de desenvolvimento do React) e geraria duas chaves.
+              const chave = proximaChave.current++;
+              setBebes((lista) => [...lista, { chave, valores: bebeVazio() }]);
+            }}
+            accessibilityRole="button"
+          >
             <Text style={estilos.link}>+ Adicionar outro bebê (gemelar)</Text>
           </Pressable>
           <Mensagem

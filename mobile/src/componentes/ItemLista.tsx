@@ -18,7 +18,7 @@ interface Props {
 }
 
 /**
- * Linha de lista do protótipo (.list-row): ícone num quadradinho lilás, título, descrição e
+ * Linha de lista do protótipo (.list-row): ícone num quadradinho rosa, título, descrição e
  * seta ›. É o "item de lista" padrão dos guias do Android e do iPhone.
  * Usa ícones de verdade (Ionicons) no lugar dos emojis do protótipo.
  */
@@ -32,7 +32,7 @@ export function ItemLista({ icone, titulo, descricao, direita, aoPressionar, ult
       accessibilityLabel={descricao ? `${titulo}. ${descricao}` : titulo}
     >
       <View style={estilos.icone}>
-        <Ionicons name={icone} size={18} color={cores.tinta} />
+        <Ionicons name={icone} size={18} color={cores.rosaForte} />
       </View>
       <View style={estilos.textos}>
         <Text style={estilos.titulo}>{titulo}</Text>
@@ -51,7 +51,8 @@ export function GrupoLista({ children }: { children: ReactNode }) {
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 56 },
   divisoria: { borderBottomWidth: 1, borderBottomColor: cores.borda },
-  icone: { width: 38, height: 38, borderRadius: 12, backgroundColor: cores.lilas, alignItems: 'center', justifyContent: 'center' },
+  // Cores da marca (rosa e vinho): o ícone identifica o item, não indica situação. Contraste 5,8:1.
+  icone: { width: 38, height: 38, borderRadius: 12, backgroundColor: cores.rosaClaro, alignItems: 'center', justifyContent: 'center' },
   textos: { flex: 1 },
   titulo: { fontFamily: fontes.semiNegrito, fontSize: 15, color: cores.tinta },
   descricao: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 1 },

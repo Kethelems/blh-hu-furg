@@ -1,6 +1,6 @@
 import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { Fraunces_400Regular, Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
 import { NativeStackHeaderProps, createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
@@ -8,9 +8,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Cabecalho } from './src/componentes/Cabecalho';
+import { BarraLateral, RotaSecao, useModoPC } from './src/componentes/LayoutWeb';
 import { Carregando, ErroAoCarregar } from './src/componentes/Tela';
 import { Rotas } from './src/navegacao';
+import { AgendarColetaScreen, NovaVisitaScreen } from './src/screens/AgendarColetaScreen';
 import { BebeScreen } from './src/screens/BebeScreen';
+import { ColetaDetalheScreen } from './src/screens/ColetaDetalheScreen';
+import { ColetasScreen } from './src/screens/ColetasScreen';
+import { InformarDisponibilidadeScreen } from './src/screens/InformarDisponibilidadeScreen';
+import { MinhasColetasScreen } from './src/screens/MinhasColetasScreen';
+import { RegistrarColetaScreen } from './src/screens/RegistrarColetaScreen';
 import { BebesScreen } from './src/screens/BebesScreen';
 import { BoasVindasScreen } from './src/screens/BoasVindasScreen';
 import { CadastrarDoadoraScreen, CadastroScreen } from './src/screens/CadastroScreen';
@@ -102,6 +109,8 @@ function DoadoraNoNavegador({ aoSair }: { aoSair: () => void }) {
 
 const estilos = StyleSheet.create({
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: cores.creme },
+  layoutPC: { flex: 1, flexDirection: 'row', backgroundColor: cores.creme },
+  flex: { flex: 1 },
   titulo: { fontFamily: fontes.titulo, fontSize: 22, color: cores.tinta },
   texto: { fontFamily: fontes.texto, fontSize: 15, color: cores.tinta, textAlign: 'center', maxWidth: 420, lineHeight: 22 },
   botao: { marginTop: 8, backgroundColor: cores.rosaForte, borderRadius: 999, paddingHorizontal: 28, minHeight: 48, justifyContent: 'center' },
@@ -126,16 +135,28 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
     definirAoEncerrarSessao((motivo) => void encerrar(motivo));
   }, []); // só ao montar: avisoInicial e encerrar não mudam depois disso
 
+  // PC da equipe (RNF01): barra lateral fixa ao lado das telas. A navegação é acessada por uma
+  // referência, porque a barra fica FORA da pilha de telas (ela não é uma tela).
+  const navegacao = useNavigationContainerRef<Rotas>();
+  const [telaAtual, setTelaAtual] = useState<string>();
+  const modoPC = useModoPC();
+  const atualizarTelaAtual = () => setTelaAtual(navegacao.getCurrentRoute()?.name);
+
+  /** Clicar numa seção volta ao início dela (sem acumular telas no "voltar"), como em sistema web. */
+  function irParaSecao(secao: RotaSecao) {
+    if (!navegacao.isReady()) return;
+    navegacao.reset(secao === 'Inicio' ? { index: 0, routes: [{ name: 'Inicio' }] } : { index: 1, routes: [{ name: 'Inicio' }, { name: secao }] });
+  }
+
   // RNF01: no navegador (PC), só a interface da EQUIPE. A da doadora é exclusiva do celular.
   if (NA_WEB && usuario?.perfil === 'doadora') return <DoadoraNoNavegador aoSair={() => void encerrar()} />;
 
-  return (
-    <NavigationContainer theme={tema}>
-      {/*
-        key: ao entrar ou sair, a pilha é recriada do zero (não sobra tela da sessão anterior
-        para o "voltar"). Deslogado começa na boas-vindas, exceto quando a sessão caiu com um
-        aviso (ex.: cadastro inativado): aí abre direto no Login, onde o motivo aparece.
-      */}
+  /*
+    key: ao entrar ou sair, a pilha é recriada do zero (não sobra tela da sessão anterior
+    para o "voltar"). Deslogado começa na boas-vindas, exceto quando a sessão caiu com um
+    aviso (ex.: cadastro inativado): aí abre direto no Login, onde o motivo aparece.
+  */
+  const pilha = (
       <Pilha.Navigator
         key={usuario ? 'logado' : 'deslogado'}
         screenOptions={cabecalho}
@@ -156,20 +177,43 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
             <Pilha.Screen name="EditarDados" component={EditarDadosScreen} options={{ title: 'Dados pessoais e endereço' }} />
             <Pilha.Screen name="Saude" component={SaudeScreen} options={{ title: 'Dados de saúde' }} />
             <Pilha.Screen name="Bebes" component={BebesScreen} options={{ title: 'Bebês' }} />
-            <Pilha.Screen name="Bebe" component={BebeScreen} options={({ route }) => ({ title: route.params.lactente ? 'Editar bebê' : 'Adicionar bebê' })} />
+            <Pilha.Screen name="Bebe" component={BebeScreen} options={({ route }) => ({ title: route.params.lactenteId !== undefined ? 'Editar bebê' : 'Adicionar bebê' })} />
             <Pilha.Screen name="Documentos" component={DocumentosScreen} options={{ title: 'Documentos e exames' }} />
             <Pilha.Screen name="VerDocumento" component={VerDocumentoScreen} options={{ title: 'Documento' }} />
+            <Pilha.Screen name="ColetaDetalhe" component={ColetaDetalheScreen} options={{ title: 'Coleta' }} />
+            {usuario.perfil === 'doadora' && (
+              <>
+                <Pilha.Screen name="MinhasColetas" component={MinhasColetasScreen} options={{ title: 'Minhas coletas' }} />
+                <Pilha.Screen name="InformarDisponibilidade" component={InformarDisponibilidadeScreen} options={{ title: 'Informar disponibilidade' }} />
+              </>
+            )}
             {/* Telas só da equipe: para a doadora, elas nem existem na navegação (e a API também recusaria). */}
             {usuario.perfil === 'equipe' && (
               <>
                 <Pilha.Screen name="Doadoras" component={DoadorasScreen} options={{ title: 'Doadoras' }} />
                 <Pilha.Screen name="DoadoraDetalhe" component={DoadoraDetalheScreen} options={{ title: 'Cadastro da doadora' }} />
                 <Pilha.Screen name="CadastrarDoadora" component={CadastrarDoadoraScreen} options={{ title: 'Cadastrar doadora' }} />
+                <Pilha.Screen name="Coletas" component={ColetasScreen} options={({ route }) => ({ title: route.params?.doadoraId ? 'Coletas da doadora' : 'Agenda de coletas' })} />
+                <Pilha.Screen name="AgendarColeta" component={AgendarColetaScreen} options={{ title: 'Agendar coleta' }} />
+                <Pilha.Screen name="NovaVisita" component={NovaVisitaScreen} options={{ title: 'Agendar visita' }} />
+                <Pilha.Screen name="RegistrarColeta" component={RegistrarColetaScreen} options={{ title: 'Registrar coleta' }} />
               </>
             )}
           </>
         )}
       </Pilha.Navigator>
+  );
+
+  return (
+    <NavigationContainer ref={navegacao} theme={tema} onReady={atualizarTelaAtual} onStateChange={atualizarTelaAtual}>
+      {modoPC && usuario ? (
+        <View style={estilos.layoutPC}>
+          <BarraLateral telaAtual={telaAtual} irPara={irParaSecao} />
+          <View style={estilos.flex}>{pilha}</View>
+        </View>
+      ) : (
+        pilha
+      )}
     </NavigationContainer>
   );
 }

@@ -31,13 +31,19 @@ export const cores = {
 export const raio = { grande: 26, medio: 20, pequeno: 16 } as const;
 
 /**
- * Selos de status, nas cores do protótipo (.b-mint, .b-cream, .b-lilac, .b-rose).
- * O selo sempre tem TEXTO, além da cor: a informação não depende só da cor (acessibilidade).
+ * Cores de SITUAÇÃO, pelo significado (padrão visual que a pessoa reconhece sem ler):
+ * verde = deu certo/liberado · âmbar = aguardando/precisa de atenção · vermelho = problema/bloqueado
+ * azul = marcado/em andamento · cinza = inativo/encerrado · neutro = sem significado de situação.
+ * O rosa e o vinho ficam só para a MARCA (botões, destaque), para o vermelho significar problema.
+ * Tons pastel do protótipo, com texto escuro do mesmo tom: contraste de 6,5:1 a 8,1:1 (mínimo 4,5:1).
+ * O selo sempre tem TEXTO, além da cor: a informação não depende só da cor (daltonismo).
  */
 export const selos = {
-  menta: { fundo: 'rgba(205,229,212,0.7)', texto: '#1d4a35' },
-  creme: { fundo: '#f4e6ca', texto: '#5d5041' }, // texto escuro: o marrom-claro ficava com 4,2:1 (abaixo de 4,5:1)
-  lilas: { fundo: 'rgba(210,200,232,0.6)', texto: '#5d5041' },
-  rosa: { fundo: 'rgba(239,192,197,0.6)', texto: '#8a3547' },
+  verde: { fundo: '#d8ecdd', texto: '#1d4a35' },
+  ambar: { fundo: '#f7e2b3', texto: '#6b4708' },
+  vermelho: { fundo: '#f6d5d2', texto: '#8c1d18' },
+  azul: { fundo: '#d4e6ef', texto: '#1f4a61' },
+  cinza: { fundo: '#e7e2d9', texto: '#544a3e' },
+  neutro: { fundo: '#e4dcf0', texto: '#4a3f5e' },
 } as const;
 export type CorSelo = keyof typeof selos;

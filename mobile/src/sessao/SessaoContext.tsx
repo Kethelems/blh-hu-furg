@@ -51,3 +51,12 @@ export function useSessao(): ValorSessao {
   if (!valor) throw new Error('useSessao precisa estar dentro de <SessaoProvider>.');
   return valor;
 }
+
+/**
+ * Quem está logado, SEM exigir o provider: devolve null fora dele (em vez de dar erro).
+ * Só para componentes visuais usados também fora da sessão (ex.: o botão da tela de erro ao
+ * abrir o app), que precisam saber o perfil apenas para escolher o layout.
+ */
+export function useUsuarioOpcional(): Usuario | null {
+  return useContext(Contexto)?.usuario ?? null;
+}
