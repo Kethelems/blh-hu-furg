@@ -27,3 +27,6 @@ docs/prompts-por-modulo.md
 # Arquivos de referência de grande porte (entregues à banca por outro meio)
 docs/*.pdf
 docs/blh-prototipo-v3.html
+
+# APK gerado para instalar no celular (arquivo grande, não vai para o Git).
+/apk

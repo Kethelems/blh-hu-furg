@@ -5,7 +5,7 @@ import { obterToken } from './armazenamento';
 
 /**
  * Único ponto do app que chama a API. Anexa o token, desembrulha { data } e transforma qualquer
- * falha em ErroApi com mensagem em português (inclusive sem conexão e após 15 s sem resposta).
+ * falha em ErroApi com mensagem em português (inclusive sem conexão e após 60 s sem resposta).
  * Se a sessão cair (401, ou 403 de cadastro inativo), avisa o app, que desloga.
  */
 export const API_URL = Platform.OS === 'web' ? (process.env.EXPO_PUBLIC_API_URL_WEB ?? 'http://localhost:3000') : urlNoCelular();
@@ -21,7 +21,9 @@ function urlNoCelular(): string {
   if (host && host !== 'localhost' && host !== '127.0.0.1') return `http://${host}:3000`;
   return 'http://10.0.2.2:3000';
 }
-const TEMPO_LIMITE_MS = 15_000;
+// 60 s: a API no plano gratuito do Render "dorme" sem uso e leva cerca de 50 s para acordar.
+// Sem internet o erro aparece na hora (o pedido nem sai); a espera só vale para servidor lento.
+const TEMPO_LIMITE_MS = 60_000;
 
 export const MENSAGEM_SEM_CONEXAO =
   'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.';
