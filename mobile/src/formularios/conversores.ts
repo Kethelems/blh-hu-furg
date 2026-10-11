@@ -152,3 +152,12 @@ export function cpfValido(texto: string): boolean {
 }
 
 export const emailValido = (texto: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto.trim());
+
+/**
+ * Volume para leitura: abaixo de 1 litro em ml ("50 ml"), a partir dele em litros com uma casa
+ * (62400 → "62,4 L"). Arredondar 50 ml para "0,1 L" esconderia a diferença entre volumes pequenos.
+ */
+export const litros = (ml: number) => (ml < 1000 ? `${numeroParaTextoBr(Math.round(ml * 10) / 10)} ml` : `${numeroParaTextoBr(Math.round(ml / 100) / 10)} L`);
+
+/** Nome do mês de "AAAA-MM": "2026-10" → "outubro". */
+export const nomeDoMes = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1];

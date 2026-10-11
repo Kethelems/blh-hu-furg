@@ -5,7 +5,7 @@ import { ComponentProps, ReactNode, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { AcaoCartao, CartaoColeta, SeloColeta, janelaHorario, ondeColeta, quandoColeta, resumoColetasDoadora } from '../componentes/Coletas';
-import { useModoPC } from '../componentes/LayoutWeb';
+import { GrupoBotoes, useModoPC } from '../componentes/LayoutWeb';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { ContadorNaoLidas } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
@@ -178,6 +178,7 @@ function InicioDoadora({ usuario, doadora, navigation }: { usuario: Usuario; doa
           />
           <ItemLista icone="calendar-outline" titulo="Minhas coletas" descricao="Agenda e histórico de doações" aoPressionar={() => navigation.navigate('MinhasColetas')} />
           <ItemLista icone="chatbubbles-outline" titulo="Fale com a equipe" descricao="Dúvidas sobre a doação" aoPressionar={() => navigation.navigate('Conversa', { doadoraId: usuario.id })} />
+          <ItemLista icone="trending-up-outline" titulo="Meta do mês" descricao="Quanto o BLH já captou este mês" aoPressionar={() => navigation.navigate('Meta')} />
           <ItemLista icone="book-outline" titulo="Orientações" descricao="Como retirar, guardar e transportar o leite" aoPressionar={() => navigation.navigate('Orientacoes')} />
           <ItemLista icone="person-outline" titulo="Meu cadastro" descricao="Dados pessoais, saúde e bebês" aoPressionar={() => navigation.navigate('MeuCadastro')} />
           <ItemLista icone="document-text-outline" titulo="Documentos e exames" descricao="Carteira de gestante e exames" aoPressionar={() => navigation.navigate('Documentos', { doadoraId: usuario.id })} ultimo />
@@ -225,7 +226,10 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
         <Text style={estilos.titulo}>{saudacao()}!</Text>
         {dados && <Text style={estilos.resumo}>{dados.ativas === 1 ? '1 doadora ativa' : `${dados.ativas} doadoras ativas`} no Banco de Leite</Text>}
       </View>
-      <Botao titulo="+ Cadastrar doadora" aoPressionar={() => navigation.navigate('CadastrarDoadora')} />
+      <GrupoBotoes>
+        <Botao titulo="+ Cadastrar doadora" aoPressionar={() => navigation.navigate('CadastrarDoadora')} />
+        <Botao titulo="Relatórios" variante="secundario" aoPressionar={() => navigation.navigate('Relatorios')} />
+      </GrupoBotoes>
     </View>
   );
 

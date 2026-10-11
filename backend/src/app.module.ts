@@ -12,6 +12,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { RespostaInterceptor } from './common/interceptors/resposta.interceptor';
 import { HealthModule } from './health/health.module';
+import { IndicadoresModule } from './indicadores/indicadores.module';
 import { MensagensModule } from './mensagens/mensagens.module';
 import { NotificacoesModule } from './notificacoes/notificacoes.module';
 import { OrientacoesModule } from './orientacoes/orientacoes.module';
@@ -31,6 +32,7 @@ import { PrismaModule } from './prisma/prisma.module';
     OrientacoesModule,
     NotificacoesModule,
     MensagensModule,
+    IndicadoresModule,
   ],
   providers: [
     // Registrados aqui (e não no main.ts) para receberem injeção de dependência.

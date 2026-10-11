@@ -65,6 +65,14 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 ## Configuração
 
 - RN — `meta_mensal` e `banner_campanha` são registros de configuração atual (singleton por período/estado), sem FK para `doadora`.
+- RN — Indicadores (UC14) e meta (UC19/UC23), decisões da autora em 2026-10-11 com base no TCC e no protótipo:
+  - Período pela data em que a coleta foi realizada (`registro_coleta.data_realizada`), no fuso de Rio Grande. Data inicial depois da final é 400; período sem dados devolve zeros, não erro.
+  - **Atendimentos** = toda visita realizada (coleta de leite + entrega de kit).
+  - **Volume coletado** = soma de `volume_ml` das coletas de leite realizadas. É esse volume que conta para a **meta de captação** (no protótipo, o mesmo número aparece no relatório e na tela da meta).
+  - **Descarte** mostrado separado e somado: na coleta (`volume_descartado_ml`, não conformidade) e no laboratório (frasco com `resultado_laboratorio = descartado`: conta o que sobrou do frasco, sem repetir o que já foi descartado na coleta). Percentual = descarte total / volume coletado.
+  - **Doadoras ativas** = cadastro ativo, no momento da consulta (não depende do período).
+  - `meta_mensal`: uma meta por `mes_referencia` (AAAA-MM), definida e alterada pela equipe; sem meta no mês, os indicadores funcionam e a meta aparece como não definida.
+  - A doadora vê só a meta do mês e o total captado pelo BLH (UC23), nunca dados de outras doadoras. Os demais indicadores são só da equipe.
 
 ## LGPD
 

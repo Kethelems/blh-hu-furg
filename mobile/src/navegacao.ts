@@ -32,6 +32,7 @@ export type Rotas = {
   InformarDisponibilidade: undefined;
   Notificacoes: undefined;
   Orientacoes: undefined;
+  Meta: undefined;
   // Só equipe
   /** aba: em qual aba abrir. */
   Doadoras: { aba?: 'analise' | 'kit' } | undefined;
@@ -44,6 +45,7 @@ export type Rotas = {
   RegistrarColeta: { coletaId: number };
   Mensagens: undefined;
   AvisoGrupo: undefined;
+  Relatorios: undefined;
 };
 
 export type PropsTela<Nome extends keyof Rotas> = NativeStackScreenProps<Rotas, Nome>;

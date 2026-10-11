@@ -36,6 +36,7 @@ export const SECOES = [
   { rota: 'Coletas', rotulo: 'Agenda de coletas', icone: 'calendar-outline' },
   { rota: 'Doadoras', rotulo: 'Doadoras', icone: 'people-outline' },
   { rota: 'Mensagens', rotulo: 'Mensagens', icone: 'chatbubbles-outline' },
+  { rota: 'Relatorios', rotulo: 'Relatórios', icone: 'bar-chart-outline' },
   { rota: 'CadastrarDoadora', rotulo: 'Cadastrar doadora', icone: 'person-add-outline' },
 ] as const satisfies readonly { rota: string; rotulo: string; icone: NomeIcone }[];
 export type RotaSecao = (typeof SECOES)[number]['rota'];
@@ -50,6 +51,7 @@ const SECAO_DA_TELA: Record<string, RotaSecao> = {
   CadastrarDoadora: 'CadastrarDoadora',
   Mensagens: 'Mensagens',
   AvisoGrupo: 'Mensagens',
+  Relatorios: 'Relatorios',
 };
 const secaoDaTela = (tela: string | undefined): RotaSecao => (tela && SECAO_DA_TELA[tela]) || 'Doadoras';
 

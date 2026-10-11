@@ -323,3 +323,39 @@ export interface SecaoOrientacao {
   itens: string[];
   fonte: string;
 }
+
+// --- Indicadores (UC14) e meta (UC19, UC23). Volumes em ml. ---
+
+export interface IndicadoresColetas {
+  dataInicio: string;
+  dataFim: string;
+  atendimentos: number;
+  coletasLeite: number;
+  entregasKit: number;
+  volumeColetadoMl: number;
+  descartadoColetaMl: number;
+  descartadoLaboratorioMl: number;
+  descartadoTotalMl: number;
+  percentualDescartado: number;
+  laboratorio: { aguardando: number; aproveitados: number; descartados: number };
+  porDia: { data: string; volumeMl: number }[];
+  /** bairro null = entrega em posto. */
+  porBairro: { bairro: string | null; atendimentos: number; volumeMl: number }[];
+}
+
+export interface ResumoIndicadores {
+  mes: string;
+  doadorasAtivas: number;
+  atendimentos: number;
+  volumeColetadoMl: number;
+  descartadoTotalMl: number;
+  percentualDescartado: number;
+  meta: { litros: number | null; percentualAtingido: number | null };
+}
+
+export interface MetaAtual {
+  mes: string;
+  litrosMeta: number | null;
+  litrosCaptados: number;
+  percentualAtingido: number | null;
+}

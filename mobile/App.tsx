@@ -20,6 +20,8 @@ import { ConversaScreen } from './src/screens/ConversaScreen';
 import { MensagensScreen } from './src/screens/MensagensScreen';
 import { NotificacoesScreen } from './src/screens/NotificacoesScreen';
 import { OrientacoesScreen } from './src/screens/OrientacoesScreen';
+import { MetaScreen } from './src/screens/MetaScreen';
+import { RelatoriosScreen } from './src/screens/RelatoriosScreen';
 import { InformarDisponibilidadeScreen } from './src/screens/InformarDisponibilidadeScreen';
 import { MinhasColetasScreen } from './src/screens/MinhasColetasScreen';
 import { RegistrarColetaScreen } from './src/screens/RegistrarColetaScreen';
@@ -185,6 +187,7 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
                 <Pilha.Screen name="InformarDisponibilidade" component={InformarDisponibilidadeScreen} options={{ title: 'Informar disponibilidade' }} />
                 <Pilha.Screen name="Notificacoes" component={NotificacoesScreen} options={{ title: 'Notificações' }} />
                 <Pilha.Screen name="Orientacoes" component={OrientacoesScreen} options={{ title: 'Orientações' }} />
+                <Pilha.Screen name="Meta" component={MetaScreen} options={{ title: 'Meta do mês' }} />
               </>
             )}
             {/* Telas da equipe: para a doadora, nem existem. */}
@@ -199,6 +202,7 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
                 <Pilha.Screen name="RegistrarColeta" component={RegistrarColetaScreen} options={{ title: 'Registrar coleta' }} />
                 <Pilha.Screen name="Mensagens" component={MensagensScreen} options={{ title: 'Mensagens' }} />
                 <Pilha.Screen name="AvisoGrupo" component={AvisoGrupoScreen} options={{ title: 'Aviso para um grupo' }} />
+                <Pilha.Screen name="Relatorios" component={RelatoriosScreen} options={{ title: 'Relatórios' }} />
               </>
             )}
           </>

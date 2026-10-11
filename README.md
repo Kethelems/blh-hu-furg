@@ -65,4 +65,4 @@ A interface da **equipe** também roda no navegador do PC (Expo for Web, RNF01),
 - [x] Documentos e aptidão: envio de fotos/PDF, análise pela equipe, definição de aptidão com matrícula e mensagem de motivo
 - [x] Coletas: disponibilidade informada pela doadora, agendamento pela equipe respeitando a rota (bairro + dia + período), entrega de kit, registro da coleta e resultado do laboratório
 - [x] Orientações e comunicação: orientações baseadas nas normas da rBLH, conversa entre doadora e equipe, notificações, aviso para um grupo com modelos prontos e lembretes automáticos de véspera e do dia da coleta
-- [ ] Indicadores
+- [x] Indicadores: relatório por período, bairro e cidade (atendimentos, volume coletado, descarte na coleta e no laboratório, volume por dia e por bairro), meta de captação do mês definida pela equipe e exibida à doadora
