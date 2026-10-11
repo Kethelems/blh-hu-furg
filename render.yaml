@@ -1,0 +1,43 @@
+# Implantação da API no Render (plano gratuito), lida pelo Render como "Blueprint".
+# Os valores marcados com "sync: false" são secretos: são digitados no painel do Render e
+# nunca ficam no GitHub. O banco PostgreSQL fica no Neon (DATABASE_URL).
+services:
+  - type: web
+    name: app-blh-api
+    runtime: node
+    plan: free
+    region: virginia
+    rootDir: backend
+    buildCommand: npm ci && npx prisma generate && npm run build
+    # A cada início: aplica as migrations e garante a conta da equipe (o seed não duplica nem
+    # troca a senha), depois sobe a API.
+    startCommand: npx prisma migrate deploy && npx prisma db seed && node dist/main
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ATRAS_DE_PROXY
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      # Gerado pelo Render: texto aleatório longo que ninguém precisa conhecer.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: EQUIPE_NOME
+        value: Equipe BLH HU-FURG
+      - key: EQUIPE_EMAIL
+        sync: false
+      - key: EQUIPE_SENHA
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        value: 600704407770-rkap696ddjsnl79m28p2hif625cvoc6l.apps.googleusercontent.com
+      - key: BLH_LATITUDE
+        value: "-32.0292698"
+      - key: BLH_LONGITUDE
+        value: "-52.1027608"
+      - key: GEOCODIFICACAO_URL
+        value: https://nominatim.openstreetmap.org/search
+      - key: GEOCODIFICACAO_USER_AGENT
+        value: App-BLH-HU-FURG/0.1

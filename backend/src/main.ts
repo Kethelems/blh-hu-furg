@@ -1,11 +1,16 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { criarValidationPipe } from './common/pipes/validation.pipe';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Hospedada (Render), a API recebe os pedidos por um proxy. Sem isto, todo mundo teria o IP do
+  // proxy e o limite de tentativas de login bloquearia todas as pessoas juntas.
+  if (process.env.ATRAS_DE_PROXY === 'true') app.set('trust proxy', 1);
 
   // O app (Expo) roda em outra origem durante o desenvolvimento.
   app.enableCors();
