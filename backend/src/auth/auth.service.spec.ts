@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { MENSAGEM_CADASTRO_INATIVO } from '../common/guards/jwt-auth.guard';
@@ -6,6 +6,7 @@ import { DoadorasService } from '../doadoras/doadoras.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService, MENSAGEM_CREDENCIAIS_INVALIDAS, MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE } from './auth.service';
 import { CadastroDto } from './dto/cadastro.dto';
+import { GoogleService, MENSAGEM_GOOGLE_INVALIDO } from './google.service';
 
 const jwt = new JwtService({ secret: 'segredo-de-teste-com-mais-de-32-caracteres', signOptions: { expiresIn: '1h' } });
 
@@ -40,6 +41,7 @@ const doadoraNoBanco = {
 describe('AuthService', () => {
   let prisma: ReturnType<typeof criarPrismaFalso>;
   let doadoras: { criar: jest.Mock };
+  let google: { verificar: jest.Mock };
   let service: AuthService;
   let senhaHash: string;
 
@@ -50,7 +52,9 @@ describe('AuthService', () => {
   beforeEach(() => {
     prisma = criarPrismaFalso();
     doadoras = { criar: jest.fn() };
-    service = new AuthService(prisma as unknown as PrismaService, jwt, doadoras as unknown as DoadorasService);
+    // O Google é simulado: a conferência real do token é responsabilidade da biblioteca do Google.
+    google = { verificar: jest.fn().mockResolvedValue({ email: 'maria@email.com', nome: 'Maria da Silva' }) };
+    service = new AuthService(prisma as unknown as PrismaService, jwt, doadoras as unknown as DoadorasService, google as unknown as GoogleService);
   });
 
   describe('cadastrar', () => {
@@ -75,6 +79,64 @@ describe('AuthService', () => {
 
       await expect(service.cadastrar(dadosCadastro)).rejects.toThrow(ConflictException);
       expect(prisma.usuario.findUniqueOrThrow).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cadastrar com conta Google (RF27)', () => {
+    const comGoogle = (dados: Partial<CadastroDto> = {}) => ({ ...dadosCadastro, senha: undefined, googleIdToken: 'token-do-google', ...dados });
+
+    it('e-mail igual ao da conta Google: cria a conta sem senha (senha_hash nula)', async () => {
+      doadoras.criar.mockResolvedValue(1);
+      prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadoraNoBanco);
+
+      const sessao = await service.cadastrar(comGoogle());
+
+      const [ficha, hashRecebido] = doadoras.criar.mock.calls[0];
+      expect(hashRecebido).toBeNull();
+      expect(ficha).not.toHaveProperty('googleIdToken');
+      expect(sessao.token).toEqual(expect.any(String));
+    });
+
+    it('400 com o e-mail de outra pessoa, sem criar nada', async () => {
+      await expect(service.cadastrar(comGoogle({ email: 'outra@email.com' }))).rejects.toBeInstanceOf(BadRequestException);
+      expect(doadoras.criar).not.toHaveBeenCalled();
+    });
+
+    it('token do Google recusado: 401, sem criar nada', async () => {
+      google.verificar.mockRejectedValue(new UnauthorizedException(MENSAGEM_GOOGLE_INVALIDO));
+      await expect(service.cadastrar(comGoogle())).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(doadoras.criar).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('entrarComGoogle (RF27)', () => {
+    it('doadora com cadastro: abre a sessão', async () => {
+      prisma.usuario.findUnique.mockResolvedValue(doadoraNoBanco);
+      const resposta = await service.entrarComGoogle('token');
+      expect(resposta.novoCadastro).toBe(false);
+      expect(await jwt.verifyAsync(resposta.token!)).toMatchObject({ sub: 1, perfil: 'doadora' });
+      expect(prisma.usuario.findUnique.mock.calls[0][0].where).toEqual({ email: 'maria@email.com' });
+    });
+
+    it('e-mail sem cadastro: devolve nome e e-mail para abrir o cadastro, sem token', async () => {
+      prisma.usuario.findUnique.mockResolvedValue(null);
+      expect(await service.entrarComGoogle('token')).toEqual({ novoCadastro: true, nome: 'Maria da Silva', email: 'maria@email.com' });
+    });
+
+    it('403 para a conta da equipe (entra só com senha)', async () => {
+      prisma.usuario.findUnique.mockResolvedValue({ ...doadoraNoBanco, doadora: null, profissionalBlh: { id: 1 } });
+      await expect(service.entrarComGoogle('token')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('403 para cadastro arquivado, como no login com senha', async () => {
+      prisma.usuario.findUnique.mockResolvedValue({ ...doadoraNoBanco, doadora: { ...doadoraNoBanco.doadora, statusCadastro: 'arquivado' } });
+      await expect(service.entrarComGoogle('token')).rejects.toThrow(MENSAGEM_CADASTRO_INATIVO);
+    });
+
+    it('token inválido: 401 e nem consulta o banco', async () => {
+      google.verificar.mockRejectedValue(new UnauthorizedException(MENSAGEM_GOOGLE_INVALIDO));
+      await expect(service.entrarComGoogle('token')).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(prisma.usuario.findUnique).not.toHaveBeenCalled();
     });
   });
 

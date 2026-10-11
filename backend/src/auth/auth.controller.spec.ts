@@ -1,10 +1,11 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import { AppModule } from '../app.module';
 import { criarValidationPipe } from '../common/pipes/validation.pipe';
 import { GeocodificacaoService } from '../doadoras/geocodificacao.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { GoogleService, MENSAGEM_GOOGLE_INVALIDO } from './google.service';
 
 /**
  * Integração: sobe a API (guards, filtro, interceptor e ValidationPipe) numa porta livre e faz
@@ -13,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('Rotas /auth (integração)', () => {
   let app: INestApplication;
   let url: string;
+  const google = { verificar: jest.fn() };
   const prisma = {
     usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
     doadora: { findUnique: jest.fn() },
@@ -56,6 +58,9 @@ describe('Rotas /auth (integração)', () => {
       // Sem chamadas reais ao serviço de mapas durante os testes.
       .overrideProvider(GeocodificacaoService)
       .useValue({ calcularDistanciaKm: jest.fn().mockResolvedValue(null) })
+      // Nem o Google: o token é conferido por um serviço falso.
+      .overrideProvider(GoogleService)
+      .useValue(google)
       .compile();
 
     app = modulo.createNestApplication({ logger: false });
@@ -213,9 +218,30 @@ describe('Rotas /auth (integração)', () => {
     expect((await tentar()).status).toBe(429);
   });
 
-  it('POST /auth/google → 501 com aviso claro (stub, não simula login)', async () => {
-    const resposta = await post('/auth/google', {});
-    expect(resposta.status).toBe(501);
-    expect((await resposta.json()).message).toContain('Google ainda não está disponível');
+  it('POST /auth/google: 400 sem token; 401 com token recusado pelo Google, no formato padrão', async () => {
+    const semToken = await post('/auth/google', {});
+    expect(semToken.status).toBe(400);
+    expect((await semToken.json()).message).toBe('Token do Google ausente. Tente entrar de novo.');
+
+    google.verificar.mockRejectedValueOnce(new UnauthorizedException(MENSAGEM_GOOGLE_INVALIDO));
+    const recusado = await post('/auth/google', { idToken: 'falso' });
+    expect(recusado.status).toBe(401);
+    expect(await recusado.json()).toEqual({ statusCode: 401, error: 'UNAUTHORIZED', message: MENSAGEM_GOOGLE_INVALIDO });
+  });
+
+  it('POST /auth/cadastro com googleIdToken dispensa a senha; sem token, a senha continua obrigatória', async () => {
+    const { senha: _semSenha, ...semSenha } = cadastroValido;
+    const semNada = await post('/auth/cadastro', semSenha);
+    expect(semNada.status).toBe(400);
+    expect((await semNada.json()).message).toContain('Informe uma senha.');
+
+    google.verificar.mockResolvedValue({ email: 'maria@email.com', nome: 'Maria da Silva' });
+    prisma.usuario.findUnique.mockResolvedValue(null); // e-mail livre
+    prisma.doadora.findUnique.mockResolvedValue(null); // CPF livre
+    prisma.usuario.create.mockResolvedValue({ id: 1 });
+    prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadora);
+    const comGoogle = await post('/auth/cadastro', { ...semSenha, googleIdToken: 'token-do-google' });
+    expect(comGoogle.status).toBe(201);
+    expect(prisma.usuario.create.mock.calls.at(-1)[0].data.senhaHash).toBeNull();
   });
 });

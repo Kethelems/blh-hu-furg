@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, NotImplementedException, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
   ApiBadRequestResponse,
@@ -21,9 +21,10 @@ import { RespostaErro } from '../common/dto/resposta-erro.dto';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { AuthService } from './auth.service';
 import { CadastroDto } from './dto/cadastro.dto';
+import { GoogleDto } from './dto/google.dto';
 import { LoginDto } from './dto/login.dto';
 import { PrimeiroAcessoDto } from './dto/primeiro-acesso.dto';
-import { SessaoDto, UsuarioAutenticadoDto } from './dto/sessao.dto';
+import { RespostaGoogleDto, SessaoDto, UsuarioAutenticadoDto } from './dto/sessao.dto';
 import { LimiteTentativasGuard } from './limite-tentativas.guard';
 
 export const UM_MINUTO = 60_000;
@@ -34,7 +35,7 @@ const emData = (modelo: new () => unknown) => ({
 
 /** Rotas de autenticação. As regras ficam no AuthService e nos guards. */
 @ApiTags('Autenticação')
-@ApiExtraModels(SessaoDto, UsuarioAutenticadoDto)
+@ApiExtraModels(SessaoDto, UsuarioAutenticadoDto, RespostaGoogleDto)
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -98,12 +99,17 @@ export class AuthController {
     return this.authService.buscarUsuarioAtual(usuario.id);
   }
 
-  /** RF27: login com Google, ainda não implementado (responde 501). */
   @Public()
   @Post('google')
-  @ApiOperation({ summary: '(Ainda não disponível) Entrar com Google' })
-  @ApiResponse({ status: 501, type: RespostaErro, description: 'Funcionalidade ainda não implementada.' })
-  google(): never {
-    throw new NotImplementedException('O login com Google ainda não está disponível. Entre com e-mail ou CPF e senha.');
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(LimiteTentativasGuard)
+  @Throttle({ default: { limit: 10, ttl: UM_MINUTO, blockDuration: UM_MINUTO } })
+  @ApiOperation({ summary: 'Entrar com Google (RF27). Sem cadastro, devolve nome e e-mail para o app abrir o cadastro.' })
+  @ApiOkResponse({ ...emData(RespostaGoogleDto) })
+  @ApiUnauthorizedResponse({ type: RespostaErro, description: 'Token do Google inválido, vencido ou de outro app.' })
+  @ApiForbiddenResponse({ type: RespostaErro, description: 'Conta da equipe, ou cadastro inativo.' })
+  @ApiResponse({ status: 503, type: RespostaErro, description: 'Login com Google não configurado no servidor.' })
+  google(@Body() dto: GoogleDto) {
+    return this.authService.entrarComGoogle(dto.idToken);
   }
 }

@@ -15,7 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mensagem } from '../componentes/Mensagem';
 import { PropsTela } from '../navegacao';
 import { ErroApi } from '../services/api';
-import { entrar } from '../services/sessao';
+import { GOOGLE_DISPONIVEL, obterTokenGoogle } from '../services/google';
+import { entrar, entrarComGoogle } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { fontes, rotuloMaiusculo } from '../tipografia';
@@ -53,13 +54,15 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [entrandoGoogle, setEntrandoGoogle] = useState(false);
+  const ocupado = enviando || entrandoGoogle;
   const [erro, setErro] = useState<string | null>(aviso ?? null);
   const campoSenha = useRef<TextInput>(null);
   // Indicador de foco (acessibilidade).
   const [focado, setFocado] = useState<'login' | 'senha' | null>(null);
 
   async function enviar() {
-    if (enviando) return; // evita clique duplo
+    if (ocupado) return; // evita clique duplo
 
     // Só confere o preenchimento; o resto é validado pela API.
     if (!emailOuCpf.trim() || !senha) {
@@ -75,6 +78,24 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Ocorreu um erro inesperado. Tente novamente.');
       setEnviando(false);
+    }
+  }
+
+  /** RF27: com cadastro, entra; sem cadastro, abre o cadastro já com nome e e-mail do Google. */
+  async function entrarGoogle() {
+    if (ocupado) return;
+    setErro(null);
+    setEntrandoGoogle(true);
+    try {
+      const idToken = await obterTokenGoogle();
+      if (!idToken) return; // fechou a janela do Google sem escolher conta
+      const resultado = await entrarComGoogle(idToken);
+      if (resultado.novoCadastro) navigation.navigate('Cadastro', { google: { idToken, nome: resultado.nome, email: resultado.email } });
+      else onEntrou(resultado.usuario);
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Ocorreu um erro inesperado. Tente novamente.');
+    } finally {
+      setEntrandoGoogle(false);
     }
   }
 
@@ -143,22 +164,49 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
 
           <Pressable
             onPress={enviar}
-            disabled={enviando}
+            disabled={ocupado}
             style={({ pressed }) => [estilos.botao, (pressed || enviando) && estilos.botaoPressionado]}
             accessibilityRole="button"
-            accessibilityState={{ disabled: enviando, busy: enviando }}
+            accessibilityState={{ disabled: ocupado, busy: enviando }}
           >
             {enviando ? <ActivityIndicator color={cores.branco} /> : <Text style={estilos.textoBotao}>Entrar</Text>}
           </Pressable>
 
+          {/* RF27: só para a doadora (a conta da equipe é compartilhada e usa senha) e só no build do app. */}
+          {perfil === 'doadora' && GOOGLE_DISPONIVEL && (
+            <>
+              <View style={estilos.divisor}>
+                <View style={estilos.linhaDivisor} />
+                <Text style={estilos.textoDivisor}>ou</Text>
+                <View style={estilos.linhaDivisor} />
+              </View>
+              <Pressable
+                onPress={entrarGoogle}
+                disabled={ocupado}
+                style={({ pressed }) => [estilos.botaoGoogle, (pressed || entrandoGoogle) && estilos.botaoPressionado]}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: ocupado, busy: entrandoGoogle }}
+              >
+                {entrandoGoogle ? (
+                  <ActivityIndicator color={cores.tinta} />
+                ) : (
+                  <>
+                    <Ionicons name="logo-google" size={18} color={cores.tinta} />
+                    <Text style={estilos.textoBotaoGoogle}>Entrar com Google</Text>
+                  </>
+                )}
+              </Pressable>
+            </>
+          )}
+
           {perfil === 'doadora' ? (
             <>
-              <Pressable onPress={() => navigation.navigate('Cadastro')} disabled={enviando} accessibilityRole="button" style={estilos.criarCadastro}>
+              <Pressable onPress={() => navigation.navigate('Cadastro')} disabled={ocupado} accessibilityRole="button" style={estilos.criarCadastro}>
                 <Text style={estilos.textoCriar}>
                   Ainda não é doadora cadastrada? <Text style={estilos.link}>Criar cadastro</Text>
                 </Text>
               </Pressable>
-              <Pressable onPress={() => navigation.navigate('PrimeiroAcesso')} disabled={enviando} accessibilityRole="button" style={estilos.primeiroAcesso}>
+              <Pressable onPress={() => navigation.navigate('PrimeiroAcesso')} disabled={ocupado} accessibilityRole="button" style={estilos.primeiroAcesso}>
                 <Text style={estilos.textoCriar}>
                   Já tem cadastro mas nunca acessou o app? <Text style={estilos.link}>Criar senha</Text>
                 </Text>
@@ -232,6 +280,11 @@ const estilos = StyleSheet.create({
     marginTop: 24,
   },
   botaoPressionado: { opacity: 0.75 },
+  divisor: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
+  linhaDivisor: { flex: 1, height: 1, backgroundColor: cores.borda },
+  textoDivisor: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave },
+  botaoGoogle: { height: 50, borderRadius: 999, borderWidth: 1, borderColor: cores.bordaCampo, backgroundColor: cores.branco, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 18 },
+  textoBotaoGoogle: { color: cores.tinta, fontSize: 15, fontFamily: fontes.semiNegrito },
   textoBotao: { color: cores.branco, fontSize: 15, fontFamily: fontes.semiNegrito },
   criarCadastro: { paddingTop: 16, paddingBottom: 6, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
   primeiroAcesso: { paddingVertical: 6, alignItems: 'center', minHeight: 44, justifyContent: 'center' },

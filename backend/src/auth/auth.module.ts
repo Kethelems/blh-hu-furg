@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { DoadorasModule } from '../doadoras/doadoras.module';
 import { AuthController, UM_MINUTO } from './auth.controller';
 import { AuthService } from './auth.service';
+import { GoogleService } from './google.service';
 
 @Module({
   imports: [
@@ -30,6 +31,6 @@ import { AuthService } from './auth.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, GoogleService],
 })
 export class AuthModule {}

@@ -4,3 +4,7 @@ dist/
 web-build/
 .env
 *.log
+
+# Projeto nativo gerado por "npx expo prebuild" a partir do app.json (não é versionado).
+/android
+/ios

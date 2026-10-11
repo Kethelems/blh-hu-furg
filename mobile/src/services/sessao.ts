@@ -17,6 +17,19 @@ export async function entrar(emailOuCpf: string, senha: string): Promise<Usuario
   return sessao.usuario;
 }
 
+/** RF27: resposta do login com Google. Sem cadastro, vêm nome e e-mail para abrir o cadastro. */
+export type ResultadoGoogle = { novoCadastro: false; usuario: Usuario } | { novoCadastro: true; nome: string; email: string };
+
+export async function entrarComGoogle(idToken: string): Promise<ResultadoGoogle> {
+  const resposta = await requisicao<{ novoCadastro: boolean; token?: string; usuario?: Usuario; nome?: string; email?: string }>('/auth/google', {
+    metodo: 'POST',
+    corpo: { idToken },
+  });
+  if (resposta.novoCadastro) return { novoCadastro: true, nome: resposta.nome ?? '', email: resposta.email ?? '' };
+  await salvarToken(resposta.token!);
+  return { novoCadastro: false, usuario: resposta.usuario! };
+}
+
 /** Autocadastro; a API já devolve o token. */
 export async function cadastrar(ficha: Record<string, unknown>): Promise<Usuario> {
   const sessao = await requisicao<Sessao>('/auth/cadastro', { metodo: 'POST', corpo: ficha });

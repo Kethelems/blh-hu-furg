@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -9,9 +9,10 @@ import { somenteDigitos } from '../common/validators/cpf.validator';
 import { DoadorasService } from '../doadoras/doadoras.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CadastroDto } from './dto/cadastro.dto';
+import { GoogleService } from './google.service';
 import { LoginDto } from './dto/login.dto';
 import { PrimeiroAcessoDto } from './dto/primeiro-acesso.dto';
-import { SessaoDto, UsuarioAutenticadoDto } from './dto/sessao.dto';
+import { RespostaGoogleDto, SessaoDto, UsuarioAutenticadoDto } from './dto/sessao.dto';
 
 // Custo do bcrypt (2^10 rodadas): cada tentativa leva ~70 ms, o que dificulta ataques de força bruta.
 export const CUSTO_BCRYPT = 10;
@@ -45,15 +46,25 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly doadoras: DoadorasService,
+    private readonly google: GoogleService,
   ) {}
 
   /**
    * Autocadastro (UC01). A criação da ficha fica no DoadorasService, o mesmo do cadastro pela
-   * equipe; aqui só se gera o hash da senha e se abre a sessão.
+   * equipe; aqui só se gera o hash da senha e se abre a sessão. Com conta Google (RF27), o e-mail
+   * precisa ser o confirmado pelo Google e a conta pode ficar sem senha (senha_hash nula).
    */
   async cadastrar(dto: CadastroDto): Promise<SessaoDto> {
-    const { senha, ...ficha } = dto;
-    const senhaHash = await bcrypt.hash(senha, CUSTO_BCRYPT);
+    const { senha, googleIdToken, ...ficha } = dto;
+
+    if (googleIdToken) {
+      const conta = await this.google.verificar(googleIdToken);
+      // Senão daria para criar conta com o e-mail de outra pessoa usando o próprio Google.
+      if (conta.email !== ficha.email) {
+        throw new BadRequestException(`O e-mail do cadastro precisa ser o da sua conta Google (${conta.email}).`);
+      }
+    }
+    const senhaHash = senha ? await bcrypt.hash(senha, CUSTO_BCRYPT) : null;
 
     const id = await this.doadoras.criar(ficha, senhaHash);
 
@@ -122,6 +133,27 @@ export class AuthService {
 
     const usuario = await this.prisma.usuario.findUniqueOrThrow({ where: { id: doadora.id }, select: selecaoUsuario });
     return this.abrirSessao(usuario);
+  }
+
+  /**
+   * Entrar com Google (RF27). A conta Google é ligada ao cadastro pelo e-mail confirmado pelo
+   * Google. Sem cadastro, devolve nome e e-mail para o app abrir o cadastro já preenchido.
+   */
+  async entrarComGoogle(idToken: string): Promise<RespostaGoogleDto> {
+    const conta = await this.google.verificar(idToken);
+    const usuario = await this.prisma.usuario.findUnique({ where: { email: conta.email }, select: selecaoUsuario });
+
+    if (!usuario) return { novoCadastro: true, nome: conta.nome, email: conta.email };
+
+    // Regra: a conta da equipe é única e compartilhada, entra só com e-mail e senha.
+    if (usuario.profissionalBlh) {
+      throw new ForbiddenException('A conta da equipe entra com e-mail e senha, não com Google.');
+    }
+    // Mesma regra do login com senha: cadastro arquivado não acessa o app.
+    if (usuario.doadora?.statusCadastro === 'arquivado') {
+      throw new ForbiddenException(MENSAGEM_CADASTRO_INATIVO);
+    }
+    return { novoCadastro: false, ...(await this.abrirSessao(usuario)) };
   }
 
   /** Dados do usuário do token, lidos do banco para virem atualizados (matrícula, status). */

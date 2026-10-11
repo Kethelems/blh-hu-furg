@@ -44,3 +44,24 @@ export class SessaoDto {
   @ApiProperty({ type: UsuarioAutenticadoDto })
   usuario!: UsuarioAutenticadoDto;
 }
+
+/**
+ * Resposta do login com Google (RF27). Com cadastro: abre a sessão (token e usuário). Sem
+ * cadastro: devolve nome e e-mail da conta Google para o app abrir o cadastro já preenchido.
+ */
+export class RespostaGoogleDto {
+  @ApiProperty({ description: 'true = esse e-mail ainda não tem cadastro: o app abre o cadastro.' })
+  novoCadastro!: boolean;
+
+  @ApiPropertyOptional({ description: 'Só quando novoCadastro = false.' })
+  token?: string;
+
+  @ApiPropertyOptional({ type: UsuarioAutenticadoDto, description: 'Só quando novoCadastro = false.' })
+  usuario?: UsuarioAutenticadoDto;
+
+  @ApiPropertyOptional({ example: 'Maria da Silva', description: 'Só quando novoCadastro = true.' })
+  nome?: string;
+
+  @ApiPropertyOptional({ example: 'maria@gmail.com', description: 'Só quando novoCadastro = true.' })
+  email?: string;
+}

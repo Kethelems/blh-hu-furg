@@ -10,7 +10,8 @@ export type Rotas = {
   BoasVindas: undefined;
   /** perfil só adapta os textos; quem decide o perfil é a API. */
   Login: { perfil?: 'equipe' } | undefined;
-  Cadastro: undefined;
+  /** google: veio do "Entrar com Google" sem cadastro (RF27); a conta fica sem senha. */
+  Cadastro: { google?: { idToken: string; nome: string; email: string } } | undefined;
   PrimeiroAcesso: undefined;
   // Logado (doadora e equipe)
   Inicio: undefined;

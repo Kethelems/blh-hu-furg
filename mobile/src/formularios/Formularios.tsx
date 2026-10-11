@@ -30,14 +30,16 @@ export function Secao({ titulo }: { titulo: string }) {
 interface PropsVoce extends PropsFormulario<EstadoVoce> {
   /** CPF e nascimento: depois do cadastro, só a equipe altera. */
   identidadeEditavel: boolean;
+  /** Cadastro com Google: o e-mail é o da conta Google e não pode ser trocado. */
+  emailDoGoogle?: boolean;
 }
 
-export function FormVoce({ valores: v, alterar, erros, identidadeEditavel }: PropsVoce) {
+export function FormVoce({ valores: v, alterar, erros, identidadeEditavel, emailDoGoogle }: PropsVoce) {
   return (
     <>
       <Secao titulo="Identificação" />
       <Campo rotulo="Nome completo" obrigatorio value={v.nome} onChangeText={(t) => alterar('nome', t)} erro={erros.nome} autoComplete="name" placeholder="Maria Eduarda Lima" />
-      <Campo rotulo="E-mail" obrigatorio value={v.email} onChangeText={(t) => alterar('email', t)} erro={erros.email} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="maria@email.com" />
+      <Campo rotulo="E-mail" obrigatorio value={v.email} onChangeText={(t) => alterar('email', t)} erro={erros.email} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="maria@email.com" editable={!emailDoGoogle} dica={emailDoGoogle ? 'E-mail da sua conta Google.' : undefined} />
       <LadoALado>
       <Campo
         rotulo="CPF"

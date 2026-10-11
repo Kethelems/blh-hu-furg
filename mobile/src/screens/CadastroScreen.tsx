@@ -49,14 +49,17 @@ type BebeNaLista = { chave: number; valores: EstadoBebe };
  * chamada só, para não sobrar cadastro pela metade. Os documentos vêm na etapa 5 porque o envio
  * precisa da conta já criada.
  */
-export function CadastroScreen(_props: PropsTela<'Cadastro'>) {
+export function CadastroScreen({ route }: PropsTela<'Cadastro'>) {
   const { entrou } = useSessao();
   const usuarioCriado = useRef<Usuario | null>(null);
+  const google = route.params?.google;
   return (
     <AssistenteCadastro
       modo="doadora"
+      google={google}
       criarConta={async (ficha) => {
-        usuarioCriado.current = await cadastrar(ficha);
+        // Com Google, o token vai no lugar da senha (o backend confere o e-mail com o Google).
+        usuarioCriado.current = await cadastrar(google ? { ...ficha, googleIdToken: google.idToken } : ficha);
         return usuarioCriado.current.id;
       }}
       concluir={() => usuarioCriado.current && entrou(usuarioCriado.current)}
@@ -77,17 +80,21 @@ export function CadastrarDoadoraScreen({ navigation }: PropsTela<'CadastrarDoado
 
 interface PropsAssistente {
   modo: 'doadora' | 'equipe';
+  /** Cadastro vindo do "Entrar com Google": nome e e-mail já preenchidos, sem senha. */
+  google?: { nome: string; email: string };
   /** Grava a ficha (etapas 1 a 4) e devolve o id da doadora criada. */
   criarConta: (ficha: Record<string, unknown>) => Promise<number>;
   /** Depois da etapa 5: a doadora entra no app; a equipe abre o cadastro dela. */
   concluir: (doadoraId: number) => void;
 }
 
-function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
+function AssistenteCadastro({ modo, google, criarConta, concluir }: PropsAssistente) {
   const navigation = useNavigation();
-  const comSenha = modo === 'doadora';
+  // Senha só no autocadastro sem Google: a equipe cria depois, e a conta Google não precisa (RF27).
+  const ehDoadora = modo === 'doadora';
+  const comSenha = ehDoadora && !google;
   const [etapa, setEtapa] = useState(0);
-  const [voce, setVoce] = useState(voceVazio);
+  const [voce, setVoce] = useState(() => (google ? { ...voceVazio(), nome: google.nome, email: google.email } : voceVazio()));
   const [senha, setSenha] = useState({ senha: '', confirmacao: '' });
   const [moradia, setMoradia] = useState(moradiaVazia);
   const [saude, setSaude] = useState(saudeVazia);
@@ -115,7 +122,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
       evento.preventDefault();
       void confirmar({
         titulo: 'Seu cadastro já foi criado',
-        mensagem: comSenha
+        mensagem: ehDoadora
           ? 'Você pode enviar os documentos depois, em "Documentos e exames".'
           : 'Os documentos podem ser anexados depois, no detalhe da doadora.',
         confirmar: 'Enviar depois',
@@ -220,7 +227,8 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
 
       {etapa === 0 && (
         <>
-          <FormVoce valores={voce} alterar={alterador(setVoce)} erros={erros} identidadeEditavel />
+          {google && <Mensagem tipo="info" texto="Você está se cadastrando com a sua conta Google: não precisa criar senha. Para entrar depois, use “Entrar com Google”." />}
+          <FormVoce valores={voce} alterar={alterador(setVoce)} erros={erros} identidadeEditavel emailDoGoogle={!!google} />
           {comSenha && (
           <>
           <Secao titulo="Acesso ao app" />
@@ -274,7 +282,7 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
           <Mensagem
             tipo="info"
             texto={
-              comSenha
+              ehDoadora
                 ? 'Ao continuar, seu cadastro é enviado. Na próxima etapa você envia os documentos.'
                 : 'Ao continuar, o cadastro é salvo. Na próxima etapa você anexa os documentos da doadora. Ela cria a própria senha depois, em "Criar senha" na tela de entrar.'
             }
@@ -286,12 +294,12 @@ function AssistenteCadastro({ modo, criarConta, concluir }: PropsAssistente) {
         <>
           <Mensagem
             tipo="sucesso"
-            texto={comSenha ? 'Cadastro enviado! Agora envie fotos dos documentos para a equipe validar sua aptidão.' : 'Cadastro salvo. Anexe os documentos da doadora.'}
+            texto={ehDoadora ? 'Cadastro enviado! Agora envie fotos dos documentos para a equipe validar sua aptidão.' : 'Cadastro salvo. Anexe os documentos da doadora.'}
           />
           <CaixaEnvio doadoraId={doadoraCriada} tipo="carteira_gestante" titulo="Enviar carteira de gestante" descricao="Foto das páginas com os exames do pré-natal" icone="id-card-outline" />
           <CaixaEnvio doadoraId={doadoraCriada} tipo="exame_laboratorial" titulo="Enviar exames laboratoriais" descricao="HIV, sífilis, hepatites, HTLV" icone="flask-outline" />
           <Text style={estilos.opcional}>
-            {comSenha
+            {ehDoadora
               ? 'Não está com os documentos agora? Toque em "Concluir" e envie depois, em "Documentos e exames". A equipe do BLH vai analisar e avisar quando sua aptidão for definida.'
               : 'Os documentos também podem ser anexados depois, no detalhe da doadora.'}
           </Text>

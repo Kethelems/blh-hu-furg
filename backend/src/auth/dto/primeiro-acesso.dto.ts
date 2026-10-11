@@ -17,8 +17,8 @@ export class PrimeiroAcessoDto {
 
   // Mesmas regras de senha do cadastro.
   @ApiProperty({ example: 'senhaSegura123', minLength: 8, maxLength: 72 })
-  @IsString({ message: 'Informe uma senha.' })
-  @MinLength(8, { message: 'A senha deve ter pelo menos 8 caracteres.' })
   @MaxLength(72, { message: 'A senha deve ter no máximo 72 caracteres.' })
+  @MinLength(8, { message: 'A senha deve ter pelo menos 8 caracteres.' })
+  @IsString({ message: 'Informe uma senha.' }) // por último: é o erro mostrado quando falta a senha
   senha!: string;
 }
