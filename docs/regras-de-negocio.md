@@ -27,6 +27,15 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 
 - RN — Quando a doadora é considerada **não apta**, a explicação das pendências é feita via mensagem manual da equipe (UC16 — tabela `mensagem`), não por uma notificação automática. O enum `notificacao.tipo` (`cadastro_aprovado`, lembrete de véspera, lembrete no dia, agradecimento pós-coleta, nova mensagem no chat, entrega de kit, resultado laboratorial, vencimento de exames) não tem — e não deve ganhar — um tipo de "reprovação", porque a explicação precisa de texto livre.
 - RN — `notificacao.enviada_por` é FK opcional para `profissional_blh`: nula em notificações automáticas, preenchida só nas manuais.
+- RN — Detalhamento do módulo de comunicação (decisões da autora em 2026-10-11, com base no TCC):
+  - Mensagens (UC16): cada conversa é de uma doadora. A doadora só lê e escreve na dela (403); a equipe, em qualquer uma, e a mensagem fica sempre ligada à doadora da URL. Mensagem vazia (ou só espaços) é 400. Doadora inexistente é 404.
+  - `mensagem.profissional_blh_id` é obrigatório: quando a doadora escreve, usa a conta única da equipe.
+  - Quando a equipe escreve, a doadora recebe a notificação automática `nova_mensagem`. A mensagem é gravada antes e fora de transação: se a notificação falhar, a mensagem continua salva.
+  - Mensagens de doadoras não geram notificação (a `notificacao` sempre tem uma doadora como destinatária): a equipe vê pelo **contador de não lidas** (`mensagem.lida`). Abrir a conversa marca como lidas só as mensagens do outro lado.
+  - Aviso em grupo (RF18/UC13): notificação `manual` com `enviada_por` preenchido, para as doadoras **ativas e aptas** (todas, ou só quem tem coleta agendada num dia), com filtro opcional de bairro. Grupo sem ninguém é 422.
+  - Modelos de mensagem (RF14) são textos fixos no backend que a equipe edita antes de enviar.
+  - Lembretes (UC13): rotina diária às 7h (horário de Brasília) e também ao ligar a API. Coleta agendada hoje gera `lembrete_dia`; amanhã, `lembrete_vespera`. Só doadoras com cadastro ativo. No máximo um lembrete de cada tipo por doadora por dia (rodar de novo não repete).
+  - Orientações (UC05): conteúdo fixo no backend, sem tabela, baseado nas Normas Técnicas da rBLH/Fiocruz (NT 12.21, 16.21, 17.21, 18.21 e 19.21), com a norma citada em cada seção. Rota pública (sem dado pessoal).
 
 ## Coletas
 
@@ -46,7 +55,7 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 - RN — Uma coleta de leite **em aberto** (solicitada ou agendada) por doadora: um segundo pedido é 409 (evita pedido duplicado; para mudar, ela fala com a equipe).
 - RN — Visitas só são agendadas para doadora **apta** e com cadastro **ativo** (422).
 - RN — Agendar/cancelar/registrar coleta **cancelada** ou **realizada** é 409 (conflito com a situação atual). Data de agendamento no passado é 422.
-- RN — Notificações automáticas da coleta (sem `enviada_por`): `confirmacao` (agendada/remarcada), `cancelamento`, `kit_entregue`, `agradecimento` (coleta de leite registrada) e `resultado_laboratorio` (só quando o resultado muda). Lembretes de véspera e do dia ficam para o módulo de comunicação.
+- RN — Notificações automáticas da coleta (sem `enviada_por`): `confirmacao` (agendada/remarcada), `cancelamento`, `kit_entregue`, `agradecimento` (coleta de leite registrada) e `resultado_laboratorio` (só quando o resultado muda). Lembretes de véspera e do dia: ver "Comunicação e notificações".
 
 ## Logística
 

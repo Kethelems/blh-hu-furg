@@ -64,5 +64,5 @@ A interface da **equipe** também roda no navegador do PC (Expo for Web, RNF01),
 - [x] Versão web da equipe (RNF01): mesma base de código no navegador, layout para telas largas
 - [x] Documentos e aptidão: envio de fotos/PDF, análise pela equipe, definição de aptidão com matrícula e mensagem de motivo
 - [x] Coletas: disponibilidade informada pela doadora, agendamento pela equipe respeitando a rota (bairro + dia + período), entrega de kit, registro da coleta e resultado do laboratório
-- [ ] Orientações e comunicação
+- [x] Orientações e comunicação: orientações baseadas nas normas da rBLH, conversa entre doadora e equipe, notificações, aviso para um grupo com modelos prontos e lembretes automáticos de véspera e do dia da coleta
 - [ ] Indicadores

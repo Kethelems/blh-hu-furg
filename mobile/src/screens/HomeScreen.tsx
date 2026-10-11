@@ -7,11 +7,13 @@ import { Botao } from '../componentes/Botao';
 import { AcaoCartao, CartaoColeta, SeloColeta, janelaHorario, ondeColeta, quandoColeta, resumoColetasDoadora } from '../componentes/Coletas';
 import { useModoPC } from '../componentes/LayoutWeb';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
+import { ContadorNaoLidas } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { agoraNoBlh, dataPorExtenso, hojeIso, somarDias } from '../formularios/conversores';
 import { useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { listarColetas } from '../services/coletas';
+import { contarMensagensNaoLidas, contarNotificacoesNaoLidas } from '../services/comunicacao';
 import { listarDoadoras } from '../services/doadoras';
 import { buscarUsuarioLogado } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
@@ -89,6 +91,8 @@ function InicioDoadora({ usuario, doadora, navigation }: { usuario: Usuario; doa
   const kitRecebido = resumo?.kitRecebido ?? false;
   const leiteEmAberto = resumo?.leiteEmAberto ?? false;
   const proxima = resumo?.abertas[0];
+  // Avisos novos; se falhar, o atalho aparece sem o número.
+  const { dados: notificacoesNovas } = useCarregar(contarNotificacoesNaoLidas);
 
   // Situação com cor pelo significado e ícone, para não depender só da cor.
   const visualApta = { tom: 'verde', icone: 'checkmark-circle' } as const;
@@ -165,7 +169,16 @@ function InicioDoadora({ usuario, doadora, navigation }: { usuario: Usuario; doa
 
       <View style={estilos.atalhos}>
         <GrupoLista>
+          <ItemLista
+            icone="notifications-outline"
+            titulo="Notificações"
+            descricao={notificacoesNovas ? `${notificacoesNovas} ${notificacoesNovas === 1 ? 'nova' : 'novas'}` : 'Avisos da equipe e das suas coletas'}
+            direita={notificacoesNovas ? <ContadorNaoLidas valor={notificacoesNovas} rotulo="notificações novas" /> : undefined}
+            aoPressionar={() => navigation.navigate('Notificacoes')}
+          />
           <ItemLista icone="calendar-outline" titulo="Minhas coletas" descricao="Agenda e histórico de doações" aoPressionar={() => navigation.navigate('MinhasColetas')} />
+          <ItemLista icone="chatbubbles-outline" titulo="Fale com a equipe" descricao="Dúvidas sobre a doação" aoPressionar={() => navigation.navigate('Conversa', { doadoraId: usuario.id })} />
+          <ItemLista icone="book-outline" titulo="Orientações" descricao="Como retirar, guardar e transportar o leite" aoPressionar={() => navigation.navigate('Orientacoes')} />
           <ItemLista icone="person-outline" titulo="Meu cadastro" descricao="Dados pessoais, saúde e bebês" aoPressionar={() => navigation.navigate('MeuCadastro')} />
           <ItemLista icone="document-text-outline" titulo="Documentos e exames" descricao="Carteira de gestante e exames" aoPressionar={() => navigation.navigate('Documentos', { doadoraId: usuario.id })} ultimo />
         </GrupoLista>
@@ -182,7 +195,7 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
   // Pedidos em paralelo. Para os totais basta 1 item: a contagem vem em meta.total.
   const { dados, erro, carregando, recarregar } = useCarregar(async () => {
     const hoje = hojeIso();
-    const [ativas, triagem, kit, pedidos, laboratorio, rota, proximas] = await Promise.all([
+    const [ativas, triagem, kit, pedidos, laboratorio, rota, proximas, mensagens] = await Promise.all([
       listarDoadoras({ statusCadastro: 'ativo', page: 1, pageSize: 1 }),
       listarDoadoras({ statusCadastro: 'ativo', statusAptidao: 'pendente', page: 1, pageSize: 1 }),
       listarDoadoras({ aguardandoKit: true, page: 1, pageSize: 1 }),
@@ -190,6 +203,7 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
       listarColetas({ statusColeta: 'realizada', tipo: 'coleta_leite', resultadoLaboratorio: 'aguardando', page: 1, pageSize: 1 }),
       listarColetas({ dataInicio: hoje, dataFim: hoje, page: 1, pageSize: 100 }),
       listarColetas({ statusColeta: 'agendada', dataInicio: somarDias(hoje, 1), page: 1, pageSize: 5 }),
+      contarMensagensNaoLidas(),
     ]);
     return {
       ativas: ativas.meta.total,
@@ -197,6 +211,7 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
       kit: kit.meta.total,
       pedidos: pedidos.meta.total,
       laboratorio: laboratorio.meta.total,
+      mensagens: mensagens.mensagens,
       // Visitas de hoje, menos as canceladas.
       rotaHoje: rota.itens.filter((c) => c.statusColeta !== 'cancelada'),
       proximas: proximas.itens,
@@ -276,6 +291,7 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
         <Indicador largo={largo} icone="document-text-outline" valor={dados.triagem} rotulo="Cadastros em análise" aoPressionar={() => navigation.navigate('Doadoras', { aba: 'analise' })} />
         <Indicador largo={largo} icone="cube-outline" valor={dados.kit} rotulo="Kits a entregar" aoPressionar={() => navigation.navigate('Doadoras', { aba: 'kit' })} />
         <Indicador largo={largo} icone="flask-outline" valor={dados.laboratorio} rotulo="No laboratório" aoPressionar={() => navigation.navigate('Coletas', { aba: 'laboratorio' })} />
+        <Indicador largo={largo} icone="chatbubbles-outline" valor={dados.mensagens} rotulo="Mensagens não lidas" aoPressionar={() => navigation.navigate('Mensagens')} />
       </View>
 
       {largo ? (
@@ -350,7 +366,8 @@ const estilos = StyleSheet.create({
   indicadores: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 20 },
   indicador: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 16, gap: 6 },
   indicadorPC: { flex: 1, minWidth: 170 },
-  indicadorCelular: { width: '47%', flexGrow: 1 },
+  // Dois por linha; o maxWidth impede que um indicador sozinho na última linha estique.
+  indicadorCelular: { flexBasis: '45%', flexGrow: 1, maxWidth: '50%' },
   indicadorAtivo: { borderColor: cores.rosaMedio, backgroundColor: '#fffdf8' },
   iconeIndicador: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   valorIndicador: { fontFamily: fontes.titulo, fontSize: 30, color: cores.tinta, lineHeight: 34 },

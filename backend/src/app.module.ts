@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
 import { ColetasModule } from './coletas/coletas.module';
@@ -11,17 +12,25 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { RespostaInterceptor } from './common/interceptors/resposta.interceptor';
 import { HealthModule } from './health/health.module';
+import { MensagensModule } from './mensagens/mensagens.module';
+import { NotificacoesModule } from './notificacoes/notificacoes.module';
+import { OrientacoesModule } from './orientacoes/orientacoes.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validarVariaveisDeAmbiente }),
+    // Agendador da rotina diária de lembretes (UC13).
+    ScheduleModule.forRoot(),
     PrismaModule,
     HealthModule,
     AuthModule,
     DoadorasModule,
     DocumentosModule,
     ColetasModule,
+    OrientacoesModule,
+    NotificacoesModule,
+    MensagensModule,
   ],
   providers: [
     // Registrados aqui (e não no main.ts) para receberem injeção de dependência.

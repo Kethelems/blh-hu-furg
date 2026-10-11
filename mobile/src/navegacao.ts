@@ -24,9 +24,13 @@ export type Rotas = {
   /** tipoDocumento só para o título (não muda depois do envio). */
   VerDocumento: { documentoId: number; tipoDocumento: TipoDocumento };
   ColetaDetalhe: { coletaId: number };
+  /** Conversa com a equipe (UC16). nome: só para o título, quando a equipe abre. */
+  Conversa: { doadoraId: number; nome?: string };
   // Só doadora
   MinhasColetas: undefined;
   InformarDisponibilidade: undefined;
+  Notificacoes: undefined;
+  Orientacoes: undefined;
   // Só equipe
   /** aba: em qual aba abrir. */
   Doadoras: { aba?: 'analise' | 'kit' } | undefined;
@@ -37,6 +41,8 @@ export type Rotas = {
   AgendarColeta: { coletaId: number };
   NovaVisita: { doadoraId: number };
   RegistrarColeta: { coletaId: number };
+  Mensagens: undefined;
+  AvisoGrupo: undefined;
 };
 
 export type PropsTela<Nome extends keyof Rotas> = NativeStackScreenProps<Rotas, Nome>;

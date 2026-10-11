@@ -207,6 +207,7 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
 
       <Secao titulo="Ficha da doadora" />
       <GrupoLista>
+        <ItemLista icone="chatbubbles-outline" titulo="Mensagens" descricao="Conversa com a doadora" aoPressionar={() => navigation.navigate('Conversa', { doadoraId, nome: doadora.nome })} />
         <ItemLista icone="create-outline" titulo="Dados pessoais e endereço" descricao="Contato, documentos, endereço e moradia" aoPressionar={() => navigation.navigate('EditarDados', { doadoraId })} />
         <ItemLista icone="heart-outline" titulo="Dados de saúde" descricao="História obstétrica, hábitos e exames do pré-natal" aoPressionar={() => navigation.navigate('Saude', { doadoraId })} />
         <ItemLista icone="happy-outline" titulo="Bebês" descricao="Ficha de lactente" aoPressionar={() => navigation.navigate('Bebes', { doadoraId })} ultimo />

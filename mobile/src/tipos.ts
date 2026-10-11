@@ -268,3 +268,58 @@ export const CONFORMIDADES = [
 ] as const;
 /** Rótulo de uma opção pelo valor gravado. */
 export const rotuloDe = (opcoes: readonly { valor: string; rotulo: string }[], valor: string | null) => opcoes.find((o) => o.valor === valor)?.rotulo ?? null;
+
+// --- Comunicação (UC05, UC06, UC13, UC16) ---
+
+export type TipoNotificacao =
+  | 'confirmacao'
+  | 'cancelamento'
+  | 'lembrete_vespera'
+  | 'lembrete_dia'
+  | 'agradecimento'
+  | 'nova_mensagem'
+  | 'cadastro_aprovado'
+  | 'kit_entregue'
+  | 'resultado_laboratorio'
+  | 'exames_vencendo'
+  | 'exames_vencidos'
+  | 'manual';
+
+export interface Notificacao {
+  id: number;
+  tipo: TipoNotificacao;
+  mensagem: string;
+  lida: boolean;
+  dataEnvio: string;
+  enviadaPelaEquipe: boolean;
+}
+
+export interface MensagemChat {
+  id: number;
+  remetente: 'doadora' | 'equipe';
+  conteudo: string;
+  lida: boolean;
+  dataEnvio: string;
+}
+
+/** Linha da caixa de entrada da equipe. */
+export interface Conversa {
+  doadoraId: number;
+  nome: string;
+  matricula: string | null;
+  ultimaMensagem: MensagemChat;
+  naoLidas: number;
+}
+
+export interface ModeloMensagem {
+  id: string;
+  titulo: string;
+  texto: string;
+}
+
+export interface SecaoOrientacao {
+  id: string;
+  titulo: string;
+  itens: string[];
+  fonte: string;
+}

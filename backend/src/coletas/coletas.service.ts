@@ -7,7 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { LocalColeta, Periodo, Prisma, TipoNotificacao } from '@prisma/client';
-import { hojeNoBlh } from '../common/datas';
+import { diaMes, hojeNoBlh, quando } from '../common/datas';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { dataParaBanco } from '../doadoras/doadora.mapper';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,8 +15,6 @@ import { ColetaApi, coletaParaApi, diaParaMomento, selecaoColeta } from './colet
 import { AgendarColetaDto, CriarVisitaDto, ListarColetasDto, RegistrarColetaDto, ResultadoLaboratorioDto, SolicitarColetaDto } from './dto/coletas.dto';
 import { CIDADE_COLETA_DOMICILIAR, regraDaRota, violacaoRn01 } from './rotas';
 
-const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-const NOME_PERIODO: Record<Periodo, string> = { manha: 'de manhã', tarde: 'à tarde' };
 
 // Endereço da doadora, copiado para a coleta no momento do pedido.
 const selecaoEnderecoDoadora = {
@@ -402,10 +400,5 @@ function temDadosDeLeite(dto: RegistrarColetaDto): boolean {
 }
 
 const nomeDaVisita = (tipo: 'coleta_leite' | 'entrega_kit') => (tipo === 'entrega_kit' ? 'Entrega do kit de coleta' : 'Coleta de leite');
-
-const diaMes = (data: Date) => `${String(data.getUTCDate()).padStart(2, '0')}/${String(data.getUTCMonth() + 1).padStart(2, '0')}`;
-
-/** Ex.: "sexta-feira, 17/10, de manhã". */
-const quando = (data: Date, periodo: Periodo) => `${DIAS_DA_SEMANA[data.getUTCDay()]}, ${diaMes(data)}, ${NOME_PERIODO[periodo]}`;
 
 const formatarVolume = (ml: number) => `${String(ml).replace('.', ',')} ml`;

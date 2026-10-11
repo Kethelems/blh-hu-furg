@@ -15,6 +15,11 @@ import { AgendarColetaScreen, NovaVisitaScreen } from './src/screens/AgendarCole
 import { BebeScreen } from './src/screens/BebeScreen';
 import { ColetaDetalheScreen } from './src/screens/ColetaDetalheScreen';
 import { ColetasScreen } from './src/screens/ColetasScreen';
+import { AvisoGrupoScreen } from './src/screens/AvisoGrupoScreen';
+import { ConversaScreen } from './src/screens/ConversaScreen';
+import { MensagensScreen } from './src/screens/MensagensScreen';
+import { NotificacoesScreen } from './src/screens/NotificacoesScreen';
+import { OrientacoesScreen } from './src/screens/OrientacoesScreen';
 import { InformarDisponibilidadeScreen } from './src/screens/InformarDisponibilidadeScreen';
 import { MinhasColetasScreen } from './src/screens/MinhasColetasScreen';
 import { RegistrarColetaScreen } from './src/screens/RegistrarColetaScreen';
@@ -173,10 +178,13 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
             <Pilha.Screen name="Documentos" component={DocumentosScreen} options={{ title: 'Documentos e exames' }} />
             <Pilha.Screen name="VerDocumento" component={VerDocumentoScreen} options={{ title: 'Documento' }} />
             <Pilha.Screen name="ColetaDetalhe" component={ColetaDetalheScreen} options={{ title: 'Coleta' }} />
+            <Pilha.Screen name="Conversa" component={ConversaScreen} options={({ route }) => ({ title: route.params.nome ?? 'Fale com a equipe' })} />
             {usuario.perfil === 'doadora' && (
               <>
                 <Pilha.Screen name="MinhasColetas" component={MinhasColetasScreen} options={{ title: 'Minhas coletas' }} />
                 <Pilha.Screen name="InformarDisponibilidade" component={InformarDisponibilidadeScreen} options={{ title: 'Informar disponibilidade' }} />
+                <Pilha.Screen name="Notificacoes" component={NotificacoesScreen} options={{ title: 'Notificações' }} />
+                <Pilha.Screen name="Orientacoes" component={OrientacoesScreen} options={{ title: 'Orientações' }} />
               </>
             )}
             {/* Telas da equipe: para a doadora, nem existem. */}
@@ -189,6 +197,8 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
                 <Pilha.Screen name="AgendarColeta" component={AgendarColetaScreen} options={{ title: 'Agendar coleta' }} />
                 <Pilha.Screen name="NovaVisita" component={NovaVisitaScreen} options={{ title: 'Agendar visita' }} />
                 <Pilha.Screen name="RegistrarColeta" component={RegistrarColetaScreen} options={{ title: 'Registrar coleta' }} />
+                <Pilha.Screen name="Mensagens" component={MensagensScreen} options={{ title: 'Mensagens' }} />
+                <Pilha.Screen name="AvisoGrupo" component={AvisoGrupoScreen} options={{ title: 'Aviso para um grupo' }} />
               </>
             )}
           </>

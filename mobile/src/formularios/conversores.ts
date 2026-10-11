@@ -55,19 +55,31 @@ export function dataNoFuturo(iso: string): boolean {
  * Data e hora atuais no fuso de Rio Grande, como no backend (hojeNoBlh), independente do fuso do
  * aparelho (o emulador Android vem em UTC).
  */
-export function agoraNoBlh(agora = new Date()): { dataIso: string; hora: number } {
+export function agoraNoBlh(agora = new Date()): { dataIso: string; hora: number; minuto: number } {
   try {
     const partes = Object.fromEntries(
-      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
         .formatToParts(agora)
         .map((p) => [p.type, p.value]),
     );
-    return { dataIso: `${partes.year}-${partes.month}-${partes.day}`, hora: Number(partes.hour) };
+    return { dataIso: `${partes.year}-${partes.month}-${partes.day}`, hora: Number(partes.hour), minuto: Number(partes.minute) };
   } catch {
     // Sem suporte a fuso horário: usa o relógio local.
     const doisDigitos = (n: number) => String(n).padStart(2, '0');
-    return { dataIso: `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`, hora: agora.getHours() };
+    return { dataIso: `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`, hora: agora.getHours(), minuto: agora.getMinutes() };
   }
+}
+
+/**
+ * Momento (data e hora) em texto curto, no fuso de Rio Grande: "hoje, 09:12", "ontem, 16:40" ou
+ * "18/10, 09:12". Usado no chat e nas notificações.
+ */
+export function momentoCurto(iso: string, agora = new Date()): string {
+  const { dataIso, hora, minuto } = agoraNoBlh(new Date(iso));
+  const hoje = agoraNoBlh(agora).dataIso;
+  const horario = `${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`;
+  const dia = dataIso === hoje ? 'hoje' : dataIso === somarDias(hoje, -1) ? 'ontem' : diaMes(dataIso);
+  return `${dia}, ${horario}`;
 }
 
 /** Hoje, "AAAA-MM-DD", em Rio Grande. */
