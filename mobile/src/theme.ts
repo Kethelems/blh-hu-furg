@@ -19,7 +19,8 @@ export const cores = {
   erroFundo: '#fbe4e6',
   // Acessibilidade (WCAG 2.1), contraste sobre o fundo creme:
   bordaCampo: '#948574', // contorno de campos: 3,3:1 (mínimo 3:1)
-  foco: '#8a3547', // campo em foco: 7,2:1
+  // Campo em foco: marrom do texto (~7:1). Não usa vinho porque parecia o vermelho de erro.
+  foco: '#5d5041',
   erro: '#b3261e', // erros e ações destrutivas: 6:1
   rosaClaro: '#f6d6da',
 } as const;

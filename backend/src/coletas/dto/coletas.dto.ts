@@ -23,6 +23,19 @@ const Observacoes = () =>
     MaxLength(500, { message: 'As observações devem ter no máximo 500 caracteres.' }),
   );
 
+/**
+ * Recado da equipe para a doadora ao agendar: vai junto na notificação de confirmação. Não é
+ * gravado na coleta, para não apagar a observação que a doadora escreveu no pedido.
+ */
+const Recado = () =>
+  applyDecorators(
+    ApiPropertyOptional({ maxLength: 300, example: 'Deixe os frascos na caixa térmica.', description: 'Vai junto no aviso de agendamento da doadora.' }),
+    IsOptional(),
+    Transform(textoOpcional),
+    MaxLength(300, { message: 'O recado deve ter no máximo 300 caracteres.' }),
+    IsString({ message: 'Recado inválido.' }),
+  );
+
 /** Local da coleta. O posto só é obrigatório quando o local é "posto". */
 class LocalDaColetaDto {
   @ApiProperty({ enum: LocalColeta, example: 'domiciliar' })
@@ -33,13 +46,14 @@ class LocalDaColetaDto {
   @ValidateIf((dto: LocalDaColetaDto) => dto.localColeta === 'posto' || (dto.postoSelecionado !== undefined && dto.postoSelecionado !== null))
   @IsIn(CHAVES_POSTOS, { message: MENSAGEM_POSTO })
   postoSelecionado?: Posto | null;
-
-  @Observacoes()
-  observacoes?: string | null;
 }
 
 /** UC04: a doadora informa que tem leite. */
 export class SolicitarColetaDto extends LocalDaColetaDto {
+  /** Observação da doadora no pedido (ex.: "prefiro que liguem antes"). */
+  @Observacoes()
+  observacoes?: string | null;
+
   @ApiProperty({ example: 3, minimum: 1, maximum: MAXIMO_FRASCOS, description: 'Quantos frascos estão prontos (estimativa).' })
   @Type(() => Number)
   @IsInt({ message: 'Informe quantos frascos você tem prontos.' })
@@ -72,6 +86,9 @@ export class CriarVisitaDto extends DataEPeriodoDto {
   @Min(1, { message: 'Informe pelo menos 1 frasco.' })
   @Max(MAXIMO_FRASCOS, { message: `O máximo é ${MAXIMO_FRASCOS} frascos por coleta.` })
   quantidadeFrascos?: number | null;
+
+  @Recado()
+  recado?: string | null;
 }
 
 /** Agendar ou remarcar uma coleta existente. */
@@ -84,8 +101,8 @@ export class AgendarColetaDto {
   @IsEnum(Periodo, { message: 'Período inválido. Use manha ou tarde.' })
   periodo!: Periodo;
 
-  @Observacoes()
-  observacoes?: string | null;
+  @Recado()
+  recado?: string | null;
 }
 
 const volume = (campo: string) => ({

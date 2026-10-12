@@ -55,12 +55,11 @@ export function PrimeiroAcessoScreen(_props: PropsTela<'PrimeiroAcesso'>) {
   const limparErro = (campo: keyof Erros) => setErros((e) => ({ ...e, [campo]: undefined }));
 
   return (
-    <Tela rodape={<Botao titulo="Criar senha e entrar" aoPressionar={enviar} carregando={enviando} />}>
+    <Tela rodape={<Botao titulo="Criar senha e entrar" aoPressionar={enviar} carregando={enviando} />} avisoRodape={erroEnvio && <Mensagem texto={erroEnvio} />}>
       <Mensagem
         tipo="info"
         texto="Se você já é cadastrada no BLH, pelo aplicativo ou por atendimento presencial, mas nunca criou uma senha, confirme os dados abaixo para criar seu acesso."
       />
-      {erroEnvio && <Mensagem texto={erroEnvio} />}
 
       <LadoALado>
         <Campo

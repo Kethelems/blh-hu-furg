@@ -104,14 +104,13 @@ export class ColetasService {
           tipo: dto.tipo,
           ...local,
           quantidadeFrascos: dto.quantidadeFrascos ?? null,
-          observacoes: dto.observacoes ?? null,
           dataAgendada,
           periodo: dto.periodo,
           statusColeta: 'agendada',
         },
         select: selecaoColeta,
       }),
-      this.notificar(doadoraId, 'confirmacao', `${nomeDaVisita(dto.tipo)} agendada para ${quando(dataAgendada, dto.periodo)}.`),
+      this.notificar(doadoraId, 'confirmacao', comRecado(`${nomeDaVisita(dto.tipo)} agendada para ${quando(dataAgendada, dto.periodo)}.`, dto.recado)),
     ]);
     return coletaParaApi(coleta);
   }
@@ -182,15 +181,14 @@ export class ColetasService {
           dataAgendada,
           periodo: dto.periodo,
           statusColeta: 'agendada',
-          // Sem observação nova, mantém a que já existe.
-          ...(dto.observacoes ? { observacoes: dto.observacoes } : {}),
+          // A observação da doadora no pedido fica como está; o recado da equipe vai na notificação.
         },
         select: selecaoColeta,
       }),
       this.notificar(
         coleta.doadoraId,
         'confirmacao',
-        `${nomeDaVisita(coleta.tipo)} ${reagendamento ? 'remarcada' : 'agendada'} para ${quando(dataAgendada, dto.periodo)}.`,
+        comRecado(`${nomeDaVisita(coleta.tipo)} ${reagendamento ? 'remarcada' : 'agendada'} para ${quando(dataAgendada, dto.periodo)}.`, dto.recado),
       ),
     ]);
     return coletaParaApi(atualizada);
@@ -400,5 +398,8 @@ function temDadosDeLeite(dto: RegistrarColetaDto): boolean {
 }
 
 const nomeDaVisita = (tipo: 'coleta_leite' | 'entrega_kit') => (tipo === 'entrega_kit' ? 'Entrega do kit de coleta' : 'Coleta de leite');
+
+/** Confirmação com o recado da equipe, quando houver. */
+const comRecado = (texto: string, recado?: string | null) => (recado ? `${texto} Recado da equipe: ${recado}` : texto);
 
 const formatarVolume = (ml: number) => `${String(ml).replace('.', ',')} ml`;

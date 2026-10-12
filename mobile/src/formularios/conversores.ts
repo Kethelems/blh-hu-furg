@@ -19,6 +19,7 @@ function mascarar(texto: string, molde: string): string {
 
 export const mascaraCpf = (t: string) => mascarar(t, '000.000.000-00');
 export const mascaraCep = (t: string) => mascarar(t, '00000-000');
+export const mascaraHora = (t: string) => mascarar(t, '00:00');
 export const mascaraData = (t: string) => mascarar(t, '00/00/0000');
 export const mascaraTelefone = (t: string) =>
   somenteDigitos(t).length > 10 ? mascarar(t, '(00) 00000-0000') : mascarar(t, '(00) 0000-0000');

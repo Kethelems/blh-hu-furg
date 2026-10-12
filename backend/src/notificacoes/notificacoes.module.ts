@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { LembretesService } from './lembretes.service';
+import { VencimentoExamesService } from './vencimento-exames.service';
 import { NotificacoesController } from './notificacoes.controller';
 import { NotificacoesService } from './notificacoes.service';
 
 @Module({
   controllers: [NotificacoesController],
-  providers: [NotificacoesService, LembretesService],
+  providers: [NotificacoesService, LembretesService, VencimentoExamesService],
   // O módulo de mensagens usa para avisar a doadora de uma resposta nova.
   exports: [NotificacoesService],
 })

@@ -12,6 +12,7 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 - RN — `senha_hash` é opcional (nullable), pois a doadora pode se autenticar só por conta Google (RF27). Doadora já cadastrada que nunca acessou o app pode criar senha confirmando CPF + data de nascimento, sem repetir o cadastro completo.
   - Login com Google (RF27, decisão da autora em 2026-10-11): só para doadora (a conta da equipe é compartilhada e entra com senha; Google com o e-mail da equipe é 403). O backend confere o token com o Google (assinatura, validade e se foi emitido para o app) e liga a conta Google ao cadastro pelo **e-mail confirmado pelo Google**. Cadastro arquivado é 403, como no login com senha. E-mail sem cadastro: o app abre o cadastro normal, com nome e e-mail do Google e sem senha; o e-mail do cadastro precisa ser o da conta Google (400) e a conta fica com `senha_hash` nula.
 - RN — `distancia_km_blh` é recalculada via chamada a serviço externo de geocodificação sempre que o endereço é gravado — não recalcular a cada consulta.
+- RN — Vencimento dos exames (RF30, decisão da autora em 2026-10-11): rotina diária (junto com a dos lembretes) para doadoras ativas e aptas. Faltando até **15 dias** para `data_validade_exames`: notificação automática `exames_vencendo` (uma por validade). No dia do vencimento ou depois: `status_aptidao` volta para **pendente** e a doadora recebe `exames_vencidos`. `status_cadastro` não muda (não é arquivamento).
 
 ## Conta administrativa (equipe)
 
@@ -36,7 +37,7 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
   - Aviso em grupo (RF18/UC13): notificação `manual` com `enviada_por` preenchido, para as doadoras **ativas e aptas** (todas, ou só quem tem coleta agendada num dia), com filtro opcional de bairro. Grupo sem ninguém é 422.
   - Modelos de mensagem (RF14) são textos fixos no backend que a equipe edita antes de enviar.
   - Lembretes (UC13): rotina diária às 7h (horário de Brasília) e também ao ligar a API. Coleta agendada hoje gera `lembrete_dia`; amanhã, `lembrete_vespera`. Só doadoras com cadastro ativo. No máximo um lembrete de cada tipo por doadora por dia (rodar de novo não repete).
-  - Orientações (UC05): conteúdo fixo no backend, sem tabela, baseado nas Normas Técnicas da rBLH/Fiocruz (NT 12.21, 16.21, 17.21, 18.21 e 19.21), com a norma citada em cada seção. Rota pública (sem dado pessoal).
+  - Orientações (UC05): conteúdo fixo no backend, sem tabela, baseado nas Normas Técnicas da rBLH/Fiocruz (NT 09.21, 12.21, 16.21, 17.21, 18.21 e 19.21) e na RDC Anvisa nº 171/2006 (requisitos para ser doadora), com a norma citada em cada seção. Rota pública (sem dado pessoal).
 
 ## Coletas
 
@@ -57,10 +58,12 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 - RN — Visitas só são agendadas para doadora **apta** e com cadastro **ativo** (422).
 - RN — Agendar/cancelar/registrar coleta **cancelada** ou **realizada** é 409 (conflito com a situação atual). Data de agendamento no passado é 422.
 - RN — Notificações automáticas da coleta (sem `enviada_por`): `confirmacao` (agendada/remarcada), `cancelamento`, `kit_entregue`, `agradecimento` (coleta de leite registrada) e `resultado_laboratorio` (só quando o resultado muda). Lembretes de véspera e do dia: ver "Comunicação e notificações".
+- RN — Recado da equipe ao agendar (decisão da autora em 2026-10-11): vai junto na notificação de confirmação ("... Recado da equipe: ..."), até 300 caracteres. Não é gravado em `coleta.observacoes`, que guarda a observação da doadora no pedido (UC04) e não pode ser apagada pelo agendamento. Sem coluna nova: o recado fica registrado na própria `notificacao`.
 
 ## Logística
 
 - RN — `relatorio_rota` é independente de `coleta` (não é FK direta) e se relaciona 1-para-N com `caixa_termica`, permitindo mais de uma caixa térmica por rota.
+- RN — Relatório da rota (UC18, decisão da autora em 2026-10-11): registrado pela equipe ao fim de cada rota; pode haver mais de um por dia (ex.: sexta de manhã e à tarde). Total de visitas e volume de leite vêm **preenchidos** com as coletas domiciliares registradas naquele dia, e a equipe pode corrigir. Uma ou mais caixas térmicas por relatório. Não é ligado às coletas (independente, como no modelo).
 
 ## Configuração
 
@@ -73,6 +76,9 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
   - **Doadoras ativas** = cadastro ativo, no momento da consulta (não depende do período).
   - `meta_mensal`: uma meta por `mes_referencia` (AAAA-MM), definida e alterada pela equipe; sem meta no mês, os indicadores funcionam e a meta aparece como não definida.
   - A doadora vê só a meta do mês e o total captado pelo BLH (UC23), nunca dados de outras doadoras. Os demais indicadores são só da equipe.
+- RN — Banner de campanha (UC20, decisão da autora em 2026-10-11): frase obrigatória e link de imagem opcional (`imagem_url`, sem envio de arquivo). Um banner atual: publicar um novo desativa o anterior; "remover" só marca `ativo = false`, sem excluir. A doadora vê o banner ativo na Home.
+- RN — Certificado de doadora (UC21): emitido só pela equipe, a partir do cadastro, com nome, matrícula, período de doação e volume total doado (soma do volume das coletas de leite realizadas), para impressão e assinatura manual do responsável técnico.
+- RN — Cadastrar administrador (UC22, decisão da autora em 2026-10-11): só a equipe cria; informa nome, e-mail e uma senha inicial (mínimo 8 caracteres), passada pessoalmente. Sem edição nem desativação de contas (conta compartilhada, sem coluna `ativo`).
 
 ## LGPD
 

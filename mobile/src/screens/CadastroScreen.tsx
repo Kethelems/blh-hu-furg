@@ -198,6 +198,8 @@ function AssistenteCadastro({ modo, google, criarConta, concluir }: PropsAssiste
 
   return (
     <Tela
+      chaveRolagem={etapa}
+      avisoRodape={erroEnvio && <Mensagem texto={erroEnvio} />}
       rodape={
         etapa === ETAPA_DOCUMENTOS ? (
           // Sem "Voltar": a ficha já foi gravada.
@@ -223,7 +225,6 @@ function AssistenteCadastro({ modo, google, criarConta, concluir }: PropsAssiste
         ))}
       </View>
 
-      {erroEnvio && <Mensagem texto={erroEnvio} />}
 
       {etapa === 0 && (
         <>

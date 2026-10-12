@@ -76,7 +76,7 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
         <Dado rotulo="Onde" valor={ondeColeta(coleta)} />
         <Dado rotulo="Endereço" valor={coleta.localColeta === 'posto' ? posto?.endereco : coleta.endereco} />
         <Dado rotulo="Frascos informados" valor={coleta.quantidadeFrascos} />
-        <Dado rotulo="Observações" valor={coleta.observacoes} />
+        <Dado rotulo={ehEquipe ? 'Observação da doadora' : 'Sua observação'} valor={coleta.observacoes} />
       </View>
 
       {coleta.localColeta === 'posto' && posto && emAberto && (
@@ -106,7 +106,12 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
         </GrupoBotoes>
       )}
       {ehEquipe && (
-        <Botao titulo="Ver cadastro da doadora" variante="secundario" aoPressionar={() => navigation.navigate('DoadoraDetalhe', { doadoraId: coleta.doadora.id })} />
+        // Em grupo próprio, com espaço acima: sem isso ficava colado no botão anterior.
+        <View style={estilos.acaoFinal}>
+          <GrupoBotoes>
+            <Botao titulo="Ver cadastro da doadora" variante="secundario" aoPressionar={() => navigation.navigate('DoadoraDetalhe', { doadoraId: coleta.doadora.id })} />
+          </GrupoBotoes>
+        </View>
       )}
     </Tela>
   );
@@ -195,6 +200,7 @@ function ResultadoLaboratorio({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: 
 }
 
 const estilos = StyleSheet.create({
+  acaoFinal: { marginTop: 12 },
   cabecalho: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
   titulo: { flex: 1, fontFamily: fontes.titulo, fontSize: 22, color: cores.tinta },
   cartao: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 16, paddingVertical: 8, marginBottom: 12 },

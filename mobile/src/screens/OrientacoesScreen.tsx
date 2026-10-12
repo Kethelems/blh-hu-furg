@@ -1,28 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { ComponentProps } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Mensagem } from '../componentes/Mensagem';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { temaDe } from '../componentes/Orientacoes';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { useCarregar } from '../hooks';
+import { PropsTela } from '../navegacao';
 import { buscarOrientacoes } from '../services/comunicacao';
 import { cores, raio } from '../theme';
-import { fontes } from '../tipografia';
+import { fontes, rotuloMaiusculo } from '../tipografia';
 
-type NomeIcone = ComponentProps<typeof Ionicons>['name'];
-
-/** Ícone de cada seção (o texto vem da API). */
-const ICONES: Record<string, NomeIcone> = {
-  preparo: 'hand-left-outline',
-  ordenha: 'water-outline',
-  frasco: 'pricetag-outline',
-  armazenamento: 'snow-outline',
-  transporte: 'car-outline',
-};
-
-const SITE_RBLH = 'https://rblh.fiocruz.br/normas-tecnicas-e-manuais';
-
-/** Orientações de retirada, armazenamento e transporte do leite (UC05), com a fonte de cada parte. */
-export function OrientacoesScreen() {
+/** Guia da doadora (UC05): os temas em cartões; cada um abre o passo a passo. */
+export function OrientacoesScreen({ navigation }: PropsTela<'Orientacoes'>) {
   const { dados, erro, carregando, recarregar } = useCarregar(buscarOrientacoes);
 
   if (carregando && !dados) return <Carregando />;
@@ -31,45 +19,62 @@ export function OrientacoesScreen() {
 
   return (
     <Tela>
-      <Mensagem tipo="info" texto="Orientações da Rede Brasileira de Bancos de Leite Humano (rBLH/Fiocruz), referência nacional para a doação de leite. Em caso de dúvida, fale com a equipe do BLH." />
-
-      {dados.secoes.map((secao) => (
-        <View key={secao.id} style={estilos.cartao}>
-          <View style={estilos.topo}>
-            <View style={estilos.icone}>
-              <Ionicons name={ICONES[secao.id] ?? 'information-circle-outline'} size={20} color={cores.rosaForte} />
-            </View>
-            <Text style={estilos.titulo} accessibilityRole="header">
-              {secao.titulo}
-            </Text>
-          </View>
-          {secao.itens.map((item, i) => (
-            <View key={i} style={estilos.item}>
-              <Text style={estilos.numero}>{i + 1}</Text>
-              <Text style={estilos.texto}>{item}</Text>
-            </View>
-          ))}
-          <Text style={estilos.fonte}>Fonte: {secao.fonte}</Text>
+      <LinearGradient colors={[cores.rosaClaro, cores.rosa]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={estilos.abertura}>
+        <View style={estilos.iconeAbertura}>
+          <Ionicons name="book" size={26} color={cores.rosaForte} />
         </View>
-      ))}
+        <Text style={estilos.sobre}>Guia da doadora</Text>
+        <Text style={estilos.tituloAbertura}>Tudo para doar com segurança</Text>
+        <Text style={estilos.textoAbertura}>Escolha um tema. As orientações seguem as normas da Rede Brasileira de Bancos de Leite Humano (rBLH/Fiocruz) e da Anvisa.</Text>
+      </LinearGradient>
 
-      <Pressable onPress={() => void Linking.openURL(SITE_RBLH)} style={estilos.link} accessibilityRole="link">
-        <Text style={estilos.textoLink}>Ver as normas completas no site da rBLH</Text>
-        <Ionicons name="open-outline" size={16} color={cores.rosaForte} />
-      </Pressable>
+      <View style={estilos.grade}>
+        {dados.secoes.map((secao, i) => {
+          const tema = temaDe(secao.id);
+          return (
+            <Pressable
+              key={secao.id}
+              onPress={() => navigation.navigate('Orientacao', { id: secao.id })}
+              style={({ pressed }) => [estilos.cartao, { backgroundColor: tema.fundo }, pressed && { opacity: 0.75 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${secao.titulo}. ${secao.resumo} ${secao.itens.length} passos.`}
+            >
+              <View style={estilos.topoCartao}>
+                <View style={estilos.iconeCartao}>
+                  <Ionicons name={tema.icone} size={26} color={tema.forte} />
+                </View>
+                <Text style={[estilos.numero, { color: tema.forte }]}>{String(i + 1).padStart(2, '0')}</Text>
+              </View>
+              <Text style={estilos.tituloCartao}>{secao.titulo}</Text>
+              <Text style={estilos.resumoCartao} numberOfLines={3}>
+                {secao.resumo}
+              </Text>
+              <View style={estilos.rodapeCartao}>
+                <Text style={[estilos.passos, { color: tema.forte }]}>{secao.itens.length} passos</Text>
+                <Ionicons name="arrow-forward" size={16} color={tema.forte} />
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
     </Tela>
   );
 }
 
 const estilos = StyleSheet.create({
-  cartao: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 18, marginBottom: 14, gap: 10 },
-  topo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 2 },
-  icone: { width: 38, height: 38, borderRadius: 12, backgroundColor: cores.rosaClaro, alignItems: 'center', justifyContent: 'center' },
-  titulo: { flex: 1, fontFamily: fontes.titulo, fontSize: 19, color: cores.tinta },
-  item: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  numero: { width: 22, height: 22, borderRadius: 11, backgroundColor: cores.cremeEscuro, textAlign: 'center', lineHeight: 22, fontFamily: fontes.semiNegrito, fontSize: 12, color: cores.tinta, overflow: 'hidden' },
-  texto: { flex: 1, fontFamily: fontes.texto, fontSize: 15, color: cores.tinta, lineHeight: 22 },
-  fonte: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave, marginTop: 4, fontStyle: 'italic' },
-  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, marginBottom: 8 },
-  textoLink: { fontFamily: fontes.semiNegrito, fontSize: 14, color: cores.rosaForte },
+  abertura: { borderRadius: raio.grande, padding: 22, marginBottom: 16, gap: 4 },
+  iconeAbertura: { width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  sobre: { ...rotuloMaiusculo, color: cores.tinta },
+  tituloAbertura: { fontFamily: fontes.titulo, fontSize: 24, color: cores.tinta, lineHeight: 30 },
+  textoAbertura: { fontFamily: fontes.texto, fontSize: 14, color: cores.tinta, lineHeight: 20, marginTop: 4 },
+  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  // Dois por linha; o maxWidth impede um cartão sozinho de esticar na última linha.
+  cartao: { flexBasis: '45%', flexGrow: 1, maxWidth: '50%', minHeight: 196, borderRadius: raio.medio, padding: 16, gap: 6 },
+  topoCartao: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
+  iconeCartao: { width: 50, height: 50, borderRadius: 25, backgroundColor: cores.branco, alignItems: 'center', justifyContent: 'center' },
+  numero: { fontFamily: fontes.titulo, fontSize: 20 },
+  tituloCartao: { fontFamily: fontes.titulo, fontSize: 17, color: cores.tinta, lineHeight: 22 },
+  resumoCartao: { fontFamily: fontes.texto, fontSize: 13, color: cores.tinta, lineHeight: 18, flex: 1 },
+  rodapeCartao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  passos: { fontFamily: fontes.semiNegrito, fontSize: 13 },
 });

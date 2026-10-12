@@ -1,5 +1,7 @@
+import { HeaderHeightContext } from '@react-navigation/elements';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingViewProps, Platform } from 'react-native';
 import { ErroApi, MetaPaginacao } from './services/api';
 import { confirmar } from './dialogos';
 
@@ -123,3 +125,16 @@ export function useListaPaginada<T>(buscar: (pagina: number) => Promise<{ itens:
 }
 
 export type ListaPaginada<T> = ReturnType<typeof useListaPaginada<T>>;
+
+/**
+ * Props do KeyboardAvoidingView para o teclado não cobrir o campo em edição. Desde o Android 15 o
+ * app ocupa a tela toda (edge-to-edge) e o sistema não encolhe mais a tela quando o teclado abre:
+ * o app precisa abrir o espaço, no Android e no iPhone. O deslocamento é a altura do cabeçalho
+ * (com a barra de status), porque o componente mede a própria posição a partir de baixo do
+ * cabeçalho e o teclado, a partir do topo da tela. Sem cabeçalho, vale 0.
+ */
+export function useAjusteTeclado(): Pick<KeyboardAvoidingViewProps, 'behavior' | 'keyboardVerticalOffset'> {
+  const alturaCabecalho = useContext(HeaderHeightContext) ?? 0;
+  if (Platform.OS === 'web') return {}; // no navegador o teclado é físico
+  return { behavior: 'padding', keyboardVerticalOffset: alturaCabecalho };
+}

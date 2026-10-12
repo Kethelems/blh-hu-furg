@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ComponentProps, useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Botao } from '../componentes/Botao';
 import { ListaPaginada, TopoLista } from '../componentes/Lista';
 import { Mensagem } from '../componentes/Mensagem';
 import { momentoCurto } from '../formularios/conversores';
@@ -31,12 +32,25 @@ const APARENCIA: Record<TipoNotificacao, { titulo: string; icone: NomeIcone }> =
   manual: { titulo: 'Aviso da equipe', icone: 'megaphone-outline' },
 };
 
-/** Para onde a notificação leva ao tocar (sem destino: só marca como lida). */
-function abrirDestino(tipo: TipoNotificacao, navigation: Navegacao, doadoraId: number) {
-  if (tipo === 'nova_mensagem') navigation.navigate('Conversa', { doadoraId });
-  else if (['confirmacao', 'cancelamento', 'lembrete_vespera', 'lembrete_dia', 'agradecimento', 'kit_entregue', 'resultado_laboratorio'].includes(tipo)) navigation.navigate('MinhasColetas');
-  else if (tipo === 'exames_vencendo' || tipo === 'exames_vencidos') navigation.navigate('Documentos', { doadoraId });
+const TIPOS_DE_COLETA: TipoNotificacao[] = ['confirmacao', 'cancelamento', 'lembrete_vespera', 'lembrete_dia', 'agradecimento', 'kit_entregue', 'resultado_laboratorio'];
+
+type Destino = { titulo: string; abrir: () => void };
+
+/** Botão de destino de cada tipo (sem destino: só o "Fechar"). */
+function destino(tipo: TipoNotificacao, navigation: Navegacao, doadoraId: number): Destino | null {
+  // Conversa e coletas são abas: volta para as abas e abre a certa.
+  if (tipo === 'nova_mensagem') return { titulo: 'Abrir conversa', abrir: () => navigation.navigate('Abas', { screen: 'AbaMensagens' }) };
+  if (TIPOS_DE_COLETA.includes(tipo)) return { titulo: 'Ver minhas coletas', abrir: () => navigation.navigate('Abas', { screen: 'AbaColetas' }) };
+  if (tipo === 'exames_vencendo' || tipo === 'exames_vencidos') return { titulo: 'Enviar documentos', abrir: () => navigation.navigate('Documentos', { doadoraId }) };
+  return null;
 }
+
+/** O backend junta o recado da equipe ao aviso de agendamento com este marcador. */
+const MARCADOR_RECADO = ' Recado da equipe: ';
+const separarRecado = (mensagem: string) => {
+  const [aviso, recado] = mensagem.split(MARCADOR_RECADO);
+  return { aviso, recado: recado ?? null };
+};
 
 /** Notificações da doadora (UC06), da mais recente para a mais antiga. */
 export function NotificacoesScreen({ navigation }: PropsTela<'Notificacoes'>) {
@@ -47,6 +61,8 @@ export function NotificacoesScreen({ navigation }: PropsTela<'Notificacoes'>) {
   const [lidasAgora, setLidasAgora] = useState<Set<number>>(new Set());
   const [erro, setErro] = useState<string | null>(null);
   const [marcando, setMarcando] = useState(false);
+  // Notificação aberta no painel (mostra o texto inteiro e o recado da equipe em destaque).
+  const [aberta, setAberta] = useState<Notificacao | null>(null);
 
   const naoLidas = lista.itens.filter((n) => !n.lida && !lidasAgora.has(n.id)).length;
 
@@ -56,7 +72,7 @@ export function NotificacoesScreen({ navigation }: PropsTela<'Notificacoes'>) {
       // Se falhar, ela volta como não lida na próxima vez; não vale interromper a doadora.
       marcarNotificacaoLida(notificacao.id).catch(() => undefined);
     }
-    abrirDestino(notificacao.tipo, navigation, usuario!.id);
+    setAberta(notificacao);
   }
 
   async function marcarTodas() {
@@ -86,6 +102,8 @@ export function NotificacoesScreen({ navigation }: PropsTela<'Notificacoes'>) {
         </TopoLista>
       )}
 
+      {aberta && <PainelNotificacao notificacao={aberta} destino={destino(aberta.tipo, navigation, usuario!.id)} aoFechar={() => setAberta(null)} />}
+
       <ListaPaginada
         lista={lista}
         contagem={(n) => `${n} ${n === 1 ? 'notificação' : 'notificações'}`}
@@ -93,6 +111,51 @@ export function NotificacoesScreen({ navigation }: PropsTela<'Notificacoes'>) {
         renderItem={(n) => <ItemNotificacao notificacao={n} lida={n.lida || lidasAgora.has(n.id)} aoPressionar={() => abrir(n)} />}
       />
     </View>
+  );
+}
+
+/** A notificação inteira, com o recado da equipe separado e o botão para o lugar relacionado. */
+function PainelNotificacao({ notificacao, destino, aoFechar }: { notificacao: Notificacao; destino: Destino | null; aoFechar: () => void }) {
+  const { titulo, icone } = APARENCIA[notificacao.tipo];
+  const { aviso, recado } = separarRecado(notificacao.mensagem);
+  return (
+    <Modal transparent animationType="fade" visible onRequestClose={aoFechar}>
+      <Pressable style={estilos.fundoPainel} onPress={aoFechar} accessibilityLabel="Fechar">
+        {/* Toque dentro do painel não fecha. */}
+        <Pressable style={estilos.painel} onPress={() => undefined} accessible={false}>
+          <View style={estilos.topoPainel}>
+            <View style={[estilos.icone, estilos.iconeNaoLido]}>
+              <Ionicons name={icone} size={19} color={cores.rosaForte} />
+            </View>
+            <View style={estilos.textos}>
+              <Text style={[estilos.titulo, estilos.tituloNaoLido]} accessibilityRole="header">
+                {titulo}
+              </Text>
+              <Text style={estilos.quando}>{momentoCurto(notificacao.dataEnvio)}</Text>
+            </View>
+          </View>
+          <Text style={estilos.textoPainel}>{aviso}</Text>
+          {recado && (
+            <View style={estilos.recado}>
+              <Text style={estilos.rotuloRecado}>Recado da equipe</Text>
+              <Text style={estilos.textoPainel}>{recado}</Text>
+            </View>
+          )}
+          <View style={estilos.botoesPainel}>
+            {destino && (
+              <Botao
+                titulo={destino.titulo}
+                aoPressionar={() => {
+                  aoFechar();
+                  destino.abrir();
+                }}
+              />
+            )}
+            <Botao titulo="Fechar" variante="secundario" aoPressionar={aoFechar} />
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -135,5 +198,12 @@ const estilos = StyleSheet.create({
   tituloNaoLido: { fontFamily: fontes.negrito },
   quando: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave },
   mensagem: { fontFamily: fontes.texto, fontSize: 14, color: cores.tinta, lineHeight: 20 },
+  fundoPainel: { flex: 1, backgroundColor: 'rgba(40,32,24,0.45)', justifyContent: 'center', padding: 20 },
+  painel: { backgroundColor: cores.creme, borderRadius: raio.medio, padding: 20, gap: 12, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  topoPainel: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  textoPainel: { fontFamily: fontes.texto, fontSize: 15, color: cores.tinta, lineHeight: 22 },
+  recado: { backgroundColor: cores.branco, borderRadius: raio.pequeno, borderLeftWidth: 4, borderLeftColor: cores.rosaForte, padding: 12, gap: 4 },
+  rotuloRecado: { fontFamily: fontes.semiNegrito, fontSize: 12, color: cores.rosaForte, textTransform: 'uppercase', letterSpacing: 1 },
+  botoesPainel: { gap: 10, marginTop: 4 },
   ponto: { width: 10, height: 10, borderRadius: 5, backgroundColor: cores.rosaForte, marginTop: 6 },
 });

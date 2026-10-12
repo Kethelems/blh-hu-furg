@@ -320,7 +320,10 @@ export interface ModeloMensagem {
 export interface SecaoOrientacao {
   id: string;
   titulo: string;
-  itens: string[];
+  resumo: string;
+  /** Números para memorizar (ex.: "15 dias" no congelador). */
+  destaques: { valor: string; texto: string }[];
+  itens: { texto: string; icone: string }[];
   fonte: string;
 }
 
@@ -358,4 +361,31 @@ export interface MetaAtual {
   litrosMeta: number | null;
   litrosCaptados: number;
   percentualAtingido: number | null;
+}
+
+// --- Relatório da rota (UC18) ---
+
+export interface CaixaTermica {
+  numero: number | null;
+  temperaturaSaida: number | null;
+  temperaturaChegada: number | null;
+}
+
+export interface RelatorioRota {
+  id: number;
+  data: string;
+  placaVeiculo: string | null;
+  profissional1: string | null;
+  profissional2: string | null;
+  kmInicial: number | null;
+  kmFinal: number | null;
+  kmRodados: number | null;
+  horaSaida: string | null;
+  horaRetorno: string | null;
+  temperaturaSaidaVeiculo: number | null;
+  temperaturaChegadaVeiculo: number | null;
+  totalVisitasEfetuadas: number | null;
+  volumeTotalLeiteMl: number | null;
+  observacoes: string | null;
+  caixasTermicas: CaixaTermica[];
 }

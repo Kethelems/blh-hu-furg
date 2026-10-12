@@ -12,12 +12,14 @@ import { isoParaDataBr, mascaraCpf, mascaraTelefone } from '../formularios/conve
 import { Secao } from '../formularios/Formularios';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
-import { arquivarDoadora, buscarDoadora, reativarDoadora } from '../services/doadoras';
+import { htmlDoCertificado } from '../certificadoPdf';
+import { imprimirOuCompartilhar } from '../pdf';
+import { arquivarDoadora, buscarCertificado, buscarDoadora, reativarDoadora } from '../services/doadoras';
 import { definirAptidao, listarDocumentos } from '../services/documentos';
 import { cores, raio } from '../theme';
 import { StatusAptidao, TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
 import { fontes } from '../tipografia';
-import { confirmar } from '../dialogos';
+import { avisar, confirmar } from '../dialogos';
 
 const COR_APTIDAO = { apta: 'verde', pendente: 'ambar', nao_apta: 'vermelho' } as const;
 
@@ -39,6 +41,7 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
   const [salvandoAptidao, setSalvandoAptidao] = useState(false);
   const [acaoEmCurso, setAcaoEmCurso] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; tipo: 'sucesso' | 'erro' } | null>(null);
+  const [emitindo, setEmitindo] = useState(false);
 
   if (carregando && !dados) return <Carregando />;
   if (erro && !dados) return <ErroAoCarregar mensagem={erro} aoTentarDeNovo={recarregar} />;
@@ -118,6 +121,25 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
     }
   }
 
+
+  /** UC21: o certificado mostra o volume doado, então só faz sentido depois da primeira coleta. */
+  async function emitirCertificado() {
+    if (emitindo) return;
+    setEmitindo(true);
+    try {
+      const dados = await buscarCertificado(doadoraId);
+      if (dados.doacoes === 0) {
+        avisar('Sem doações registradas', 'Esta doadora ainda não tem coletas de leite registradas. O certificado mostra o volume doado, então pode ser emitido depois da primeira coleta.');
+        return;
+      }
+      await imprimirOuCompartilhar(htmlDoCertificado(dados), `Certificado de ${dados.nome}`);
+    } catch (e) {
+      // Em janela: o item fica no fim da tela, e uma mensagem no topo passaria despercebida.
+      avisar('Não foi possível gerar o certificado', mensagemDeErro(e));
+    } finally {
+      setEmitindo(false);
+    }
+  }
   return (
     <Tela>
       <Text style={estilos.nome}>{doadora.nome}</Text>
@@ -210,7 +232,14 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
         <ItemLista icone="chatbubbles-outline" titulo="Mensagens" descricao="Conversa com a doadora" aoPressionar={() => navigation.navigate('Conversa', { doadoraId, nome: doadora.nome })} />
         <ItemLista icone="create-outline" titulo="Dados pessoais e endereço" descricao="Contato, documentos, endereço e moradia" aoPressionar={() => navigation.navigate('EditarDados', { doadoraId })} />
         <ItemLista icone="heart-outline" titulo="Dados de saúde" descricao="História obstétrica, hábitos e exames do pré-natal" aoPressionar={() => navigation.navigate('Saude', { doadoraId })} />
-        <ItemLista icone="happy-outline" titulo="Bebês" descricao="Ficha de lactente" aoPressionar={() => navigation.navigate('Bebes', { doadoraId })} ultimo />
+        <ItemLista icone="happy-outline" titulo="Bebês" descricao="Ficha de lactente" aoPressionar={() => navigation.navigate('Bebes', { doadoraId })} />
+        <ItemLista
+          icone="ribbon-outline"
+          titulo="Certificado de doadora"
+          descricao={emitindo ? 'Gerando…' : 'Para imprimir e assinar (volume total doado)'}
+          aoPressionar={emitindo ? undefined : emitirCertificado}
+          ultimo
+        />
       </GrupoLista>
 
       <Secao titulo="Situação do cadastro" />

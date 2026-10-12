@@ -13,13 +13,14 @@ import {
   voceParaApi,
 } from '../formularios/ficha';
 import { FormMoradia, FormVoce } from '../formularios/Formularios';
+import { avisar } from '../dialogos';
 import { mensagemDeErro, useAvisoAoSair, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { atualizarDoadora, buscarDoadora } from '../services/doadoras';
 import { useSessao } from '../sessao/SessaoContext';
 
 /** Edição de dados pessoais e endereço (UC02 e UC15). CPF e nascimento só a equipe altera. */
-export function EditarDadosScreen({ route }: PropsTela<'EditarDados'>) {
+export function EditarDadosScreen({ navigation, route }: PropsTela<'EditarDados'>) {
   const { usuario, atualizarUsuario } = useSessao();
   const id = route.params.doadoraId;
   const ehEquipe = usuario?.perfil === 'equipe';
@@ -31,7 +32,6 @@ export function EditarDadosScreen({ route }: PropsTela<'EditarDados'>) {
   const [alterado, setAlterado] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erroSalvar, setErroSalvar] = useState<string | null>(null);
-  const [salvo, setSalvo] = useState<string | null>(null);
 
   // Preenche o formulário só na primeira carga, para não apagar a edição.
   useEffect(() => {
@@ -73,21 +73,22 @@ export function EditarDadosScreen({ route }: PropsTela<'EditarDados'>) {
       // Atualiza nome e e-mail exibidos no app.
       if (id === usuario?.id) atualizarUsuario({ nome: atualizada.nome, email: atualizada.email, telefone: atualizada.telefone });
       setAlterado(false);
-      // Fica na tela e mostra que salvou.
-      setSalvo(atualizada.distanciaKmBlh === null && atualizada.endereco
-        ? 'Dados salvos. Não conseguimos calcular a distância até o BLH com esse endereço; confira a rua e a cidade.'
-        : 'Dados salvos.');
+      // Volta para a tela anterior e confirma (como no "Tenho leite disponível").
+      avisar(
+        'Pronto!',
+        atualizada.distanciaKmBlh === null && atualizada.endereco
+          ? 'Dados salvos. Não conseguimos calcular a distância até o BLH com esse endereço; confira a rua e a cidade.'
+          : 'Dados salvos.',
+      );
+      navigation.goBack();
     } catch (e) {
       setErroSalvar(mensagemDeErro(e));
-    } finally {
       setSalvando(false);
     }
   }
 
   return (
-    <Tela rodape={<Botao titulo="Salvar alterações" aoPressionar={salvar} carregando={salvando} />}>
-      {erroSalvar && <Mensagem texto={erroSalvar} />}
-      {salvo && !alterado && <Mensagem tipo="sucesso" texto={salvo} />}
+    <Tela rodape={<Botao titulo="Salvar alterações" aoPressionar={salvar} carregando={salvando} />} avisoRodape={erroSalvar && <Mensagem texto={erroSalvar} />}>
       <FormVoce valores={voce} alterar={alterador(setVoce)} erros={erros} identidadeEditavel={ehEquipe} />
       <FormMoradia valores={moradia} alterar={alterador(setMoradia)} erros={erros} />
     </Tela>

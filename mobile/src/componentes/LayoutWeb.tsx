@@ -30,7 +30,7 @@ export function useEstiloConteudo(larga = false): ViewStyle {
 
 type NomeIcone = ComponentProps<typeof Ionicons>['name'];
 
-/** Seções da barra lateral. */
+/** Seções da barra lateral. "gestao": ações menos frequentes, num grupo separado embaixo. */
 export const SECOES = [
   { rota: 'Inicio', rotulo: 'Painel', icone: 'grid-outline' },
   { rota: 'Coletas', rotulo: 'Agenda de coletas', icone: 'calendar-outline' },
@@ -38,7 +38,10 @@ export const SECOES = [
   { rota: 'Mensagens', rotulo: 'Mensagens', icone: 'chatbubbles-outline' },
   { rota: 'Relatorios', rotulo: 'Relatórios', icone: 'bar-chart-outline' },
   { rota: 'CadastrarDoadora', rotulo: 'Cadastrar doadora', icone: 'person-add-outline' },
-] as const satisfies readonly { rota: string; rotulo: string; icone: NomeIcone }[];
+  { rota: 'RelatoriosRota', rotulo: 'Relatório da rota', icone: 'car-outline', grupo: 'gestao' },
+  { rota: 'Banner', rotulo: 'Banner de campanha', icone: 'megaphone-outline', grupo: 'gestao' },
+  { rota: 'Administradores', rotulo: 'Administradores', icone: 'shield-outline', grupo: 'gestao' },
+] as const satisfies readonly { rota: string; rotulo: string; icone: NomeIcone; grupo?: 'gestao' }[];
 export type RotaSecao = (typeof SECOES)[number]['rota'];
 
 /** Seção de cada tela, para destacar o item da barra. */
@@ -52,6 +55,10 @@ const SECAO_DA_TELA: Record<string, RotaSecao> = {
   Mensagens: 'Mensagens',
   AvisoGrupo: 'Mensagens',
   Relatorios: 'Relatorios',
+  RelatoriosRota: 'RelatoriosRota',
+  NovoRelatorioRota: 'RelatoriosRota',
+  Banner: 'Banner',
+  Administradores: 'Administradores',
 };
 const secaoDaTela = (tela: string | undefined): RotaSecao => (tela && SECAO_DA_TELA[tela]) || 'Doadoras';
 
@@ -69,19 +76,23 @@ export function BarraLateral({ telaAtual, irPara }: { telaAtual: string | undefi
       </View>
 
       <View style={estilos.itens}>
-        {SECOES.map((secao) => {
+        {SECOES.map((secao, i) => {
           const marcada = secao.rota === ativa;
+          // Título antes do primeiro item do grupo "Gestão".
+          const comecaGestao = 'grupo' in secao && !('grupo' in SECOES[i - 1]);
           return (
-            <Pressable
-              key={secao.rota}
-              onPress={() => irPara(secao.rota)}
-              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [estilos.item, marcada ? estilos.itemAtivo : hovered && estilos.itemHover]}
-              accessibilityRole="link"
-              accessibilityState={{ selected: marcada }}
-            >
-              <Ionicons name={secao.icone} size={19} color={marcada ? cores.branco : cores.tinta} />
-              <Text style={[estilos.textoItem, marcada && estilos.textoItemAtivo]}>{secao.rotulo}</Text>
-            </Pressable>
+            <View key={secao.rota}>
+              {comecaGestao && <Text style={estilos.grupo}>Gestão</Text>}
+              <Pressable
+                onPress={() => irPara(secao.rota)}
+                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [estilos.item, marcada ? estilos.itemAtivo : hovered && estilos.itemHover]}
+                accessibilityRole="link"
+                accessibilityState={{ selected: marcada }}
+              >
+                <Ionicons name={secao.icone} size={19} color={marcada ? cores.branco : cores.tinta} />
+                <Text style={[estilos.textoItem, marcada && estilos.textoItemAtivo]}>{secao.rotulo}</Text>
+              </Pressable>
+            </View>
           );
         })}
       </View>
@@ -105,6 +116,7 @@ const estilos = StyleSheet.create({
   marcaNome: { fontFamily: fontes.titulo, fontSize: 22, color: cores.tinta, marginTop: 4 },
   marcaEquipe: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
   itens: { flex: 1, gap: 4 },
+  grupo: { ...rotuloMaiusculo, fontSize: 11, paddingHorizontal: 12, marginTop: 16, marginBottom: 4 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 12, borderRadius: raio.pequeno },
   itemAtivo: { backgroundColor: cores.rosaForte },
   itemHover: { backgroundColor: cores.creme },

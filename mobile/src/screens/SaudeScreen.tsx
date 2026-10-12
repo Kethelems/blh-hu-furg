@@ -4,12 +4,13 @@ import { Mensagem } from '../componentes/Mensagem';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { EstadoSaude, Erros, saudeDeHistorico, saudeParaApi, validarSaude, valido } from '../formularios/ficha';
 import { FormSaude } from '../formularios/Formularios';
+import { avisar } from '../dialogos';
 import { mensagemDeErro, useAvisoAoSair, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { buscarHistorico, salvarHistorico } from '../services/doadoras';
 
 /** Dados de saúde (dado sensível, rota própria). Se ainda não foram preenchidos, a tela abre vazia. */
-export function SaudeScreen({ route }: PropsTela<'Saude'>) {
+export function SaudeScreen({ navigation, route }: PropsTela<'Saude'>) {
   const id = route.params.doadoraId;
   const { dados: historico, erro, carregando, recarregar } = useCarregar(() => buscarHistorico(id));
 
@@ -18,7 +19,6 @@ export function SaudeScreen({ route }: PropsTela<'Saude'>) {
   const [alterado, setAlterado] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erroSalvar, setErroSalvar] = useState<string | null>(null);
-  const [salvo, setSalvo] = useState(false);
 
   useEffect(() => {
     if (historico !== undefined && !saude) setSaude(saudeDeHistorico(historico));
@@ -43,19 +43,17 @@ export function SaudeScreen({ route }: PropsTela<'Saude'>) {
     try {
       await salvarHistorico(id, saudeParaApi(saude));
       setAlterado(false);
-      setSalvo(true);
+      avisar('Pronto!', 'Dados de saúde salvos.');
+      navigation.goBack();
     } catch (e) {
       setErroSalvar(mensagemDeErro(e));
-    } finally {
       setSalvando(false);
     }
   }
 
   return (
-    <Tela rodape={<Botao titulo="Salvar dados de saúde" aoPressionar={salvar} carregando={salvando} />}>
-      {historico === null && !salvo && <Mensagem tipo="info" texto="Você ainda não preencheu seus dados de saúde. Preencha o que souber." />}
-      {erroSalvar && <Mensagem texto={erroSalvar} />}
-      {salvo && !alterado && <Mensagem tipo="sucesso" texto="Dados de saúde salvos." />}
+    <Tela rodape={<Botao titulo="Salvar dados de saúde" aoPressionar={salvar} carregando={salvando} />} avisoRodape={erroSalvar && <Mensagem texto={erroSalvar} />}>
+      {historico === null && <Mensagem tipo="info" texto="Você ainda não preencheu seus dados de saúde. Preencha o que souber." />}
       <FormSaude
         valores={saude}
         erros={erros}

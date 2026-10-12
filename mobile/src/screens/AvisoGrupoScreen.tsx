@@ -65,8 +65,7 @@ export function AvisoGrupoScreen({ navigation }: PropsTela<'AvisoGrupo'>) {
   }
 
   return (
-    <Tela rodape={<Botao titulo="Enviar aviso" aoPressionar={enviar} carregando={enviando} />}>
-      {erro && <Mensagem texto={erro} />}
+    <Tela rodape={<Botao titulo="Enviar aviso" aoPressionar={enviar} carregando={enviando} />} avisoRodape={erro && <Mensagem texto={erro} />}>
       <Mensagem tipo="info" texto="Confirmações, cancelamentos, lembretes de véspera e do dia e o agradecimento já são enviados automaticamente. Use o aviso para recados fora do padrão." />
 
       <Opcoes<GrupoAviso> rotulo="Quem recebe" opcoes={GRUPOS} valor={grupo} aoMudar={(v) => v && setGrupo(v)} obrigatorio />

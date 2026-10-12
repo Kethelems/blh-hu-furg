@@ -1,3 +1,4 @@
+import { NavigatorScreenParams } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TipoDocumento } from './tipos';
 
@@ -14,6 +15,8 @@ export type Rotas = {
   Cadastro: { google?: { idToken: string; nome: string; email: string } } | undefined;
   PrimeiroAcesso: undefined;
   // Logado (doadora e equipe)
+  /** Abas da doadora (Início, Coletas, Mensagens, Perfil). */
+  Abas: NavigatorScreenParams<AbasDoadora> | undefined;
   Inicio: undefined;
   MeuCadastro: undefined;
   EditarDados: { doadoraId: number };
@@ -32,6 +35,8 @@ export type Rotas = {
   InformarDisponibilidade: undefined;
   Notificacoes: undefined;
   Orientacoes: undefined;
+  /** Um tema das orientações (id da seção). */
+  Orientacao: { id: string };
   Meta: undefined;
   // Só equipe
   /** aba: em qual aba abrir. */
@@ -46,6 +51,18 @@ export type Rotas = {
   Mensagens: undefined;
   AvisoGrupo: undefined;
   Relatorios: undefined;
+  Banner: undefined;
+  RelatoriosRota: undefined;
+  NovoRelatorioRota: undefined;
+  Administradores: undefined;
 };
 
 export type PropsTela<Nome extends keyof Rotas> = NativeStackScreenProps<Rotas, Nome>;
+
+/** Abas da doadora (AbasDoadora.tsx). Nomes próprios para não confundir com as telas da pilha. */
+export type AbasDoadora = {
+  AbaInicio: undefined;
+  AbaColetas: undefined;
+  AbaMensagens: undefined;
+  AbaPerfil: undefined;
+};

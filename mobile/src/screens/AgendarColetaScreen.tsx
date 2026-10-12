@@ -13,11 +13,11 @@ import { buscarDoadora } from '../services/doadoras';
 import { Coleta, LOCAIS_COLETA, LocalColeta, MAXIMO_FRASCOS, NOME_PERIODO, PERIODOS, POSTOS, Periodo, Posto, TIPOS_COLETA, TipoColeta } from '../tipos';
 
 
-/** Dia, período e observações, comuns às duas telas. */
+/** Dia, período e recado para a doadora, comuns às duas telas. */
 function useDataEPeriodo(periodoInicial: Periodo | null) {
   const [dia, setDia] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<Periodo | null>(periodoInicial);
-  const [observacoes, setObservacoes] = useState('');
+  const [recado, setRecado] = useState('');
   const [erros, setErros] = useState<{ dia?: string; periodo?: string }>({});
 
   function validar(): boolean {
@@ -25,7 +25,7 @@ function useDataEPeriodo(periodoInicial: Periodo | null) {
     setErros(encontrados);
     return !encontrados.dia && !encontrados.periodo;
   }
-  return { dia, setDia, periodo, setPeriodo, observacoes, setObservacoes, erros, setErros, validar };
+  return { dia, setDia, periodo, setPeriodo, recado, setRecado, erros, setErros, validar };
 }
 
 /** UC10: agendar ou remarcar. Só oferece os dias e o período da rota da coleta (RN01). */
@@ -49,7 +49,7 @@ function FormularioAgendar({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: () 
     setErro(null);
     setSalvando(true);
     try {
-      await agendarColeta(coleta.id, { dataAgendada: campos.dia!, periodo: campos.periodo!, observacoes: textoOuNulo(campos.observacoes) });
+      await agendarColeta(coleta.id, { dataAgendada: campos.dia!, periodo: campos.periodo!, recado: textoOuNulo(campos.recado) });
       aoSalvar();
     } catch (e) {
       setErro(mensagemDeErro(e));
@@ -58,13 +58,13 @@ function FormularioAgendar({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: () 
   }
 
   return (
-    <Tela rodape={<Botao titulo={coleta.statusColeta === 'agendada' ? 'Remarcar' : 'Confirmar agendamento'} aoPressionar={salvar} carregando={salvando} />}>
+    <Tela rodape={<Botao titulo={coleta.statusColeta === 'agendada' ? 'Remarcar' : 'Confirmar agendamento'} aoPressionar={salvar} carregando={salvando} />} avisoRodape={erro && <Mensagem texto={erro} />}>
       <Mensagem tipo="info" texto={`${coleta.doadora.nome}: ${coleta.rota.descricao}.`} />
-      {erro && <Mensagem texto={erro} />}
       <EscolherDia dias={coleta.rota.dias} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
       <Opcoes<Periodo> rotulo="Período" opcoes={periodos} valor={campos.periodo} aoMudar={(p) => campos.setPeriodo(p)} erro={campos.erros.periodo} obrigatorio />
-      <Campo rotulo="Observações (opcional)" value={campos.observacoes} onChangeText={campos.setObservacoes} placeholder="Ex.: levar frascos extras" multiline maxLength={500} />
-      <Mensagem tipo="info" texto="A doadora recebe o aviso do agendamento pelo aplicativo." />
+      {/* O que a doadora escreveu ao informar o leite: continua guardado, a equipe só lê. */}
+      {coleta.observacoes && <Mensagem tipo="info" texto={`Observação da doadora: ${coleta.observacoes}`} />}
+      <CampoRecado valor={campos.recado} aoMudar={campos.setRecado} exemplo="Ex.: deixe os frascos na caixa térmica" />
     </Tela>
   );
 }
@@ -100,7 +100,7 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
         quantidadeFrascos: tipo === 'coleta_leite' ? frascos : null,
         dataAgendada: campos.dia!,
         periodo: campos.periodo!,
-        observacoes: textoOuNulo(campos.observacoes),
+        recado: textoOuNulo(campos.recado),
       });
       navigation.goBack();
     } catch (e) {
@@ -112,9 +112,8 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
   const endereco = [doadora.endereco, doadora.bairro, doadora.cidade].filter(Boolean).join(' · ') || 'Endereço não informado';
 
   return (
-    <Tela rodape={<Botao titulo="Confirmar agendamento" aoPressionar={salvar} carregando={salvando} />}>
+    <Tela rodape={<Botao titulo="Confirmar agendamento" aoPressionar={salvar} carregando={salvando} />} avisoRodape={erro && <Mensagem texto={erro} />}>
       <Mensagem tipo="info" texto={`${doadora.nome}\n${endereco}`} />
-      {erro && <Mensagem texto={erro} />}
       <Opcoes<TipoColeta> rotulo="Tipo de visita" opcoes={TIPOS_COLETA} valor={tipo} aoMudar={(v) => v && setTipo(v)} obrigatorio />
       <Opcoes<LocalColeta> rotulo="Onde" opcoes={LOCAIS_COLETA} valor={local} aoMudar={(v) => v && setLocal(v)} obrigatorio />
       {local === 'posto' && (
@@ -137,8 +136,23 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
         tipo="info"
         texto={`Rotas: em casa, Rio Grande às segundas e quartas (${NOME_PERIODO.tarde.toLowerCase()}); Quinta e Povo Novo às sextas (${NOME_PERIODO.manha.toLowerCase()}); hidroviária às sextas (${NOME_PERIODO.tarde.toLowerCase()}). Fora da rota, o sistema avisa.`}
       />
-      <Campo rotulo="Observações (opcional)" value={campos.observacoes} onChangeText={campos.setObservacoes} placeholder="Ex.: doadora prefere que liguem antes" multiline maxLength={500} />
+      <CampoRecado valor={campos.recado} aoMudar={campos.setRecado} exemplo="Ex.: vamos ligar antes de chegar" />
       {tipo === 'entrega_kit' && <Mensagem tipo="info" texto="Ao registrar a entrega do kit, a doadora passa a poder informar disponibilidade de leite pelo aplicativo." />}
     </Tela>
+  );
+}
+
+/** Recado para a doadora: vai junto na notificação de agendamento que ela recebe no app. */
+function CampoRecado({ valor, aoMudar, exemplo }: { valor: string; aoMudar: (texto: string) => void; exemplo: string }) {
+  return (
+    <Campo
+      rotulo="Recado para a doadora (opcional)"
+      value={valor}
+      onChangeText={aoMudar}
+      placeholder={exemplo}
+      dica="Vai junto no aviso de agendamento que ela recebe no aplicativo."
+      multiline
+      maxLength={300}
+    />
   );
 }

@@ -1,4 +1,5 @@
 import { Doadora, DoadoraResumo, HistoricoSaude, Lactente, StatusAptidao, StatusCadastro } from '../tipos';
+import { DadosCertificado } from '../certificadoPdf';
 import { requisicao, requisicaoPaginada } from './api';
 
 export interface FiltrosDoadoras {
@@ -50,3 +51,10 @@ export const adicionarLactente = (id: number, dados: Record<string, unknown>) =>
 
 export const atualizarLactente = (id: number, lactenteId: number, dados: Record<string, unknown>) =>
   requisicao<Lactente>(`/doadoras/${id}/lactentes/${lactenteId}`, { metodo: 'PATCH', corpo: dados, autenticada: true });
+
+/** UC21: dados do certificado (só a equipe). */
+export const buscarCertificado = (id: number) => requisicao<DadosCertificado>(`/doadoras/${id}/certificado`, { autenticada: true });
+
+/** Resumo das doações (UC07): a doadora vê só o dela (conferido no backend). */
+export const buscarResumoDoacoes = (id: number) =>
+  requisicao<{ doacoes: number; volumeTotalMl: number; primeiraDoacao: string | null; ultimaDoacao: string | null }>(`/doadoras/${id}/doacoes/resumo`, { autenticada: true });

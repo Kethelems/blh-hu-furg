@@ -1,25 +1,35 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Mensagem } from '../componentes/Mensagem';
 import { SeloSituacao } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
-import { isoParaDataBr } from '../formularios/conversores';
+import { isoParaDataBr, litros, MESES } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
-import { arquivarDoadora, buscarDoadora } from '../services/doadoras';
+import { arquivarDoadora, buscarDoadora, buscarResumoDoacoes } from '../services/doadoras';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
 import { fontes } from '../tipografia';
 import { confirmar } from '../dialogos';
 
+/** Convite pelo compartilhar do celular (WhatsApp, etc.), como no protótipo. Se cancelar, nada acontece. */
+function convidar() {
+  void Share.share({
+    message:
+      'Você sabia que o leite materno que sobra pode ajudar bebês internados? O Banco de Leite Humano do HU-FURG, em Rio Grande, precisa de doadoras. Toda gota importa! Procure o BLH do HU-FURG para saber como doar.',
+  }).catch(() => undefined);
+}
+
 /** Meu cadastro (UC02), como a tela "Perfil" do protótipo, com o pedido de inativação (RF28). */
 export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
   const { usuario, encerrar } = useSessao();
   const id = usuario!.id;
   const { dados: doadora, erro, carregando, recarregar } = useCarregar(() => buscarDoadora(id));
+  // Números das doações, como no protótipo. Complementar: se falhar, o quadro não aparece.
+  const { dados: resumo } = useCarregar(() => buscarResumoDoacoes(id));
   const [inativando, setInativando] = useState(false);
   const [saindo, setSaindo] = useState(false);
   const [erroInativar, setErroInativar] = useState<string | null>(null);
@@ -68,6 +78,14 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
         </View>
       </LinearGradient>
 
+      {resumo && resumo.doacoes > 0 && (
+        <View style={estilos.numeros}>
+          <Numero valor={litros(resumo.volumeTotalMl)} rotulo="doados" />
+          <Numero valor={String(resumo.doacoes)} rotulo={resumo.doacoes === 1 ? 'doação' : 'doações'} />
+          {resumo.primeiraDoacao && <Numero valor={`${MESES[Number(resumo.primeiraDoacao.slice(5, 7)) - 1].slice(0, 3)}/${resumo.primeiraDoacao.slice(0, 4)}`} rotulo="doadora desde" />}
+        </View>
+      )}
+
       <Text style={estilos.secao}>Seus dados</Text>
       <GrupoLista>
         <ItemLista icone="location-outline" titulo="Endereço de coleta" descricao={endereco ? `${endereco} · ${distancia}` : 'Não informado'} aoPressionar={() => navigation.navigate('EditarDados', { doadoraId: id })} />
@@ -91,6 +109,13 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
       ) : (
         <Mensagem tipo="info" texto="Seus exames ainda não foram validados. Envie a carteira de gestante e os exames em “Documentos e exames”." />
       )}
+
+      <Text style={estilos.secao}>Mais</Text>
+      <GrupoLista>
+        <ItemLista icone="trending-up-outline" titulo="Meta do mês" descricao="Quanto o BLH já captou este mês" aoPressionar={() => navigation.navigate('Meta')} />
+        <ItemLista icone="book-outline" titulo="Orientações" descricao="Como retirar, guardar e transportar o leite" aoPressionar={() => navigation.navigate('Orientacoes')} />
+        <ItemLista icone="share-social-outline" titulo="Convide outras mães" descricao="Compartilhe a doação de leite humano" aoPressionar={convidar} ultimo />
+      </GrupoLista>
 
       {erroInativar && <Mensagem texto={erroInativar} />}
       {/* "Sair" fica aqui, separado dos dados, por ser uma ação rara. */}
@@ -120,7 +145,20 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
   );
 }
 
+function Numero({ valor, rotulo }: { valor: string; rotulo: string }) {
+  return (
+    <View style={estilos.numero} accessible accessibilityLabel={`${valor} ${rotulo}`}>
+      <Text style={estilos.valorNumero}>{valor}</Text>
+      <Text style={estilos.rotuloNumero}>{rotulo}</Text>
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
+  numeros: { flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 4 },
+  numero: { flex: 1, backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, paddingVertical: 12, alignItems: 'center' },
+  valorNumero: { fontFamily: fontes.titulo, fontSize: 20, color: cores.tinta },
+  rotuloNumero: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave },
   destaque: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: raio.grande, padding: 20, marginBottom: 8 },
   // Texto escuro em vez do branco do protótipo, que ficava abaixo do contraste mínimo (4,5:1).
   inicial: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },

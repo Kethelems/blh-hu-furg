@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEstiloConteudo } from '../componentes/LayoutWeb';
 import { Mensagem } from '../componentes/Mensagem';
 import { ModelosRapidos } from '../componentes/ModelosRapidos';
 import { ErroAoCarregar } from '../componentes/Tela';
 import { momentoCurto } from '../formularios/conversores';
-import { mensagemDeErro } from '../hooks';
+import { mensagemDeErro, useAjusteTeclado } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { buscarModelos, enviarMensagem, listarMensagens, marcarMensagensLidas } from '../services/comunicacao';
 import { useSessao } from '../sessao/SessaoContext';
@@ -35,6 +35,7 @@ export function ConversaScreen({ route }: PropsTela<'Conversa'>) {
   const [modelos, setModelos] = useState<ModeloMensagem[]>([]);
   const [verModelos, setVerModelos] = useState(false);
   const listaRef = useRef<FlatList<MensagemChat>>(null);
+  const ajusteTeclado = useAjusteTeclado();
 
   const carregar = useCallback(async () => {
     try {
@@ -93,7 +94,7 @@ export function ConversaScreen({ route }: PropsTela<'Conversa'>) {
 
   return (
     <SafeAreaView style={estilos.tela} edges={['bottom']}>
-      <KeyboardAvoidingView style={estilos.tela} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={estilos.tela} {...ajusteTeclado}>
         <FlatList
           ref={listaRef}
           data={mensagens}

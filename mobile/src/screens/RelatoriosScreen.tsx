@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { BarraMeta, CartaoNumero, GraficoPorDia } from '../componentes/Indicadores';
@@ -9,6 +10,8 @@ import { Mensagem } from '../componentes/Mensagem';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { dataBrParaIso, hojeIso, isoParaDataBr, litros, mascaraData, nomeDoMes, numeroBrParaNumero, numeroParaTextoBr, somarDias } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar, useComEspera } from '../hooks';
+import { imprimirOuCompartilhar } from '../pdf';
+import { FiltrosDoRelatorio, htmlDoRelatorio } from '../relatorioPdf';
 import { buscarIndicadores, buscarResumo, definirMeta } from '../services/indicadores';
 import { cores, raio } from '../theme';
 import { CIDADES } from '../tipos';
@@ -91,7 +94,7 @@ export function RelatoriosScreen() {
       ) : !relatorio.dados ? (
         relatorio.carregando ? <Carregando /> : null
       ) : (
-        <Relatorio dados={relatorio.dados} doadorasAtivas={resumo.dados?.doadorasAtivas} atualizando={relatorio.carregando} />
+        <Relatorio dados={relatorio.dados} resumo={resumo.dados} filtros={{ cidade, bairro: bairroAplicado || null }} atualizando={relatorio.carregando} />
       )}
     </Tela>
   );
@@ -99,11 +102,46 @@ export function RelatoriosScreen() {
 
 type Dados = NonNullable<Awaited<ReturnType<typeof buscarIndicadores>>>;
 
-function Relatorio({ dados, doadorasAtivas, atualizando }: { dados: Dados; doadorasAtivas: number | undefined; atualizando: boolean }) {
+type Resumo = Awaited<ReturnType<typeof buscarResumo>>;
+
+function Relatorio({ dados, resumo, filtros, atualizando }: { dados: Dados; resumo: Resumo | undefined; filtros: FiltrosDoRelatorio; atualizando: boolean }) {
+  const doadorasAtivas = resumo?.doadorasAtivas;
+  const [gerando, setGerando] = useState(false);
+  const [erroPdf, setErroPdf] = useState<string | null>(null);
+
+  /** PDF com os mesmos números da tela (no navegador, "Salvar como PDF" na impressão). */
+  async function gerarPdf() {
+    if (gerando) return;
+    setErroPdf(null);
+    setGerando(true);
+    try {
+      await imprimirOuCompartilhar(htmlDoRelatorio(dados, resumo, filtros), 'Relatório do BLH');
+    } catch (e) {
+      setErroPdf(mensagemDeErro(e));
+    } finally {
+      setGerando(false);
+    }
+  }
+
   const periodoTexto = dados.dataInicio === dados.dataFim ? isoParaDataBr(dados.dataInicio) : `${isoParaDataBr(dados.dataInicio)} a ${isoParaDataBr(dados.dataFim)}`;
   return (
     <View style={atualizando && estilos.atualizando}>
-      <Text style={estilos.periodo}>{periodoTexto}</Text>
+      <View style={estilos.linhaPeriodo}>
+        <Text style={estilos.periodo}>{periodoTexto}</Text>
+        <Pressable
+          onPress={gerarPdf}
+          disabled={gerando || atualizando}
+          hitSlop={8}
+          style={({ pressed }) => [estilos.botaoPdf, (pressed || gerando) && { opacity: 0.6 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Gerar relatório em PDF"
+          accessibilityState={{ disabled: gerando || atualizando, busy: gerando }}
+        >
+          {gerando ? <ActivityIndicator size="small" color={cores.rosaForte} /> : <Ionicons name="document-text-outline" size={18} color={cores.rosaForte} />}
+          <Text style={estilos.link}>Gerar PDF</Text>
+        </Pressable>
+      </View>
+      {erroPdf && <Mensagem texto={erroPdf} />}
 
       <View style={estilos.grade}>
         {doadorasAtivas !== undefined && <CartaoNumero icone="people-outline" valor={String(doadorasAtivas)} rotulo="Doadoras ativas" detalhe="Hoje, sem filtro de período" />}
@@ -284,7 +322,9 @@ const estilos = StyleSheet.create({
   edicao: { marginTop: 4 },
   botoes: { flexDirection: 'row', gap: 10 },
   link: { fontFamily: fontes.semiNegrito, fontSize: 14, color: cores.rosaForte },
-  periodo: { ...rotuloMaiusculo, marginBottom: 10 },
+  linhaPeriodo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 },
+  periodo: { ...rotuloMaiusculo, flexShrink: 1 },
+  botaoPdf: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },
   atualizando: { opacity: 0.6 },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 16 },
   vazio: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, textAlign: 'center', marginVertical: 24, lineHeight: 20 },

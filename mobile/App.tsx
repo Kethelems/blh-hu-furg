@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Cabecalho } from './src/componentes/Cabecalho';
 import { BarraLateral, RotaSecao, useModoPC } from './src/componentes/LayoutWeb';
 import { Carregando, ErroAoCarregar } from './src/componentes/Tela';
+import { AbasDaDoadora, tituloDaAba } from './src/AbasDoadora';
 import { Rotas } from './src/navegacao';
 import { AgendarColetaScreen, NovaVisitaScreen } from './src/screens/AgendarColetaScreen';
 import { BebeScreen } from './src/screens/BebeScreen';
@@ -20,10 +21,14 @@ import { ConversaScreen } from './src/screens/ConversaScreen';
 import { MensagensScreen } from './src/screens/MensagensScreen';
 import { NotificacoesScreen } from './src/screens/NotificacoesScreen';
 import { OrientacoesScreen } from './src/screens/OrientacoesScreen';
+import { OrientacaoScreen } from './src/screens/OrientacaoScreen';
 import { MetaScreen } from './src/screens/MetaScreen';
 import { RelatoriosScreen } from './src/screens/RelatoriosScreen';
+import { BannerScreen } from './src/screens/BannerScreen';
+import { AdministradoresScreen } from './src/screens/AdministradoresScreen';
+import { NovoRelatorioRotaScreen } from './src/screens/NovoRelatorioRotaScreen';
+import { RelatoriosRotaScreen } from './src/screens/RelatoriosRotaScreen';
 import { InformarDisponibilidadeScreen } from './src/screens/InformarDisponibilidadeScreen';
-import { MinhasColetasScreen } from './src/screens/MinhasColetasScreen';
 import { RegistrarColetaScreen } from './src/screens/RegistrarColetaScreen';
 import { BebesScreen } from './src/screens/BebesScreen';
 import { BoasVindasScreen } from './src/screens/BoasVindasScreen';
@@ -34,7 +39,6 @@ import { DocumentosScreen } from './src/screens/DocumentosScreen';
 import { EditarDadosScreen } from './src/screens/EditarDadosScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
-import { MeuCadastroScreen } from './src/screens/MeuCadastroScreen';
 import { PrimeiroAcessoScreen } from './src/screens/PrimeiroAcessoScreen';
 import { SaudeScreen } from './src/screens/SaudeScreen';
 import { VerDocumentoScreen } from './src/screens/VerDocumentoScreen';
@@ -160,7 +164,7 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
         key={usuario ? 'logado' : 'deslogado'}
         screenOptions={cabecalho}
         // No navegador, começa no login da equipe.
-        initialRouteName={usuario ? 'Inicio' : aviso || NA_WEB ? 'Login' : 'BoasVindas'}
+        initialRouteName={usuario ? (usuario.perfil === 'doadora' ? 'Abas' : 'Inicio') : aviso || NA_WEB ? 'Login' : 'BoasVindas'}
       >
         {usuario === null ? (
           <>
@@ -171,8 +175,12 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
           </>
         ) : (
           <>
-            <Pilha.Screen name="Inicio" component={HomeScreen} options={{ title: 'Banco de Leite HU-FURG' }} />
-            <Pilha.Screen name="MeuCadastro" component={MeuCadastroScreen} options={{ title: 'Meu cadastro' }} />
+            {/* Doadora: abas embaixo (Início, Coletas, Mensagens, Perfil). Equipe: painel. */}
+            {usuario.perfil === 'doadora' ? (
+              <Pilha.Screen name="Abas" component={AbasDaDoadora} options={({ route }) => ({ title: tituloDaAba(route) })} />
+            ) : (
+              <Pilha.Screen name="Inicio" component={HomeScreen} options={{ title: 'Banco de Leite HU-FURG' }} />
+            )}
             <Pilha.Screen name="EditarDados" component={EditarDadosScreen} options={{ title: 'Dados pessoais e endereço' }} />
             <Pilha.Screen name="Saude" component={SaudeScreen} options={{ title: 'Dados de saúde' }} />
             <Pilha.Screen name="Bebes" component={BebesScreen} options={{ title: 'Bebês' }} />
@@ -183,10 +191,10 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
             <Pilha.Screen name="Conversa" component={ConversaScreen} options={({ route }) => ({ title: route.params.nome ?? 'Fale com a equipe' })} />
             {usuario.perfil === 'doadora' && (
               <>
-                <Pilha.Screen name="MinhasColetas" component={MinhasColetasScreen} options={{ title: 'Minhas coletas' }} />
                 <Pilha.Screen name="InformarDisponibilidade" component={InformarDisponibilidadeScreen} options={{ title: 'Informar disponibilidade' }} />
                 <Pilha.Screen name="Notificacoes" component={NotificacoesScreen} options={{ title: 'Notificações' }} />
                 <Pilha.Screen name="Orientacoes" component={OrientacoesScreen} options={{ title: 'Orientações' }} />
+                <Pilha.Screen name="Orientacao" component={OrientacaoScreen} options={{ title: 'Orientação' }} />
                 <Pilha.Screen name="Meta" component={MetaScreen} options={{ title: 'Meta do mês' }} />
               </>
             )}
@@ -203,6 +211,10 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
                 <Pilha.Screen name="Mensagens" component={MensagensScreen} options={{ title: 'Mensagens' }} />
                 <Pilha.Screen name="AvisoGrupo" component={AvisoGrupoScreen} options={{ title: 'Aviso para um grupo' }} />
                 <Pilha.Screen name="Relatorios" component={RelatoriosScreen} options={{ title: 'Relatórios' }} />
+                <Pilha.Screen name="Banner" component={BannerScreen} options={{ title: 'Banner de campanha' }} />
+                <Pilha.Screen name="RelatoriosRota" component={RelatoriosRotaScreen} options={{ title: 'Relatórios da rota' }} />
+                <Pilha.Screen name="NovoRelatorioRota" component={NovoRelatorioRotaScreen} options={{ title: 'Relatório da rota' }} />
+                <Pilha.Screen name="Administradores" component={AdministradoresScreen} options={{ title: 'Cadastrar administrador' }} />
               </>
             )}
           </>

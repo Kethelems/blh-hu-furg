@@ -3,17 +3,20 @@ import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentProps, ReactNode, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BannerCampanha } from '../componentes/BannerCampanha';
 import { Botao } from '../componentes/Botao';
 import { AcaoCartao, CartaoColeta, SeloColeta, janelaHorario, ondeColeta, quandoColeta, resumoColetasDoadora } from '../componentes/Coletas';
 import { GrupoBotoes, useModoPC } from '../componentes/LayoutWeb';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { ContadorNaoLidas } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
-import { agoraNoBlh, dataPorExtenso, hojeIso, somarDias } from '../formularios/conversores';
+import { agoraNoBlh, dataPorExtenso, hojeIso, litros, numeroParaTextoBr, somarDias } from '../formularios/conversores';
 import { useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { listarColetas } from '../services/coletas';
 import { contarMensagensNaoLidas, contarNotificacoesNaoLidas } from '../services/comunicacao';
+import { buscarBanner } from '../services/configuracao';
+import { buscarResumo } from '../services/indicadores';
 import { listarDoadoras } from '../services/doadoras';
 import { buscarUsuarioLogado } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
@@ -62,15 +65,7 @@ export function HomeScreen({ navigation }: PropsTela<'Inicio'>) {
     // tela estreita tem o botão no rodapé.
     <Tela larga={largo} rodape={usuario.perfil === 'equipe' && !largo ? <Botao titulo="Sair da conta" variante="secundario" carregando={saindo} aoPressionar={sairDaConta} /> : undefined}>
       {/* O painel da equipe tem o próprio topo. */}
-      {usuario.doadora && (
-        <>
-          <Text style={estilos.sobretitulo}>DOADORA</Text>
-          <Text style={estilos.titulo}>
-            {saudacao()}, {primeiroNome}!
-          </Text>
-          <InicioDoadora usuario={usuario} doadora={usuario.doadora} navigation={navigation} />
-        </>
-      )}
+      {usuario.doadora && <InicioDoadora usuario={usuario} doadora={usuario.doadora} primeiroNome={primeiroNome} navigation={navigation} />}
 
       {usuario.perfil === 'equipe' && <PainelEquipe navigation={navigation} largo={largo} />}
     </Tela>
@@ -81,7 +76,7 @@ export function HomeScreen({ navigation }: PropsTela<'Inicio'>) {
  * Home da doadora. "Tenho leite disponível" fica sempre visível; quando ela ainda não pode usar
  * (UC04: apta, com kit e sem coleta em aberto), aparece bloqueado com o motivo.
  */
-function InicioDoadora({ usuario, doadora, navigation }: { usuario: Usuario; doadora: NonNullable<Usuario['doadora']>; navigation: Navegacao }) {
+function InicioDoadora({ usuario, doadora, primeiroNome, navigation }: { usuario: Usuario; doadora: NonNullable<Usuario['doadora']>; primeiroNome: string; navigation: Navegacao }) {
   // As coletas dizem se o kit foi entregue e qual é a próxima.
   const { dados, erro, carregando, recarregar } = useCarregar(() => listarColetas({ page: 1, pageSize: 100 }));
   const coletas = dados?.itens;
@@ -93,6 +88,8 @@ function InicioDoadora({ usuario, doadora, navigation }: { usuario: Usuario; doa
   const proxima = resumo?.abertas[0];
   // Avisos novos; se falhar, o atalho aparece sem o número.
   const { dados: notificacoesNovas } = useCarregar(contarNotificacoesNaoLidas);
+  // Campanha do BLH (UC20). É complementar: se falhar, a Home segue sem ela.
+  const { dados: banner } = useCarregar(buscarBanner);
 
   // Situação com cor pelo significado e ícone, para não depender só da cor.
   const visualApta = { tom: 'verde', icone: 'checkmark-circle' } as const;
@@ -124,6 +121,30 @@ function InicioDoadora({ usuario, doadora, navigation }: { usuario: Usuario; doa
 
   return (
     <>
+      <View style={estilos.topoDoadora}>
+        <View style={estilos.flex}>
+          <Text style={estilos.sobretitulo}>DOADORA</Text>
+          <Text style={estilos.titulo}>
+            {saudacao()}, {primeiroNome}!
+          </Text>
+        </View>
+        {/* Sininho das notificações, como no protótipo; a bolinha mostra quantas são novas. */}
+        <Pressable
+          onPress={() => navigation.navigate('Notificacoes')}
+          hitSlop={6}
+          style={({ pressed }) => [estilos.sino, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button"
+          accessibilityLabel={notificacoesNovas ? `Notificações: ${notificacoesNovas} novas` : 'Notificações'}
+        >
+          <Ionicons name="notifications-outline" size={22} color={cores.tinta} />
+          {notificacoesNovas ? (
+            <View style={estilos.bolinhaSino}>
+              <ContadorNaoLidas valor={notificacoesNovas} rotulo="notificações novas" />
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
+
       {/* Cartão de destaque do protótipo, na cor da situação. */}
       <LinearGradient colors={[DEGRADE_CLARO[situacao.tom], selos[situacao.tom].fundo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={estilos.destaque}>
         <Text style={estilos.rotuloDestaque}>Situação</Text>
@@ -135,6 +156,8 @@ function InicioDoadora({ usuario, doadora, navigation }: { usuario: Usuario; doa
         {/* A matrícula só existe depois da aprovação (regra de negócio). */}
         {doadora.matricula && <Text style={estilos.matricula}>Matrícula {doadora.matricula}</Text>}
       </LinearGradient>
+
+      {banner && <BannerCampanha texto={banner.texto} imagemUrl={banner.imagemUrl} />}
 
       {proxima && (
         <Pressable
@@ -167,21 +190,10 @@ function InicioDoadora({ usuario, doadora, navigation }: { usuario: Usuario; doa
         <Text style={estilos.motivo}>{motivoBloqueio}</Text>
       ) : null}
 
+      {/* O resto (coletas, mensagens, perfil) está nas abas. Orientações fica à mão aqui também. */}
       <View style={estilos.atalhos}>
         <GrupoLista>
-          <ItemLista
-            icone="notifications-outline"
-            titulo="Notificações"
-            descricao={notificacoesNovas ? `${notificacoesNovas} ${notificacoesNovas === 1 ? 'nova' : 'novas'}` : 'Avisos da equipe e das suas coletas'}
-            direita={notificacoesNovas ? <ContadorNaoLidas valor={notificacoesNovas} rotulo="notificações novas" /> : undefined}
-            aoPressionar={() => navigation.navigate('Notificacoes')}
-          />
-          <ItemLista icone="calendar-outline" titulo="Minhas coletas" descricao="Agenda e histórico de doações" aoPressionar={() => navigation.navigate('MinhasColetas')} />
-          <ItemLista icone="chatbubbles-outline" titulo="Fale com a equipe" descricao="Dúvidas sobre a doação" aoPressionar={() => navigation.navigate('Conversa', { doadoraId: usuario.id })} />
-          <ItemLista icone="trending-up-outline" titulo="Meta do mês" descricao="Quanto o BLH já captou este mês" aoPressionar={() => navigation.navigate('Meta')} />
-          <ItemLista icone="book-outline" titulo="Orientações" descricao="Como retirar, guardar e transportar o leite" aoPressionar={() => navigation.navigate('Orientacoes')} />
-          <ItemLista icone="person-outline" titulo="Meu cadastro" descricao="Dados pessoais, saúde e bebês" aoPressionar={() => navigation.navigate('MeuCadastro')} />
-          <ItemLista icone="document-text-outline" titulo="Documentos e exames" descricao="Carteira de gestante e exames" aoPressionar={() => navigation.navigate('Documentos', { doadoraId: usuario.id })} ultimo />
+          <ItemLista icone="book-outline" titulo="Orientações" descricao="Como retirar, guardar e transportar o leite" aoPressionar={() => navigation.navigate('Orientacoes')} ultimo />
         </GrupoLista>
       </View>
     </>
@@ -196,7 +208,7 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
   // Pedidos em paralelo. Para os totais basta 1 item: a contagem vem em meta.total.
   const { dados, erro, carregando, recarregar } = useCarregar(async () => {
     const hoje = hojeIso();
-    const [ativas, triagem, kit, pedidos, laboratorio, rota, proximas, mensagens] = await Promise.all([
+    const [ativas, triagem, kit, pedidos, laboratorio, rota, proximas, mensagens, resumoMes] = await Promise.all([
       listarDoadoras({ statusCadastro: 'ativo', page: 1, pageSize: 1 }),
       listarDoadoras({ statusCadastro: 'ativo', statusAptidao: 'pendente', page: 1, pageSize: 1 }),
       listarDoadoras({ aguardandoKit: true, page: 1, pageSize: 1 }),
@@ -205,6 +217,8 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
       listarColetas({ dataInicio: hoje, dataFim: hoje, page: 1, pageSize: 100 }),
       listarColetas({ statusColeta: 'agendada', dataInicio: somarDias(hoje, 1), page: 1, pageSize: 5 }),
       contarMensagensNaoLidas(),
+      // Litros do mês: se falhar, o painel segue sem esse número.
+      buscarResumo().catch(() => null),
     ]);
     return {
       ativas: ativas.meta.total,
@@ -213,6 +227,7 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
       pedidos: pedidos.meta.total,
       laboratorio: laboratorio.meta.total,
       mensagens: mensagens.mensagens,
+      captadoNoMes: resumoMes ? { ml: resumoMes.volumeColetadoMl, metaLitros: resumoMes.meta.litros } : null,
       // Visitas de hoje, menos as canceladas.
       rotaHoje: rota.itens.filter((c) => c.statusColeta !== 'cancelada'),
       proximas: proximas.itens,
@@ -224,7 +239,12 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
       <View style={{ flex: 1 }}>
         <Text style={estilos.sobretitulo}>{dataPorExtenso(hojeIso())}</Text>
         <Text style={estilos.titulo}>{saudacao()}!</Text>
-        {dados && <Text style={estilos.resumo}>{dados.ativas === 1 ? '1 doadora ativa' : `${dados.ativas} doadoras ativas`} no Banco de Leite</Text>}
+        {dados && (
+          <Text style={estilos.resumo}>
+            {dados.ativas === 1 ? '1 doadora ativa' : `${dados.ativas} doadoras ativas`}
+            {dados.captadoNoMes && ` · ${litros(dados.captadoNoMes.ml)} captados no mês${dados.captadoNoMes.metaLitros ? ` (meta: ${numeroParaTextoBr(dados.captadoNoMes.metaLitros)} L)` : ''}`}
+          </Text>
+        )}
       </View>
       <GrupoBotoes>
         <Botao titulo="+ Cadastrar doadora" aoPressionar={() => navigation.navigate('CadastrarDoadora')} />
@@ -257,6 +277,15 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
           />
         ))
       )}
+    </Quadro>
+  );
+
+  // Ações menos frequentes da equipe, como no protótipo (UC18, UC20, UC22). Só no celular.
+  const maisAcoes = (
+    <Quadro titulo="Mais ações">
+      <ItemLista icone="car-outline" titulo="Relatório da rota" descricao="Veículo, km, horários e caixas térmicas do dia" aoPressionar={() => navigation.navigate('RelatoriosRota')} />
+      <ItemLista icone="megaphone-outline" titulo="Banner de campanha" descricao="Frase ou imagem na tela inicial da doadora" aoPressionar={() => navigation.navigate('Banner')} />
+      <ItemLista icone="person-add-outline" titulo="Cadastrar administrador" descricao="Conta de backup ou transição da equipe" aoPressionar={() => navigation.navigate('Administradores')} ultimo />
     </Quadro>
   );
 
@@ -301,12 +330,14 @@ function PainelEquipe({ navigation, largo }: { navigation: Navegacao; largo: boo
       {largo ? (
         <View style={estilos.colunas}>
           <View style={estilos.colunaDia}>{rotaDeHoje}</View>
+          {/* No PC, "Mais ações" está na barra lateral (grupo Gestão). */}
           <View style={estilos.colunaAcoes}>{proximasColetas}</View>
         </View>
       ) : (
         <>
           {rotaDeHoje}
           {proximasColetas}
+          {maisAcoes}
         </>
       )}
     </>
@@ -409,4 +440,8 @@ const estilos = StyleSheet.create({
   tentar: { alignItems: 'center', minHeight: 48, justifyContent: 'center' },
   link: { fontFamily: fontes.semiNegrito, fontSize: 14, color: cores.rosaForte },
   atalhos: { marginTop: 16 },
+  topoDoadora: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  flex: { flex: 1 },
+  sino: { width: 46, height: 46, borderRadius: 23, backgroundColor: cores.branco, borderWidth: 1, borderColor: cores.borda, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  bolinhaSino: { position: 'absolute', top: -6, right: -6 },
 });

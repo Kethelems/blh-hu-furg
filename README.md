@@ -66,3 +66,7 @@ A interface da **equipe** também roda no navegador do PC (Expo for Web, RNF01),
 - [x] Coletas: disponibilidade informada pela doadora, agendamento pela equipe respeitando a rota (bairro + dia + período), entrega de kit, registro da coleta e resultado do laboratório
 - [x] Orientações e comunicação: orientações baseadas nas normas da rBLH, conversa entre doadora e equipe, notificações, aviso para um grupo com modelos prontos e lembretes automáticos de véspera e do dia da coleta
 - [x] Indicadores: relatório por período, bairro e cidade (atendimentos, volume coletado, descarte na coleta e no laboratório, volume por dia e por bairro), meta de captação do mês definida pela equipe e exibida à doadora
+- [x] Login com Google (RF27) para a doadora
+- [x] Relatório da rota com caixas térmicas (UC18), banner de campanha (UC20), certificado de doadora em PDF (UC21) e cadastro de administrador (UC22)
+- [x] Vencimento automático dos exames com aviso 15 dias antes (RF30)
+- [x] Relatório de indicadores em PDF, guia visual de orientações e navegação por abas no app da doadora

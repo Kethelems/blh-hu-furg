@@ -1,14 +1,15 @@
-import { StyleSheet, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { CartaoColeta, FaixaDaSemana, resumoColetasDoadora } from '../componentes/Coletas';
 import { Mensagem } from '../componentes/Mensagem';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
-import { hojeIso } from '../formularios/conversores';
+import { hojeIso, isoParaDataBr } from '../formularios/conversores';
 import { useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { listarColetas } from '../services/coletas';
 import { useSessao } from '../sessao/SessaoContext';
-import { cores } from '../theme';
+import { cores, raio } from '../theme';
 import { Coleta } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 
@@ -48,16 +49,40 @@ export function MinhasColetasScreen({ navigation }: PropsTela<'MinhasColetas'>) 
       {historico.length > 0 && (
         <>
           <Text style={estilos.secao}>Histórico</Text>
-          {historico.map((c) => (
-            <CartaoColeta key={c.id} coleta={c} paraEquipe={false} aoPressionar={() => abrir(c)} />
-          ))}
+          {historico.map((c) =>
+            // A entrega do kit é o marco do início das doações (como no protótipo).
+            c.tipo === 'entrega_kit' && c.statusColeta === 'realizada' ? (
+              <MarcoKit key={c.id} coleta={c} aoPressionar={() => abrir(c)} />
+            ) : (
+              <CartaoColeta key={c.id} coleta={c} paraEquipe={false} aoPressionar={() => abrir(c)} />
+            ),
+          )}
         </>
       )}
     </Tela>
   );
 }
 
+function MarcoKit({ coleta, aoPressionar }: { coleta: Coleta; aoPressionar: () => void }) {
+  const dia = coleta.registro?.dataRealizada ?? coleta.dataAgendada;
+  return (
+    <Pressable onPress={aoPressionar} style={({ pressed }) => [estilos.marco, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`Marco: kit de coleta entregue${dia ? ` em ${isoParaDataBr(dia)}` : ''}`}>
+      <View style={estilos.iconeMarco}>
+        <Ionicons name="gift-outline" size={22} color={cores.rosaForte} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={estilos.tituloMarco}>Kit de coleta entregue</Text>
+        <Text style={estilos.textoMarco}>{dia ? `${isoParaDataBr(dia)} · ` : ''}o começo da sua jornada como doadora</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 const estilos = StyleSheet.create({
+  marco: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: cores.rosaClaro, borderRadius: raio.medio, padding: 14, marginBottom: 10 },
+  iconeMarco: { width: 42, height: 42, borderRadius: 21, backgroundColor: cores.branco, alignItems: 'center', justifyContent: 'center' },
+  tituloMarco: { fontFamily: fontes.semiNegrito, fontSize: 15, color: cores.tinta },
+  textoMarco: { fontFamily: fontes.texto, fontSize: 13, color: cores.tinta },
   secao: { ...rotuloMaiusculo, marginTop: 8, marginBottom: 8 },
   vazio: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, marginBottom: 12 },
 });

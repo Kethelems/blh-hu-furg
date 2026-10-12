@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mensagem } from '../componentes/Mensagem';
+import { useAjusteTeclado } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { ErroApi } from '../services/api';
 import { GOOGLE_DISPONIVEL, obterTokenGoogle } from '../services/google';
@@ -58,6 +58,7 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
   const ocupado = enviando || entrandoGoogle;
   const [erro, setErro] = useState<string | null>(aviso ?? null);
   const campoSenha = useRef<TextInput>(null);
+  const ajusteTeclado = useAjusteTeclado();
   // Indicador de foco (acessibilidade).
   const [focado, setFocado] = useState<'login' | 'senha' | null>(null);
 
@@ -101,7 +102,7 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
 
   return (
     <SafeAreaView style={estilos.tela} edges={['bottom']}>
-      <KeyboardAvoidingView style={estilos.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={estilos.flex} {...ajusteTeclado}>
         <ScrollView contentContainerStyle={estilos.conteudo} keyboardShouldPersistTaps="handled">
           <View style={estilos.cabecalho}>
             <View style={estilos.logo}>

@@ -63,8 +63,7 @@ function FormularioBebe({ doadoraId, existente, aoSalvar }: { doadoraId: number;
   }
 
   return (
-    <Tela rodape={<Botao titulo={existente ? 'Salvar alterações' : 'Adicionar bebê'} aoPressionar={salvar} carregando={salvando} />}>
-      {erroSalvar && <Mensagem texto={erroSalvar} />}
+    <Tela rodape={<Botao titulo={existente ? 'Salvar alterações' : 'Adicionar bebê'} aoPressionar={salvar} carregando={salvando} />} avisoRodape={erroSalvar && <Mensagem texto={erroSalvar} />}>
       <FormBebe
         valores={bebe}
         erros={erros}

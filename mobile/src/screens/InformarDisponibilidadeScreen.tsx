@@ -54,8 +54,7 @@ export function InformarDisponibilidadeScreen({ navigation }: PropsTela<'Informa
   }
 
   return (
-    <Tela rodape={<Botao titulo="Confirmar disponibilidade" aoPressionar={confirmar} carregando={enviando} />}>
-      {erro && <Mensagem texto={erro} />}
+    <Tela rodape={<Botao titulo="Confirmar disponibilidade" aoPressionar={confirmar} carregando={enviando} />} avisoRodape={erro && <Mensagem texto={erro} />}>
 
       <Opcoes<LocalColeta> rotulo="Como você vai entregar?" opcoes={LOCAIS_COLETA} valor={local} aoMudar={(v) => v && setLocal(v)} obrigatorio />
 

@@ -129,6 +129,18 @@ describe('ColetasService', () => {
       expect(notificacao).not.toHaveProperty('enviadaPor'); // automática: sem profissional
     });
 
+    it('recado da equipe vai na notificação e NÃO apaga a observação que a doadora escreveu no pedido', async () => {
+      await service.agendar(7, { dataAgendada: proximo(1), periodo: 'tarde', recado: 'Deixe os frascos na caixa térmica.' });
+
+      expect(prisma.coleta.update.mock.calls[0][0].data).not.toHaveProperty('observacoes');
+      expect(prisma.notificacao.create.mock.calls[0][0].data.mensagem).toMatch(/agendada para .*. Recado da equipe: Deixe os frascos na caixa térmica.$/);
+    });
+
+    it('sem recado, a notificação é só a confirmação', async () => {
+      await service.agendar(7, { dataAgendada: proximo(1), periodo: 'tarde' });
+      expect(prisma.notificacao.create.mock.calls[0][0].data.mensagem).not.toMatch(/Recado/);
+    });
+
     it('422 (e não 400) fora da rota: Centro numa sexta', async () => {
       const erro = await service.agendar(7, { dataAgendada: proximo(5), periodo: 'tarde' }).catch((e) => e);
       expect(erro).toBeInstanceOf(UnprocessableEntityException);
@@ -162,6 +174,12 @@ describe('ColetasService', () => {
       prisma.coleta.create.mockResolvedValue(coletaDoBanco({ tipo: 'entrega_kit', statusColeta: 'agendada' }));
       await service.criarVisita(2, { tipo: 'entrega_kit', localColeta: 'domiciliar', dataAgendada: proximo(3), periodo: 'tarde' });
       expect(prisma.coleta.create.mock.calls[0][0].data).toMatchObject({ tipo: 'entrega_kit', statusColeta: 'agendada' });
+    });
+
+    it('recado da equipe vai na notificação de confirmação', async () => {
+      prisma.coleta.create.mockResolvedValue(coletaDoBanco({ tipo: 'entrega_kit', statusColeta: 'agendada' }));
+      await service.criarVisita(2, { tipo: 'entrega_kit', localColeta: 'domiciliar', dataAgendada: proximo(3), periodo: 'tarde', recado: 'Vamos ligar antes de chegar.' });
+      expect(prisma.notificacao.create.mock.calls[0][0].data.mensagem).toMatch(/^Entrega do kit de coleta agendada para .*. Recado da equipe: Vamos ligar antes de chegar.$/);
     });
 
     it('422 para doadora que não está apta', async () => {

@@ -109,9 +109,8 @@ function FormularioRegistro({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: ()
   }
 
   return (
-    <Tela rodape={<Botao titulo="Salvar registro" aoPressionar={salvar} carregando={salvando} />}>
+    <Tela rodape={<Botao titulo="Salvar registro" aoPressionar={salvar} carregando={salvando} />} avisoRodape={erro && <Mensagem texto={erro} />}>
       <Mensagem tipo="info" texto={`${coleta.doadora.nome}${coleta.doadora.matricula ? ` · matrícula ${coleta.doadora.matricula}` : ''}\n${coleta.endereco ?? coleta.nomePosto ?? ''}`} />
-      {erro && <Mensagem texto={erro} />}
 
       <Campo rotulo="Data da coleta" value={v.dataRealizada} onChangeText={(t) => alterar('dataRealizada', mascaraData(t))} placeholder="dd/mm/aaaa" keyboardType="number-pad" erro={erros.dataRealizada} obrigatorio />
 

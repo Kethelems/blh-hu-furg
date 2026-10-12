@@ -56,7 +56,12 @@ describe('Rotas de comunicação (integração)', () => {
     expect(resposta.status).toBe(200);
     const { data } = await resposta.json();
     expect(data.secoes.length).toBeGreaterThan(0);
-    for (const secao of data.secoes) expect(secao.fonte).toMatch(/rBLH\/NT/);
+    for (const secao of data.secoes) {
+      expect(secao.fonte).toMatch(/rBLH\/NT/);
+      expect(secao.resumo).toEqual(expect.any(String));
+      // Cada passo tem texto e ícone: o app desenha o guia a partir disso.
+      for (const passo of secao.itens) expect(passo).toEqual({ texto: expect.any(String), icone: expect.stringMatching(/-outline$/) });
+    }
   });
 
   it('POST mensagem: 201 com o conteúdo sem espaços nas pontas', async () => {
