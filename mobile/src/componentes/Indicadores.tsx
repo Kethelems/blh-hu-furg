@@ -26,6 +26,16 @@ export function CartaoNumero({ icone, valor, rotulo, detalhe, cor = 'neutro' }: 
   );
 }
 
+/** Número pequeno com rótulo embaixo (ex.: "6,1 L / doados"). claro: fundo creme, para dentro de cartões brancos. */
+export function NumeroPequeno({ valor, rotulo, claro }: { valor: string; rotulo: string; claro?: boolean }) {
+  return (
+    <View style={[estilos.numeroPequeno, claro && estilos.numeroPequenoClaro]} accessible accessibilityLabel={`${valor} ${rotulo}`}>
+      <Text style={estilos.valorPequeno}>{valor}</Text>
+      <Text style={estilos.rotuloPequeno}>{rotulo}</Text>
+    </View>
+  );
+}
+
 /** Barra de progresso da meta. Acima de 100% fica cheia (e o texto diz o percentual real). */
 export function BarraMeta({ percentual }: { percentual: number }) {
   const largura = Math.min(Math.max(percentual, 0), 100);
@@ -67,6 +77,10 @@ const estilos = StyleSheet.create({
   valor: { fontFamily: fontes.titulo, fontSize: 26, color: cores.tinta, lineHeight: 32 },
   rotulo: { fontFamily: fontes.medio, fontSize: 13, color: cores.tintaSuave },
   detalhe: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave },
+  numeroPequeno: { flex: 1, flexBasis: 70, backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, paddingVertical: 10, paddingHorizontal: 8, alignItems: 'center' },
+  numeroPequenoClaro: { backgroundColor: cores.creme, borderWidth: 0 },
+  valorPequeno: { fontFamily: fontes.titulo, fontSize: 18, color: cores.tinta },
+  rotuloPequeno: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave, textAlign: 'center' },
   trilho: { height: 10, borderRadius: 999, backgroundColor: 'rgba(93,80,65,0.12)', overflow: 'hidden' },
   preenchido: { height: '100%', borderRadius: 999, backgroundColor: cores.rosaForte },
   grafico: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 170, paddingTop: 4 },

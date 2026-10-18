@@ -17,13 +17,13 @@ PostgreSQL
 | Mobile | React Native, Expo, TypeScript |
 | Backend | NestJS, TypeScript, Prisma, JWT + bcrypt, Swagger |
 | Banco de dados | PostgreSQL |
-| Testes | Jest |
+| Testes | Jest (backend: unitários e de integração das rotas; app: Testing Library) |
 
 ## Estrutura
 
 ```
 backend/   API NestJS (módulos, Prisma schema e migrations, testes)
-mobile/    App Expo
+mobile/    App Expo (testes em src/__testes__)
 docs/      Regras de negócio, convenções técnicas e diagramas (casos de uso, classes, modelo relacional)
 ```
 
@@ -43,7 +43,8 @@ npm run start:dev             # API em http://localhost:3000
 ```
 
 - Documentação da API (Swagger): http://localhost:3000/docs
-- Testes: `npm test`
+- Testes: `npm test` (unitários, com o banco simulado)
+- Teste de ponta a ponta: `npm run test:e2e`. Sobe a API inteira num banco **só de teste** (`blh_teste`, no mesmo servidor do `.env`, ou `DATABASE_URL_TESTE`) e percorre a jornada da doadora: cadastro, exame, aprovação, kit, coleta, laboratório, indicadores, mensagens, certificado e arquivamento. O banco de teste é apagado e recriado a cada execução; por segurança, o teste se recusa a rodar se o nome do banco não tiver "teste".
 
 ### Mobile
 
@@ -53,6 +54,8 @@ npm install
 cp .env.example .env          # não precisa editar: o app acha a API pelo IP do computador
 npx expo start                # a = emulador Android, w = navegador (versão web da equipe)
 ```
+
+- Testes: `npm test` (funções, componentes e telas, com a API simulada)
 
 A interface da **equipe** também roda no navegador do PC (Expo for Web, RNF01), com a mesma base de código. A interface da doadora é só para celular.
 

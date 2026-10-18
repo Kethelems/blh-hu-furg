@@ -3,13 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { BarraMeta } from '../componentes/Indicadores';
 import { Mensagem } from '../componentes/Mensagem';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
-import { nomeDoMes, numeroParaTextoBr } from '../formularios/conversores';
+import { litros, nomeDoMes, numeroParaTextoBr } from '../formularios/conversores';
 import { useCarregar } from '../hooks';
 import { buscarMetaAtual } from '../services/indicadores';
 import { cores, raio } from '../theme';
 import { fontes, rotuloMaiusculo } from '../tipografia';
-
-const litrosTexto = (valor: number) => `${numeroParaTextoBr(Math.round(valor * 10) / 10)} L`;
 
 /** Meta de captação do mês e quanto o BLH já captou (UC23). Só totais do BLH, nada de outras doadoras. */
 export function MetaScreen() {
@@ -26,17 +24,17 @@ export function MetaScreen() {
     <Tela>
       <LinearGradient colors={[cores.rosaClaro, cores.rosa]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={estilos.cartao}>
         <Text style={estilos.rotulo}>Captado em {nomeDoMes(dados.mes)}</Text>
-        <Text style={estilos.numero}>{litrosTexto(litrosCaptados)}</Text>
+        <Text style={estilos.numero}>{litros(litrosCaptados * 1000)}</Text>
         {litrosMeta === null ? (
           <Text style={estilos.texto}>A equipe do BLH ainda não definiu a meta deste mês.</Text>
         ) : (
           <>
-            <Text style={estilos.texto}>de uma meta de {litrosTexto(litrosMeta)}</Text>
+            <Text style={estilos.texto}>de uma meta de {litros(litrosMeta * 1000)}</Text>
             <View style={estilos.barra}>
               <BarraMeta percentual={percentualAtingido ?? 0} />
             </View>
             <View style={estilos.linha}>
-              <Text style={estilos.detalhe}>{restante > 0 ? `${litrosTexto(restante)} restantes` : 'Meta alcançada!'}</Text>
+              <Text style={estilos.detalhe}>{restante > 0 ? `${litros(restante * 1000)} restantes` : 'Meta alcançada!'}</Text>
               <Text style={estilos.detalhe}>{numeroParaTextoBr(percentualAtingido ?? 0)}% concluído</Text>
             </View>
           </>

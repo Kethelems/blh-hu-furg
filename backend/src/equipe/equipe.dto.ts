@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { Senha } from '../common/validators/senha.validator';
 import { textoOpcional } from '../common/validators/transformacoes';
 
 /** UC22: nova conta de administrador do BLH (backup ou transição na equipe). */
@@ -18,11 +19,8 @@ export class CriarAdministradorDto {
   @IsEmail({}, { message: 'Informe um e-mail válido.' })
   email!: string;
 
-  // Mesmas regras de senha do resto do app (72: limite do bcrypt).
   @ApiProperty({ example: 'senhaInicial123', minLength: 8, maxLength: 72 })
-  @MaxLength(72, { message: 'A senha deve ter no máximo 72 caracteres.' })
-  @MinLength(8, { message: 'A senha deve ter pelo menos 8 caracteres.' })
-  @IsString({ message: 'Informe uma senha inicial.' })
+  @Senha('Informe uma senha inicial.')
   senha!: string;
 
   @ApiPropertyOptional({ example: 'Enfermeira' })

@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
+import { NumeroPequeno } from '../componentes/Indicadores';
 import { Mensagem } from '../componentes/Mensagem';
 import { SeloSituacao } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
@@ -80,9 +81,9 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
 
       {resumo && resumo.doacoes > 0 && (
         <View style={estilos.numeros}>
-          <Numero valor={litros(resumo.volumeTotalMl)} rotulo="doados" />
-          <Numero valor={String(resumo.doacoes)} rotulo={resumo.doacoes === 1 ? 'doação' : 'doações'} />
-          {resumo.primeiraDoacao && <Numero valor={`${MESES[Number(resumo.primeiraDoacao.slice(5, 7)) - 1].slice(0, 3)}/${resumo.primeiraDoacao.slice(0, 4)}`} rotulo="doadora desde" />}
+          <NumeroPequeno valor={litros(resumo.volumeTotalMl)} rotulo="doados" />
+          <NumeroPequeno valor={String(resumo.doacoes)} rotulo={resumo.doacoes === 1 ? 'doação' : 'doações'} />
+          {resumo.primeiraDoacao && <NumeroPequeno valor={`${MESES[Number(resumo.primeiraDoacao.slice(5, 7)) - 1].slice(0, 3)}/${resumo.primeiraDoacao.slice(0, 4)}`} rotulo="doadora desde" />}
         </View>
       )}
 
@@ -145,20 +146,8 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
   );
 }
 
-function Numero({ valor, rotulo }: { valor: string; rotulo: string }) {
-  return (
-    <View style={estilos.numero} accessible accessibilityLabel={`${valor} ${rotulo}`}>
-      <Text style={estilos.valorNumero}>{valor}</Text>
-      <Text style={estilos.rotuloNumero}>{rotulo}</Text>
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
   numeros: { flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 4 },
-  numero: { flex: 1, backgroundColor: cores.branco, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, paddingVertical: 12, alignItems: 'center' },
-  valorNumero: { fontFamily: fontes.titulo, fontSize: 20, color: cores.tinta },
-  rotuloNumero: { fontFamily: fontes.texto, fontSize: 12, color: cores.tintaSuave },
   destaque: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: raio.grande, padding: 20, marginBottom: 8 },
   // Texto escuro em vez do branco do protótipo, que ficava abaixo do contraste mínimo (4,5:1).
   inicial: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },

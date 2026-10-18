@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, PayloadTooLargeException, UnprocessableEntityException } from '@nestjs/common';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { hojeNoBlh } from '../common/datas';
 import { DocumentosService, daquiAMeses } from './documentos.service';
@@ -56,7 +57,7 @@ describe('DocumentosService', () => {
 
   beforeEach(() => {
     prisma = criarPrismaFalso();
-    service = new DocumentosService(prisma as unknown as PrismaService);
+    service = new DocumentosService(prisma as unknown as PrismaService, new NotificacoesService(prisma as unknown as PrismaService));
     prisma.doadora.findUnique.mockResolvedValue({ id: 2, matricula: null });
   });
 

@@ -10,8 +10,9 @@ import {
 import { Prisma, StatusAnalise, TipoDocumento } from '@prisma/client';
 import { hojeNoBlh } from '../common/datas';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
-import { garantirAcessoProprio } from '../common/permissoes';
+import { garantirAcessoProprio, garantirDoadoraExiste } from '../common/permissoes';
 import { doadoraParaApi, selecaoDoadora } from '../doadoras/doadora.mapper';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DefinirAptidaoDto } from './dto/documentos.dto';
 import { TAMANHO_MAXIMO_BYTES, TipoArquivo, detectarTipoArquivo } from './tipo-arquivo';
@@ -23,7 +24,10 @@ const selecaoDocumento = { id: true, doadoraId: true, tipoDocumento: true, dataE
 
 @Injectable()
 export class DocumentosService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificacoes: NotificacoesService,
+  ) {}
 
   /**
    * UC03: envio de documento ou exame (também pela equipe, em nome da doadora). O arquivo vai
@@ -43,7 +47,7 @@ export class DocumentosService {
       throw new BadRequestException('Formato não aceito. Envie uma foto (JPG ou PNG) ou um PDF.');
     }
 
-    await this.garantirDoadoraExiste(doadoraId);
+    await garantirDoadoraExiste(this.prisma, doadoraId);
 
     const documento = await this.prisma.documentoExame.create({
       // O Prisma espera Uint8Array para bytea.
@@ -56,7 +60,7 @@ export class DocumentosService {
   /** Documentos da doadora, sem o conteúdo dos arquivos. */
   async listar(doadoraId: number, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(doadoraId, usuario);
-    await this.garantirDoadoraExiste(doadoraId);
+    await garantirDoadoraExiste(this.prisma, doadoraId);
     return this.prisma.documentoExame.findMany({
       where: { doadoraId },
       select: selecaoDocumento,
@@ -135,14 +139,7 @@ export class DocumentosService {
     }
     if (primeiraAprovacao) {
       operacoes.push(
-        this.prisma.notificacao.create({
-          data: {
-            doadoraId,
-            tipo: 'cadastro_aprovado',
-            mensagem: `Seu cadastro foi aprovado! Sua matrícula no BLH é ${dto.matricula}. Em breve a equipe entra em contato para a entrega do kit de coleta.`,
-            // enviadaPor fica null por ser automática.
-          },
-        }),
+        this.notificacoes.notificar(doadoraId, 'cadastro_aprovado', `Seu cadastro foi aprovado! Sua matrícula no BLH é ${dto.matricula}. Em breve a equipe entra em contato para a entrega do kit de coleta.`),
       );
     }
 
@@ -159,10 +156,6 @@ export class DocumentosService {
     }
   }
 
-  private async garantirDoadoraExiste(id: number): Promise<void> {
-    const doadora = await this.prisma.doadora.findUnique({ where: { id }, select: { id: true } });
-    if (!doadora) throw new NotFoundException('Doadora não encontrada.');
-  }
 
   private async garantirMatriculaLivre(matricula: string): Promise<void> {
     const emUso = await this.prisma.doadora.findUnique({ where: { matricula }, select: { id: true } });

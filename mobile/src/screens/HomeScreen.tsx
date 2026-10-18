@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ComponentProps, ReactNode, useCallback, useState } from 'react';
+import { ComponentProps, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BannerCampanha } from '../componentes/BannerCampanha';
 import { Botao } from '../componentes/Botao';
 import { AcaoCartao, CartaoColeta, SeloColeta, janelaHorario, ondeColeta, quandoColeta, resumoColetasDoadora } from '../componentes/Coletas';
 import { GrupoBotoes, useModoPC } from '../componentes/LayoutWeb';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
+import { Quadro } from '../componentes/Quadro';
 import { ContadorNaoLidas } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { agoraNoBlh, dataPorExtenso, hojeIso, litros, numeroParaTextoBr, somarDias } from '../formularios/conversores';
@@ -65,7 +66,7 @@ export function HomeScreen({ navigation }: PropsTela<'Inicio'>) {
     // tela estreita tem o botão no rodapé.
     <Tela larga={largo} rodape={usuario.perfil === 'equipe' && !largo ? <Botao titulo="Sair da conta" variante="secundario" carregando={saindo} aoPressionar={sairDaConta} /> : undefined}>
       {/* O painel da equipe tem o próprio topo. */}
-      {usuario.doadora && <InicioDoadora usuario={usuario} doadora={usuario.doadora} primeiroNome={primeiroNome} navigation={navigation} />}
+      {usuario.doadora && <InicioDoadora doadora={usuario.doadora} primeiroNome={primeiroNome} navigation={navigation} />}
 
       {usuario.perfil === 'equipe' && <PainelEquipe navigation={navigation} largo={largo} />}
     </Tela>
@@ -76,7 +77,7 @@ export function HomeScreen({ navigation }: PropsTela<'Inicio'>) {
  * Home da doadora. "Tenho leite disponível" fica sempre visível; quando ela ainda não pode usar
  * (UC04: apta, com kit e sem coleta em aberto), aparece bloqueado com o motivo.
  */
-function InicioDoadora({ usuario, doadora, primeiroNome, navigation }: { usuario: Usuario; doadora: NonNullable<Usuario['doadora']>; primeiroNome: string; navigation: Navegacao }) {
+function InicioDoadora({ doadora, primeiroNome, navigation }: { doadora: NonNullable<Usuario['doadora']>; primeiroNome: string; navigation: Navegacao }) {
   // As coletas dizem se o kit foi entregue e qual é a próxima.
   const { dados, erro, carregando, recarregar } = useCarregar(() => listarColetas({ page: 1, pageSize: 100 }));
   const coletas = dados?.itens;
@@ -365,23 +366,6 @@ function Indicador({ icone, valor, rotulo, aoPressionar, largo }: { icone: NomeI
   );
 }
 
-/** Bloco do painel com título e link opcional. */
-function Quadro({ titulo, acao, children }: { titulo: string; acao?: { texto: string; aoPressionar: () => void }; children: ReactNode }) {
-  return (
-    <View style={estilos.quadro}>
-      <View style={estilos.linhaSecao}>
-        <Text style={estilos.tituloQuadro}>{titulo}</Text>
-        {acao && (
-          <Pressable onPress={acao.aoPressionar} hitSlop={8} accessibilityRole="link">
-            <Text style={estilos.link}>{acao.texto}</Text>
-          </Pressable>
-        )}
-      </View>
-      {children}
-    </View>
-  );
-}
-
 /** Estado vazio com ícone. */
 function Vazio({ icone, texto }: { icone: NomeIcone; texto: string }) {
   return (
@@ -408,9 +392,6 @@ const estilos = StyleSheet.create({
   valorIndicador: { fontFamily: fontes.titulo, fontSize: 30, color: cores.tinta, lineHeight: 34 },
   valorZerado: { color: cores.tintaSuave },
   rotuloIndicador: { fontFamily: fontes.medio, fontSize: 13, color: cores.tintaSuave },
-  quadro: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 18, marginBottom: 16 },
-  tituloQuadro: { fontFamily: fontes.titulo, fontSize: 19, color: cores.tinta },
-  linhaSecao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   vazioQuadro: { alignItems: 'center', gap: 8, paddingVertical: 24 },
   vazio: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, textAlign: 'center' },
   proxima: { paddingVertical: 10, gap: 2 },

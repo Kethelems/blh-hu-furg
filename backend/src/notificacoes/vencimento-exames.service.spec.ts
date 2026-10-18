@@ -1,4 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificacoesService } from './notificacoes.service';
 import { VencimentoExamesService } from './vencimento-exames.service';
 
 // 11/10/2026, 9h em Rio Grande.
@@ -11,7 +12,7 @@ describe('VencimentoExamesService (RF30)', () => {
     notificacao: { findFirst: jest.fn(), create: jest.fn((args) => ({ op: 'notificacao', ...args })) },
     $transaction: jest.fn(async (ops: unknown[]) => Promise.all(ops)),
   };
-  const service = new VencimentoExamesService(prisma as unknown as PrismaService);
+  const service = new VencimentoExamesService(prisma as unknown as PrismaService, new NotificacoesService(prisma as unknown as PrismaService));
 
   beforeEach(() => {
     jest.clearAllMocks();

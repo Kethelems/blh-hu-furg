@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, TipoNotificacao } from '@prisma/client';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
-import { dataParaBanco } from '../doadoras/doadora.mapper';
+import { dataParaBanco } from '../common/conversao';
 import { PrismaService } from '../prisma/prisma.service';
 import { EnviarAvisoDto, ListarNotificacoesDto } from './dto/notificacoes.dto';
 

@@ -33,3 +33,12 @@ export function somarDias(data: Date, dias: number): Date {
 export function inicioDoDiaNoBlh(agora = new Date()): Date {
   return new Date(hojeNoBlh(agora).getTime() + 3 * 60 * 60 * 1000);
 }
+
+/**
+ * Filtro de um período em dias de Rio Grande para colunas de data e hora (timestamptz): da
+ * meia-noite de "inicio" até a meia-noite do dia seguinte a "fim" (AAAA-MM-DD).
+ */
+export function intervaloDeDiasNoBlh(inicio: string, fim = inicio): { gte: Date; lt: Date } {
+  const diaSeguinte = somarDias(new Date(`${fim}T00:00:00Z`), 1).toISOString().slice(0, 10);
+  return { gte: new Date(`${inicio}T00:00:00-03:00`), lt: new Date(`${diaSeguinte}T00:00:00-03:00`) };
+}

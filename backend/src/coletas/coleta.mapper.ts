@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { hojeNoBlh } from '../common/datas';
-import { dataParaApi, decimalParaApi } from '../doadoras/doadora.mapper';
+import { dataParaApi, decimalParaApi } from '../common/conversao';
 import { POSTOS, Posto, regraDaRota } from './rotas';
 
 /**

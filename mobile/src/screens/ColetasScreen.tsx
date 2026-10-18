@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { AcaoCartao, CabecalhoTabelaColetas, CartaoColeta, LinhaColeta, quandoColeta } from '../componentes/Coletas';
 import { useModoPC } from '../componentes/LayoutWeb';
-import { AbasFiltro, CampoBusca, ListaPaginada, TopoLista } from '../componentes/Lista';
+import { AbasFiltro, CampoBusca, ChipsEscolha, ListaPaginada, TopoLista } from '../componentes/Lista';
 import { dataCurta, proximosDias } from '../formularios/conversores';
 import { useComEspera, useListaPaginada } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { listarColetas } from '../services/coletas';
 import { cores } from '../theme';
-import { fontes, rotuloMaiusculo } from '../tipografia';
+import { rotuloMaiusculo } from '../tipografia';
 
 /** Abas da agenda da equipe (UC10, UC11, UC17). */
 const ABAS = [
@@ -49,20 +49,7 @@ export function ColetasScreen({ navigation, route }: PropsTela<'Coletas'>) {
         <CampoBusca valor={bairro} aoMudar={setBairro} placeholder="Filtrar por bairro..." rotulo="Filtrar por bairro" />
         <AbasFiltro abas={ABAS} ativa={aba} aoMudar={setAba} />
         {aba.chave === 'agendadas' && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={estilos.dias}>
-            {[null, ...proximosDias(6, DIAS_DE_ROTA)].map((d) => (
-              <Pressable
-                key={d ?? 'todos'}
-                onPress={() => setDia(d)}
-                hitSlop={4}
-                style={[estilos.chipDia, d === dia && estilos.chipDiaAtivo]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: d === dia }}
-              >
-                <Text style={[estilos.textoDia, d === dia && estilos.textoDiaAtivo]}>{d ? dataCurta(d) : 'Todos os dias'}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          <ChipsEscolha<string | null> opcoes={[{ valor: null, rotulo: 'Todos os dias' }, ...proximosDias(6, DIAS_DE_ROTA).map((d) => ({ valor: d, rotulo: dataCurta(d) }))]} valor={dia} aoMudar={setDia} />
         )}
       </TopoLista>
 
@@ -101,10 +88,5 @@ export function ColetasScreen({ navigation, route }: PropsTela<'Coletas'>) {
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
-  dias: { gap: 8, paddingBottom: 4 },
-  chipDia: { paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: cores.bordaCampo, backgroundColor: cores.cartao },
-  chipDiaAtivo: { backgroundColor: cores.rosaForte, borderColor: cores.rosaForte },
-  textoDia: { fontFamily: fontes.medio, fontSize: 13, color: cores.tinta },
-  textoDiaAtivo: { color: cores.branco, fontFamily: fontes.semiNegrito },
   tituloDia: { ...rotuloMaiusculo, marginTop: 10, marginBottom: 6 },
 });

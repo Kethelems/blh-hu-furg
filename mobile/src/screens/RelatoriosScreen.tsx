@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { BarraMeta, CartaoNumero, GraficoPorDia } from '../componentes/Indicadores';
 import { useModoPC } from '../componentes/LayoutWeb';
-import { CampoBusca } from '../componentes/Lista';
+import { CampoBusca, ChipsEscolha } from '../componentes/Lista';
 import { Mensagem } from '../componentes/Mensagem';
+import { Quadro } from '../componentes/Quadro';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { dataBrParaIso, hojeIso, isoParaDataBr, litros, mascaraData, nomeDoMes, numeroBrParaNumero, numeroParaTextoBr, somarDias } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar, useComEspera } from '../hooks';
@@ -52,25 +53,16 @@ export function RelatoriosScreen() {
     periodo !== 'personalizado' ? null : !inicioIso || !fimIso ? 'Digite as duas datas (dd/mm/aaaa).' : inicioIso > fimIso ? 'A data inicial precisa ser igual ou anterior à final.' : null;
   const datas = periodo === 'personalizado' ? (erroPeriodo ? null : { dataInicio: inicioIso!, dataFim: fimIso! }) : datasDoPeriodo(periodo);
 
-  const relatorio = useCarregar(() => (datas ? buscarIndicadores({ ...datas, cidade: cidade ?? undefined, bairro: bairroAplicado || undefined }) : Promise.resolve(null)));
+  // Busca de novo sempre que período, cidade ou bairro mudam.
+  const relatorio = useCarregar(() => (datas ? buscarIndicadores({ ...datas, cidade: cidade ?? undefined, bairro: bairroAplicado || undefined }) : Promise.resolve(null)), [datas?.dataInicio, datas?.dataFim, cidade, bairroAplicado]);
   const resumo = useCarregar(() => buscarResumo());
 
-  // Filtros mudaram: busca de novo. Na abertura não, porque o useCarregar já busca.
-  const chaveFiltros = `${datas?.dataInicio}|${datas?.dataFim}|${cidade}|${bairroAplicado}`;
-  const primeira = useRef(true);
-  useEffect(() => {
-    if (primeira.current) {
-      primeira.current = false;
-      return;
-    }
-    void relatorio.recarregar();
-  }, [chaveFiltros]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Tela larga={modoPC}>
       {/* Filtros */}
       <View style={estilos.filtros}>
-        <Chips rotulo="Período" opcoes={PERIODOS.map((p) => ({ valor: p.chave, rotulo: p.rotulo }))} valor={periodo} aoMudar={(v) => setPeriodo(v as ChavePeriodo)} />
+        <ChipsEscolha<ChavePeriodo> rotulo="Período" opcoes={PERIODOS.map((p) => ({ valor: p.chave, rotulo: p.rotulo }))} valor={periodo} aoMudar={setPeriodo} />
         {periodo === 'personalizado' && (
           <View style={estilos.datas}>
             <View style={estilos.flex}>
@@ -81,7 +73,7 @@ export function RelatoriosScreen() {
             </View>
           </View>
         )}
-        <Chips rotulo="Cidade" opcoes={[{ valor: '', rotulo: 'Todas' }, ...CIDADES.map((c) => ({ valor: c, rotulo: c.replace('/RS', '') }))]} valor={cidade ?? ''} aoMudar={(v) => setCidade(v || null)} />
+        <ChipsEscolha<string | null> rotulo="Cidade" opcoes={[{ valor: null, rotulo: 'Todas' }, ...CIDADES.map((c) => ({ valor: c, rotulo: c.replace('/RS', '') }))]} valor={cidade} aoMudar={setCidade} />
         <CampoBusca valor={bairro} aoMudar={setBairro} placeholder="Filtrar por bairro..." rotulo="Filtrar por bairro" />
       </View>
 
@@ -268,33 +260,6 @@ function MetaDoMes({ resumo }: { resumo: ReturnType<typeof useCarregar<Awaited<R
   );
 }
 
-function Chips({ rotulo, opcoes, valor, aoMudar }: { rotulo: string; opcoes: { valor: string; rotulo: string }[]; valor: string; aoMudar: (v: string) => void }) {
-  return (
-    <View style={estilos.blocoChips}>
-      <Text style={estilos.rotulo}>{rotulo}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={estilos.chips}>
-        {opcoes.map((o) => {
-          const marcado = o.valor === valor;
-          return (
-            <Pressable key={o.valor} onPress={() => aoMudar(o.valor)} hitSlop={4} style={[estilos.chip, marcado && estilos.chipMarcado]} accessibilityRole="radio" accessibilityState={{ checked: marcado }}>
-              <Text style={[estilos.textoChip, marcado && estilos.textoChipMarcado]}>{o.rotulo}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
-
-function Quadro({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <View style={estilos.quadro}>
-      <Text style={estilos.tituloQuadro}>{titulo}</Text>
-      {children}
-    </View>
-  );
-}
-
 function Linha({ rotulo, valor, destaque }: { rotulo: string; valor: string; destaque?: boolean }) {
   return (
     <View style={[estilos.linha, destaque && estilos.linhaDestaque]}>
@@ -308,13 +273,6 @@ const estilos = StyleSheet.create({
   flex: { flex: 1 },
   filtros: { gap: 10, marginTop: 8, marginBottom: 16 },
   datas: { flexDirection: 'row', gap: 12 },
-  blocoChips: { gap: 6 },
-  rotulo: { ...rotuloMaiusculo },
-  chips: { gap: 8 },
-  chip: { paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: cores.bordaCampo, backgroundColor: cores.cartao },
-  chipMarcado: { backgroundColor: cores.rosaForte, borderColor: cores.rosaForte },
-  textoChip: { fontFamily: fontes.medio, fontSize: 13, color: cores.tinta },
-  textoChipMarcado: { color: cores.branco, fontFamily: fontes.semiNegrito },
   meta: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 18, gap: 10, marginBottom: 16 },
   linhaTitulo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   textoMeta: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave },
@@ -328,7 +286,6 @@ const estilos = StyleSheet.create({
   atualizando: { opacity: 0.6 },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 16 },
   vazio: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave, textAlign: 'center', marginVertical: 24, lineHeight: 20 },
-  quadro: { backgroundColor: cores.branco, borderRadius: raio.medio, borderWidth: 1, borderColor: cores.borda, padding: 18, marginBottom: 16, gap: 4 },
   tituloQuadro: { fontFamily: fontes.titulo, fontSize: 19, color: cores.tinta, marginBottom: 6 },
   linha: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: cores.borda },
   linhaDestaque: { borderBottomWidth: 0 },

@@ -8,8 +8,11 @@ import { confirmar } from './dialogos';
 const MENSAGEM_GENERICA = 'Ocorreu um erro inesperado. Tente novamente.';
 export const mensagemDeErro = (e: unknown) => (e instanceof ErroApi ? e.message : MENSAGEM_GENERICA);
 
-/** Busca os dados ao abrir a tela e sempre que ela volta a aparecer. Devolve dados, erro e carregando. */
-export function useCarregar<T>(buscar: () => Promise<T>) {
+/**
+ * Busca os dados ao abrir a tela e sempre que ela volta a aparecer. Devolve dados, erro e carregando.
+ * dependencias: valores (ex.: filtros) que, quando mudam, fazem buscar de novo.
+ */
+export function useCarregar<T>(buscar: () => Promise<T>, dependencias: readonly unknown[] = []) {
   const [dados, setDados] = useState<T | undefined>(undefined);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -33,6 +36,17 @@ export function useCarregar<T>(buscar: () => Promise<T>) {
       void recarregar();
     }, [recarregar]),
   );
+
+  // Filtros mudaram: busca de novo. Na abertura não, porque o useFocusEffect acima já buscou.
+  const chave = JSON.stringify(dependencias);
+  const primeiraVez = useRef(true);
+  useEffect(() => {
+    if (primeiraVez.current) {
+      primeiraVez.current = false;
+      return;
+    }
+    void recarregar();
+  }, [chave, recarregar]);
 
   return { dados, erro, carregando, recarregar };
 }

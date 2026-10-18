@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { diaMes, hojeNoBlh, somarDias } from '../common/datas';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificacoesService } from './notificacoes.service';
 
 /** Quantos dias antes do vencimento a doadora recebe "exames vencendo" (decisão da autora). */
 export const DIAS_AVISO_VENCIMENTO = 15;
@@ -15,7 +16,10 @@ export const DIAS_AVISO_VENCIMENTO = 15;
 export class VencimentoExamesService implements OnApplicationBootstrap {
   private readonly logger = new Logger(VencimentoExamesService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificacoes: NotificacoesService,
+  ) {}
 
   onApplicationBootstrap() {
     if (process.env.NODE_ENV !== 'test') void this.executar();
@@ -49,14 +53,11 @@ export class VencimentoExamesService implements OnApplicationBootstrap {
         // Venceu: volta para pendente e avisa, as duas coisas juntas (ou nenhuma).
         await this.prisma.$transaction([
           this.prisma.doadora.update({ where: { id: doadora.id }, data: { statusAptidao: 'pendente' } }),
-          this.prisma.notificacao.create({
-            data: {
-              doadoraId: doadora.id,
-              tipo: 'exames_vencidos',
-              mensagem:
-                'Seus exames venceram (6 meses desde a validação). Seu cadastro continua ativo: para voltar a doar, envie exames atualizados em "Meu cadastro" > "Documentos e exames" e a equipe valida de novo.',
-            },
-          }),
+          this.notificacoes.notificar(
+            doadora.id,
+            'exames_vencidos',
+            'Seus exames venceram (6 meses desde a validação). Seu cadastro continua ativo: para voltar a doar, envie exames atualizados em "Meu cadastro" > "Documentos e exames" e a equipe valida de novo.',
+          ),
         ]);
         vencidas += 1;
         continue;
@@ -68,13 +69,7 @@ export class VencimentoExamesService implements OnApplicationBootstrap {
         select: { id: true },
       });
       if (jaAvisada) continue;
-      await this.prisma.notificacao.create({
-        data: {
-          doadoraId: doadora.id,
-          tipo: 'exames_vencendo',
-          mensagem: `Seus exames vencem em ${diaMes(validade)}. Para continuar apta a doar, envie exames atualizados em "Meu cadastro" > "Documentos e exames".`,
-        },
-      });
+      await this.notificacoes.notificar(doadora.id, 'exames_vencendo', `Seus exames vencem em ${diaMes(validade)}. Para continuar apta a doar, envie exames atualizados em "Meu cadastro" > "Documentos e exames".`);
       avisadas += 1;
     }
     return { avisadas, vencidas };

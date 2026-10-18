@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { dataParaApi } from '../doadoras/doadora.mapper';
-import { hojeNoBlh, somarDias } from '../common/datas';
+import { dataParaApi } from '../common/conversao';
+import { hojeNoBlh, intervaloDeDiasNoBlh } from '../common/datas';
 import { PrismaService } from '../prisma/prisma.service';
 import { consolidar, percentualDaMeta } from './consolidacao';
 import { FiltrosIndicadoresDto } from './dto/indicadores.dto';
@@ -9,9 +9,6 @@ import { FiltrosIndicadoresDto } from './dto/indicadores.dto';
 /** Período longo demais deixaria a consulta pesada (sem cache, decisão do MVP). */
 const MAXIMO_DIAS_PERIODO = 366;
 const UM_DIA_MS = 24 * 60 * 60 * 1000;
-
-/** Instante da meia-noite de Rio Grande de um dia "AAAA-MM-DD" (sem horário de verão desde 2019). */
-const meiaNoiteNoBlh = (dia: string) => new Date(`${dia}T00:00:00-03:00`);
 
 /** "AAAA-MM" do dia de hoje em Rio Grande. */
 const mesAtual = () => dataParaApi(hojeNoBlh())!.slice(0, 7);
@@ -101,7 +98,7 @@ export class IndicadoresService {
   /** Registros de coletas realizadas no período (pela data da coleta, em Rio Grande). */
   private async consolidarPeriodo(filtros: { dataInicio: string; dataFim: string; bairro?: string | null; cidade?: string | null }) {
     const where: Prisma.RegistroColetaWhereInput = {
-      dataRealizada: { gte: meiaNoiteNoBlh(filtros.dataInicio), lt: meiaNoiteNoBlh(somarDiasIso(filtros.dataFim, 1)) },
+      dataRealizada: intervaloDeDiasNoBlh(filtros.dataInicio, filtros.dataFim),
       coleta: {
         statusColeta: 'realizada',
         bairro: filtros.bairro ? { contains: filtros.bairro, mode: 'insensitive' } : undefined,
@@ -131,5 +128,3 @@ export class IndicadoresService {
   }
 }
 
-/** "AAAA-MM-DD" somado de n dias. */
-const somarDiasIso = (dia: string, n: number) => dataParaApi(somarDias(new Date(`${dia}T00:00:00Z`), n))!;

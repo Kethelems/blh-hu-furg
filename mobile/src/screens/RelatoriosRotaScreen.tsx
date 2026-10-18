@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
+import { NumeroPequeno } from '../componentes/Indicadores';
 import { ListaPaginada, TopoLista } from '../componentes/Lista';
 import { dataPorExtenso, litros, numeroParaTextoBr } from '../formularios/conversores';
 import { useListaPaginada } from '../hooks';
@@ -8,7 +9,7 @@ import { PropsTela } from '../navegacao';
 import { listarRelatoriosRota } from '../services/relatoriosRota';
 import { cores, raio } from '../theme';
 import { RelatorioRota } from '../tipos';
-import { fontes, rotuloMaiusculo } from '../tipografia';
+import { fontes } from '../tipografia';
 
 const graus = (valor: number | null) => (valor === null ? '—' : `${numeroParaTextoBr(valor)} °C`);
 
@@ -42,10 +43,10 @@ function CartaoRelatorio({ relatorio: r }: { relatorio: RelatorioRota }) {
       <Text style={estilos.data}>{dataPorExtenso(r.data)}</Text>
       <Text style={estilos.linha}>{[r.placaVeiculo, equipe].filter(Boolean).join(' · ') || 'Veículo e equipe não informados'}</Text>
       <View style={estilos.numeros}>
-        <Numero rotulo="Visitas" valor={r.totalVisitasEfetuadas === null ? '—' : String(r.totalVisitasEfetuadas)} />
-        <Numero rotulo="Leite" valor={r.volumeTotalLeiteMl === null ? '—' : litros(r.volumeTotalLeiteMl)} />
-        <Numero rotulo="Km rodados" valor={r.kmRodados === null ? '—' : String(r.kmRodados)} />
-        <Numero rotulo="Horário" valor={horario ?? '—'} />
+        <NumeroPequeno claro rotulo="Visitas" valor={r.totalVisitasEfetuadas === null ? '—' : String(r.totalVisitasEfetuadas)} />
+        <NumeroPequeno claro rotulo="Leite" valor={r.volumeTotalLeiteMl === null ? '—' : litros(r.volumeTotalLeiteMl)} />
+        <NumeroPequeno claro rotulo="Km rodados" valor={r.kmRodados === null ? '—' : String(r.kmRodados)} />
+        <NumeroPequeno claro rotulo="Horário" valor={horario ?? '—'} />
       </View>
       <Text style={estilos.detalhe}>
         Veículo: saída {graus(r.temperaturaSaidaVeiculo)} · chegada {graus(r.temperaturaChegadaVeiculo)}
@@ -60,15 +61,6 @@ function CartaoRelatorio({ relatorio: r }: { relatorio: RelatorioRota }) {
   );
 }
 
-function Numero({ rotulo, valor }: { rotulo: string; valor: string }) {
-  return (
-    <View style={estilos.numero}>
-      <Text style={estilos.valorNumero}>{valor}</Text>
-      <Text style={estilos.rotuloNumero}>{rotulo}</Text>
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
   acao: { alignSelf: 'flex-start', minWidth: 240 },
@@ -76,8 +68,5 @@ const estilos = StyleSheet.create({
   data: { fontFamily: fontes.titulo, fontSize: 18, color: cores.tinta },
   linha: { fontFamily: fontes.medio, fontSize: 14, color: cores.tinta },
   numeros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 4 },
-  numero: { flexGrow: 1, flexBasis: 70, backgroundColor: cores.creme, borderRadius: raio.pequeno, padding: 8 },
-  valorNumero: { fontFamily: fontes.semiNegrito, fontSize: 15, color: cores.tinta },
-  rotuloNumero: { ...rotuloMaiusculo, fontSize: 10 },
   detalhe: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave },
 });

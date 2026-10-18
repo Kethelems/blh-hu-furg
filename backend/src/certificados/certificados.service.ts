@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { dataParaApi } from '../doadoras/doadora.mapper';
+import { dataParaApi } from '../common/conversao';
 import { hojeNoBlh } from '../common/datas';
+import { garantirDoadoraExiste } from '../common/permissoes';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -22,8 +23,7 @@ export class CertificadosService {
 
   /** Resumo das doações para a própria doadora (Meu cadastro) e para a equipe. */
   async resumo(doadoraId: number) {
-    const existe = await this.prisma.doadora.findUnique({ where: { id: doadoraId }, select: { id: true } });
-    if (!existe) throw new NotFoundException('Doadora não encontrada.');
+    await garantirDoadoraExiste(this.prisma, doadoraId);
     return this.somarDoacoes(doadoraId);
   }
 

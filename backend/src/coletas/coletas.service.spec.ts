@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { hojeNoBlh } from '../common/datas';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ColetasService } from './coletas.service';
 import { RegistrarColetaDto } from './dto/coletas.dto';
@@ -57,7 +58,7 @@ describe('ColetasService', () => {
 
   beforeEach(() => {
     prisma = criarPrismaFalso();
-    service = new ColetasService(prisma as unknown as PrismaService);
+    service = new ColetasService(prisma as unknown as PrismaService, new NotificacoesService(prisma as unknown as PrismaService));
     prisma.doadora.findUnique.mockResolvedValue(CADASTRO_OK);
   });
 

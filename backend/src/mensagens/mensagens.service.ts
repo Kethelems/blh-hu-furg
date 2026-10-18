@@ -1,8 +1,8 @@
-import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma, Remetente } from '@prisma/client';
 import { PaginacaoDto } from '../common/dto/paginacao.dto';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
-import { garantirAcessoProprio } from '../common/permissoes';
+import { garantirAcessoProprio, garantirDoadoraExiste } from '../common/permissoes';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EnviarMensagemDto } from './dto/mensagens.dto';
@@ -32,7 +32,7 @@ export class MensagensService {
   /** As últimas mensagens, da mais antiga para a mais nova (ordem de leitura do chat). */
   async listar(doadoraId: number, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(doadoraId, usuario);
-    await this.garantirDoadoraExiste(doadoraId);
+    await garantirDoadoraExiste(this.prisma, doadoraId);
 
     const recentes = await this.prisma.mensagem.findMany({
       where: { doadoraId },
@@ -49,7 +49,7 @@ export class MensagensService {
    */
   async enviar(doadoraId: number, dto: EnviarMensagemDto, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(doadoraId, usuario);
-    await this.garantirDoadoraExiste(doadoraId);
+    await garantirDoadoraExiste(this.prisma, doadoraId);
 
     const mensagem = await this.prisma.mensagem.create({
       data: {
@@ -77,7 +77,7 @@ export class MensagensService {
   /** Marca como lidas as mensagens do outro lado (abrir a conversa = ler). */
   async marcarLidas(doadoraId: number, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(doadoraId, usuario);
-    await this.garantirDoadoraExiste(doadoraId);
+    await garantirDoadoraExiste(this.prisma, doadoraId);
 
     const { count } = await this.prisma.mensagem.updateMany({
       where: { doadoraId, remetente: remetenteOposto(usuario), lida: false },
@@ -139,10 +139,6 @@ export class MensagensService {
 
   // ---------------------------------------------------------------------------
 
-  private async garantirDoadoraExiste(id: number): Promise<void> {
-    const doadora = await this.prisma.doadora.findUnique({ where: { id }, select: { id: true } });
-    if (!doadora) throw new NotFoundException('Doadora não encontrada.');
-  }
 
   private async contaDaEquipe(): Promise<number> {
     const equipe = await this.prisma.profissionalBlh.findFirst({ select: { id: true }, orderBy: { id: 'asc' } });

@@ -9,7 +9,8 @@ import {
 import { LocalColeta, Periodo, Prisma, TipoNotificacao } from '@prisma/client';
 import { diaMes, hojeNoBlh, quando } from '../common/datas';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
-import { dataParaBanco } from '../doadoras/doadora.mapper';
+import { dataParaBanco } from '../common/conversao';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ColetaApi, coletaParaApi, diaParaMomento, selecaoColeta } from './coleta.mapper';
 import { AgendarColetaDto, CriarVisitaDto, ListarColetasDto, RegistrarColetaDto, ResultadoLaboratorioDto, SolicitarColetaDto } from './dto/coletas.dto';
@@ -29,7 +30,10 @@ type DoadoraParaColeta = Prisma.DoadoraGetPayload<{ select: typeof selecaoEndere
 
 @Injectable()
 export class ColetasService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificacoes: NotificacoesService,
+  ) {}
 
   /**
    * UC04: a doadora informa que tem leite. Só vale depois da aptidão (UC09) e da entrega do kit
@@ -110,7 +114,7 @@ export class ColetasService {
         },
         select: selecaoColeta,
       }),
-      this.notificar(doadoraId, 'confirmacao', comRecado(`${nomeDaVisita(dto.tipo)} agendada para ${quando(dataAgendada, dto.periodo)}.`, dto.recado)),
+      this.notificacoes.notificar(doadoraId, 'confirmacao', comRecado(`${nomeDaVisita(dto.tipo)} agendada para ${quando(dataAgendada, dto.periodo)}.`, dto.recado)),
     ]);
     return coletaParaApi(coleta);
   }
@@ -185,7 +189,7 @@ export class ColetasService {
         },
         select: selecaoColeta,
       }),
-      this.notificar(
+      this.notificacoes.notificar(
         coleta.doadoraId,
         'confirmacao',
         comRecado(`${nomeDaVisita(coleta.tipo)} ${reagendamento ? 'remarcada' : 'agendada'} para ${quando(dataAgendada, dto.periodo)}.`, dto.recado),
@@ -206,7 +210,7 @@ export class ColetasService {
 
     const [atualizada] = await this.prisma.$transaction([
       this.prisma.coleta.update({ where: { id }, data: { statusColeta: 'cancelada' }, select: selecaoColeta }),
-      this.notificar(coleta.doadoraId, 'cancelamento', `${texto} Em caso de dúvida, fale com a equipe do BLH.`),
+      this.notificacoes.notificar(coleta.doadoraId, 'cancelamento', `${texto} Em caso de dúvida, fale com a equipe do BLH.`),
     ]);
     return coletaParaApi(atualizada);
   }
@@ -253,7 +257,7 @@ export class ColetasService {
         data: { coletaId: id, dataRealizada: diaParaMomento(dto.dataRealizada), observacoes: dto.observacoes ?? null, ...dadosLeite },
       }),
       this.prisma.coleta.update({ where: { id }, data: { statusColeta: 'realizada' }, select: selecaoColeta }),
-      this.notificar(coleta.doadoraId, ...notificacao),
+      this.notificacoes.notificar(coleta.doadoraId, ...notificacao),
     ]);
     return coletaParaApi(atualizada);
   }
@@ -280,7 +284,7 @@ export class ColetasService {
     if (registro.resultadoLaboratorio !== dto.resultadoLaboratorio) {
       const diaColeta = registro.dataRealizada ? ` em ${diaMes(hojeNoBlh(registro.dataRealizada))}` : '';
       operacoes.push(
-        this.notificar(
+        this.notificacoes.notificar(
           registro.coleta.doadoraId,
           'resultado_laboratorio',
           dto.resultadoLaboratorio === 'aproveitado'
@@ -362,10 +366,6 @@ export class ColetasService {
     return data;
   }
 
-  /** Notificação automática (enviadaPor fica null). */
-  private notificar(doadoraId: number, tipo: TipoNotificacao, mensagem: string) {
-    return this.prisma.notificacao.create({ data: { doadoraId, tipo, mensagem } });
-  }
 }
 
 // -----------------------------------------------------------------------------

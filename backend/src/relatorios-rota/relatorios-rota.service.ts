@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { dataParaApi, dataParaBanco, decimalParaApi } from '../doadoras/doadora.mapper';
-import { somarDias } from '../common/datas';
+import { dataParaApi, dataParaBanco, decimalParaApi } from '../common/conversao';
+import { intervaloDeDiasNoBlh } from '../common/datas';
 import { PrismaService } from '../prisma/prisma.service';
 import { CriarRelatorioRotaDto, ListarRelatoriosRotaDto } from './relatorios-rota.dto';
 
@@ -54,8 +54,7 @@ export class RelatoriosRotaService {
   async sugestao(data: string) {
     const registros = await this.prisma.registroColeta.findMany({
       where: {
-        // Data da coleta ao meio-dia de Rio Grande (como é gravada): basta o intervalo do dia.
-        dataRealizada: { gte: new Date(`${data}T00:00:00-03:00`), lt: new Date(`${dataParaApi(somarDias(dataParaBanco(data)!, 1))}T00:00:00-03:00`) },
+        dataRealizada: intervaloDeDiasNoBlh(data),
         coleta: { statusColeta: 'realizada', localColeta: 'domiciliar' },
       },
       select: { volumeMl: true },

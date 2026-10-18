@@ -2,7 +2,7 @@ import { ReactElement, ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ListaPaginada as EstadoLista } from '../hooks';
 import { CorSelo, cores, raio, selos } from '../theme';
-import { fontes } from '../tipografia';
+import { fontes, rotuloMaiusculo } from '../tipografia';
 import { Botao } from './Botao';
 import { useEstiloConteudo } from './LayoutWeb';
 import { ErroAoCarregar } from './Tela';
@@ -51,6 +51,35 @@ export function AbasFiltro<A extends { chave: string; rotulo: string; cor: CorSe
         );
       })}
     </ScrollView>
+  );
+}
+
+/**
+ * Escolha única em chips que rolam para o lado (ex.: período, cidade, dia). null serve para a
+ * opção "todos". A marcada fica em vinho; o leitor de tela ouve "selecionado".
+ */
+export function ChipsEscolha<T extends string | null>({ rotulo, opcoes, valor, aoMudar }: { rotulo?: string; opcoes: readonly { valor: T; rotulo: string }[]; valor: T; aoMudar: (valor: T) => void }) {
+  return (
+    <View style={estilos.blocoChips}>
+      {rotulo ? <Text style={estilos.rotuloChips}>{rotulo}</Text> : null}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={estilos.abas}>
+        {opcoes.map((o) => {
+          const marcado = o.valor === valor;
+          return (
+            <Pressable
+              key={o.valor ?? 'todos'}
+              onPress={() => aoMudar(o.valor)}
+              hitSlop={4}
+              style={[estilos.chip, marcado && estilos.chipMarcado]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: marcado }}
+            >
+              <Text style={[estilos.textoChip, marcado && estilos.textoChipMarcado]}>{o.rotulo}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -112,6 +141,12 @@ const estilos = StyleSheet.create({
   abaAtiva: { borderColor: cores.tinta },
   textoAba: { fontFamily: fontes.medio, fontSize: 14 },
   textoAbaAtiva: { fontFamily: fontes.negrito },
+  blocoChips: { gap: 6 },
+  rotuloChips: { ...rotuloMaiusculo },
+  chip: { paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: cores.bordaCampo, backgroundColor: cores.cartao },
+  chipMarcado: { backgroundColor: cores.rosaForte, borderColor: cores.rosaForte },
+  textoChip: { fontFamily: fontes.medio, fontSize: 13, color: cores.tinta },
+  textoChipMarcado: { color: cores.branco, fontFamily: fontes.semiNegrito },
   centro: { flex: 1 },
   lista: { padding: 16, paddingTop: 4, flexGrow: 1 },
   contagem: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginBottom: 8 },

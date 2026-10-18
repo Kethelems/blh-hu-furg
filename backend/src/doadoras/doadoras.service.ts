@@ -9,16 +9,8 @@ import { Prisma } from '@prisma/client';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { garantirAcessoProprio } from '../common/permissoes';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  DoadoraApi,
-  dataParaBanco,
-  doadoraParaApi,
-  historicoParaApi,
-  lactenteParaApi,
-  resumoParaApi,
-  selecaoDoadora,
-  selecaoResumo,
-} from './doadora.mapper';
+import { DoadoraApi, doadoraParaApi, historicoParaApi, lactenteParaApi, resumoParaApi, selecaoDoadora, selecaoResumo } from './doadora.mapper';
+import { dataParaBanco } from '../common/conversao';
 import { AtualizarDoadoraDto } from './dto/atualizar-doadora.dto';
 import { FichaDoadoraDto } from './dto/ficha.dto';
 import { HistoricoSaudeDto } from './dto/historico-saude.dto';
