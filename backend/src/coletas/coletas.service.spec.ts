@@ -205,6 +205,42 @@ describe('ColetasService', () => {
     });
   });
 
+  describe('pedirOutraData (a doadora não pode na data marcada)', () => {
+    const agendada = { id: 7, doadoraId: 2, tipo: 'coleta_leite', statusColeta: 'agendada', dataAgendada: new Date(`${proximo(1)}T00:00:00Z`), periodo: 'tarde' };
+
+    it('volta para "solicitada" sem data nem período e não cria notificação', async () => {
+      prisma.coleta.findUnique.mockResolvedValue(agendada);
+      prisma.coleta.update.mockResolvedValue(coletaDoBanco());
+      const coleta = await service.pedirOutraData(7, MARIA);
+      expect(prisma.coleta.update.mock.calls[0][0].data).toEqual({ statusColeta: 'solicitada', dataAgendada: null, periodo: null });
+      expect(coleta.statusColeta).toBe('solicitada');
+      expect(prisma.notificacao.create).not.toHaveBeenCalled();
+    });
+
+    it('403 na coleta de outra doadora, sem alterar nada', async () => {
+      prisma.coleta.findUnique.mockResolvedValue({ ...agendada, doadoraId: 5 });
+      await expect(service.pedirOutraData(7, MARIA)).rejects.toThrow(ForbiddenException);
+      expect(prisma.coleta.update).not.toHaveBeenCalled();
+    });
+
+    it('422 na entrega de kit', async () => {
+      prisma.coleta.findUnique.mockResolvedValue({ ...agendada, tipo: 'entrega_kit' });
+      await expect(service.pedirOutraData(7, MARIA)).rejects.toThrow(UnprocessableEntityException);
+      expect(prisma.coleta.update).not.toHaveBeenCalled();
+    });
+
+    it.each(['solicitada', 'realizada', 'cancelada'])('409 se a coleta está %s', async (statusColeta) => {
+      prisma.coleta.findUnique.mockResolvedValue({ ...agendada, statusColeta });
+      await expect(service.pedirOutraData(7, MARIA)).rejects.toThrow(ConflictException);
+      expect(prisma.coleta.update).not.toHaveBeenCalled();
+    });
+
+    it('404 se a coleta não existe', async () => {
+      prisma.coleta.findUnique.mockResolvedValue(null);
+      await expect(service.pedirOutraData(7, MARIA)).rejects.toThrow(NotFoundException);
+    });
+  });
+
   // ---------------------------------------------------------------------------
   describe('registrar (UC12)', () => {
     const hoje = hojeNoBlh().toISOString().slice(0, 10);

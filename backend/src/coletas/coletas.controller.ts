@@ -94,6 +94,17 @@ export class ColetasController {
     return Resposta.comMensagem(coleta, 'Coleta cancelada. A doadora foi avisada pelo aplicativo.');
   }
 
+  @Patch('coletas/:id/pedir-outra-data')
+  @Roles('doadora')
+  @ApiOperation({ summary: '(Doadora) Avisar que não pode na data marcada: a coleta volta para a equipe remarcar' })
+  @ApiNotFoundResponse({ type: RespostaErro })
+  @ApiConflictResponse({ type: RespostaErro, description: 'A coleta não está agendada.' })
+  @ApiUnprocessableEntityResponse({ type: RespostaErro, description: 'Entrega de kit: a mudança é feita com a equipe.' })
+  async pedirOutraData(@Param('id', IdPipe) id: number, @UsuarioAtual() doadora: UsuarioAutenticado) {
+    const coleta = await this.coletasService.pedirOutraData(id, doadora);
+    return Resposta.comMensagem(coleta, 'Pronto! A equipe do BLH vai escolher outra data e avisar você.');
+  }
+
   @Post('coletas/:id/registrar')
   @Roles('equipe')
   @ApiOperation({ summary: '(Equipe) Registrar a coleta realizada: volume, frasco, armazenamento, conformidade (UC12)' })

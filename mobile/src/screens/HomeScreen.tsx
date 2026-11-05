@@ -117,7 +117,7 @@ function InicioDoadora({ doadora, primeiroNome, navigation }: { doadora: NonNull
       : !kitRecebido
         ? 'Disponível depois que você receber o kit de coleta.'
         : leiteEmAberto
-          ? 'Você já tem uma coleta em aberto. Para alterá-la, fale com a equipe do BLH.'
+          ? 'Você já tem uma coleta em aberto. Se não puder na data marcada, abra a coleta. Para outras mudanças, fale com a equipe do BLH.'
           : null;
 
   return (

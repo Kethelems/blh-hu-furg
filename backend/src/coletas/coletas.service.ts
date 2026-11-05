@@ -216,6 +216,25 @@ export class ColetasService {
   }
 
   /**
+   * A doadora avisa que não pode receber a equipe na data marcada: a coleta volta para "solicitada",
+   * sem data, e a equipe remarca. Não cancela, porque coleta cancelada não pode ser remarcada e ela
+   * teria que informar o leite de novo. Sem data, os lembretes também deixam de sair.
+   */
+  async pedirOutraData(id: number, doadora: UsuarioAutenticado): Promise<ColetaApi> {
+    const coleta = await this.buscarParaAlterar(id);
+    if (coleta.doadoraId !== doadora.id) throw new ForbiddenException('Você só pode alterar as suas próprias coletas.');
+    if (coleta.tipo !== 'coleta_leite') throw new UnprocessableEntityException('Para mudar a entrega do kit, fale com a equipe do BLH.');
+    if (coleta.statusColeta !== 'agendada') throw new ConflictException('Esta coleta não está agendada, então não dá para pedir outra data.');
+
+    const atualizada = await this.prisma.coleta.update({
+      where: { id },
+      data: { statusColeta: 'solicitada', dataAgendada: null, periodo: null },
+      select: selecaoColeta,
+    });
+    return coletaParaApi(atualizada);
+  }
+
+  /**
    * UC12: cria o registro_coleta e marca a coleta como realizada, na mesma transação.
    * Coleta de leite exige volume, frasco e conformidade, e o resultado do laboratório começa
    * como "aguardando" (UC17). Entrega de kit não tem dados de leite.

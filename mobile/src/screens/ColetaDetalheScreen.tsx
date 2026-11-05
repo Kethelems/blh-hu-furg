@@ -10,7 +10,7 @@ import { confirmar } from '../dialogos';
 import { dataBrParaIso, dataNoFuturo, hojeIso, isoParaDataBr, mascaraData, volumeMl } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
-import { buscarColeta, cancelarColeta, registrarResultado } from '../services/coletas';
+import { buscarColeta, cancelarColeta, pedirOutraData, registrarResultado } from '../services/coletas';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { CONFORMIDADES, Coleta, FREEZERS, GAVETAS, NOME_RESULTADO_LAB, NOME_TIPO_COLETA, POSTOS, TIPOS_FRASCO, rotuloDe } from '../tipos';
@@ -21,8 +21,9 @@ const COR_RESULTADO = { aguardando: 'ambar', aproveitado: 'verde', descartado: '
 
 
 /**
- * Detalhe da coleta. A doadora só vê; a equipe agenda, registra ou cancela conforme a situação e,
- * depois da coleta, registra o resultado do laboratório (UC17), separado do registro.
+ * Detalhe da coleta. A doadora vê e, com a coleta de leite agendada, pode pedir outra data; a equipe
+ * agenda, registra ou cancela conforme a situação e, depois da coleta, registra o resultado do
+ * laboratório (UC17), separado do registro.
  */
 export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDetalhe'>) {
   const { coletaId } = route.params;
@@ -31,6 +32,7 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
   const { dados: coleta, erro, carregando, recarregar } = useCarregar(() => buscarColeta(coletaId));
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
+  const [pedindoData, setPedindoData] = useState(false);
 
   if (carregando && !coleta) return <Carregando />;
   if (erro && !coleta) return <ErroAoCarregar mensagem={erro} aoTentarDeNovo={recarregar} />;
@@ -54,6 +56,26 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
       setErroAcao(mensagemDeErro(e));
     } finally {
       setCancelando(false);
+    }
+  }
+
+  async function naoPossoNesseDia() {
+    const ok = await confirmar({
+      titulo: 'Não pode nesse dia?',
+      mensagem: 'A equipe do BLH vai escolher outra data e avisar você. Se não tem mais leite para doar, avise a equipe pelo chat.',
+      confirmar: 'Pedir outra data',
+      cancelar: 'Voltar',
+    });
+    if (!ok) return;
+    setErroAcao(null);
+    setPedindoData(true);
+    try {
+      await pedirOutraData(coletaId);
+      await recarregar();
+    } catch (e) {
+      setErroAcao(mensagemDeErro(e));
+    } finally {
+      setPedindoData(false);
     }
   }
 
@@ -92,6 +114,10 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
 
       {ehEquipe && status === 'realizada' && coleta.tipo === 'coleta_leite' && coleta.registro && (
         <ResultadoLaboratorio coleta={coleta} aoSalvar={recarregar} />
+      )}
+
+      {!ehEquipe && status === 'agendada' && coleta.tipo === 'coleta_leite' && (
+        <Botao titulo="Não posso nesse dia" variante="secundario" carregando={pedindoData} aoPressionar={naoPossoNesseDia} />
       )}
 
       {ehEquipe && emAberto && (

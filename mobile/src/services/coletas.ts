@@ -40,6 +40,8 @@ export const agendarColeta = (id: number, dados: { dataAgendada: string; periodo
 
 export const cancelarColeta = (id: number) => requisicao<Coleta>(`/coletas/${id}/cancelar`, { metodo: 'PATCH', autenticada: true });
 
+export const pedirOutraData = (id: number) => requisicao<Coleta>(`/coletas/${id}/pedir-outra-data`, { metodo: 'PATCH', autenticada: true });
+
 export const registrarColeta = (id: number, dados: Record<string, unknown>) =>
   requisicao<Coleta>(`/coletas/${id}/registrar`, { metodo: 'POST', corpo: dados, autenticada: true });
 

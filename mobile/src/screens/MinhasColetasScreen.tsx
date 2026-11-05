@@ -37,7 +37,7 @@ export function MinhasColetasScreen({ navigation }: PropsTela<'MinhasColetas'>) 
 
       {!apta && <Mensagem tipo="info" texto="Você poderá informar disponibilidade de leite depois que a equipe do BLH validar seus exames." />}
       {apta && !kitRecebido && <Mensagem tipo="info" texto="Você foi aprovada! A equipe vai agendar a entrega do seu kit de coleta. Assim que receber, você já pode avisar aqui quando tiver leite." />}
-      {coletaEmAberto && <Mensagem tipo="info" texto="Você já tem uma coleta em aberto. Para alterá-la, fale com a equipe do BLH." />}
+      {coletaEmAberto && <Mensagem tipo="info" texto="Você já tem uma coleta em aberto. Se não puder na data marcada, abra a coleta. Para outras mudanças, fale com a equipe do BLH." />}
 
       <Text style={estilos.secao}>Coletas marcadas</Text>
       {proximas.length === 0 ? (
