@@ -188,7 +188,11 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
               rotulo="Matrícula"
               obrigatorio
               value={matricula}
-              onChangeText={setMatricula}
+              onChangeText={(t) => {
+                setMatricula(t);
+                // Como nos outros formulários: ao corrigir o campo, o erro dele some.
+                setErrosAptidao((e) => ({ ...e, matricula: undefined }));
+              }}
               erro={errosAptidao.matricula}
               autoCapitalize="characters"
               dica="Primeira aprovação: informe a matrícula que o BLH atribuiu a ela."
@@ -204,7 +208,10 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
           rotulo={aptidao === 'nao_apta' ? 'Motivo (enviado à doadora por mensagem)' : 'Mensagem para a doadora (opcional)'}
           obrigatorio={aptidao === 'nao_apta'}
           value={motivo}
-          onChangeText={setMotivo}
+          onChangeText={(t) => {
+            setMotivo(t);
+            setErrosAptidao((e) => ({ ...e, motivo: undefined }));
+          }}
           erro={errosAptidao.motivo}
           multiline
           style={estilos.motivo}
