@@ -10,7 +10,9 @@ import { fontes, rotuloMaiusculo } from '../tipografia';
  * compactos. Vale só no navegador, em tela larga e com a equipe logada.
  */
 
-const LARGURA_MINIMA_PC = 900;
+// Abaixo disso, a barra lateral (~250 px) deixa a agenda, de 6 colunas, apertada; a janela
+// estreita usa o layout do celular, que se adapta bem a essas larguras.
+const LARGURA_MINIMA_PC = 1024;
 /** Largura máxima no PC: larga para painel e listas, estreita para formulários. */
 const LARGURA_PC = { larga: 1180, estreita: 900 } as const;
 
