@@ -48,6 +48,7 @@ import { SessaoProvider, useSessao } from './src/sessao/SessaoContext';
 import { cores } from './src/theme';
 import { Usuario } from './src/tipos';
 import { fontes } from './src/tipografia';
+import './src/estiloWeb';
 
 /**
  * Ao abrir, confere o token guardado: válido, entra direto; 401/403, apaga e mostra o login com o

@@ -13,7 +13,8 @@ const RAIO_TERRA_KM = 6371;
  * RF26: distância em linha reta entre o endereço da doadora e o BLH. O Nominatim (OpenStreetMap)
  * dá as coordenadas e a fórmula de Haversine calcula a distância.
  * Só roda quando o endereço é gravado (regra de negócio) e busca por rua e cidade: só pelo bairro,
- * nos testes, o resultado caiu em outra cidade. Se falhar, a distância fica null e o cadastro é salvo.
+ * nos testes, o resultado caiu em outra cidade. Resultado de outra cidade é descartado. Se falhar,
+ * a distância fica null e o cadastro é salvo.
  */
 @Injectable()
 export class GeocodificacaoService {
@@ -39,9 +40,11 @@ export class GeocodificacaoService {
 
     // "Rio Grande/RS" vira cidade "Rio Grande" e estado "RS".
     const [cidade, estado = 'RS'] = cidadeComUf.split('/').map((parte) => parte.trim());
+    // Vários resultados, com o endereço detalhado, para conferir a cidade de cada um (ver abaixo).
     const parametros = new URLSearchParams({
       format: 'jsonv2',
-      limit: '1',
+      limit: '5',
+      addressdetails: '1',
       countrycodes: 'br',
       street: endereco,
       city: cidade,
@@ -57,11 +60,15 @@ export class GeocodificacaoService {
         this.logger.warn(`Geocodificação respondeu ${resposta.status}; distância não calculada.`);
         return null;
       }
-      const resultados = (await resposta.json()) as Array<{ lat: string; lon: string }>;
-      if (resultados.length === 0) return null; // endereço não encontrado
+      const resultados = (await resposta.json()) as ResultadoNominatim[];
+      // Só vale um resultado da cidade pedida. Quando a rua não existe nela, o Nominatim devolve a
+      // de mesmo nome em outra cidade (ex.: "Rua dos Andradas" de Rio Grande caía em Porto Alegre,
+      // a 237 km, porque "Rio Grande" também casa com "Rio Grande do Sul").
+      const daCidade = resultados.find((r) => ehDaCidade(r, cidade));
+      if (!daCidade) return null; // endereço não encontrado na cidade da doadora
 
-      const latitude = Number(resultados[0].lat);
-      const longitude = Number(resultados[0].lon);
+      const latitude = Number(daCidade.lat);
+      const longitude = Number(daCidade.lon);
       return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
     } catch (erro) {
       this.logger.warn(`Geocodificação indisponível (${erro instanceof Error ? erro.name : 'erro'}); distância não calculada.`);
@@ -83,6 +90,28 @@ export class GeocodificacaoService {
 interface Coordenadas {
   latitude: number;
   longitude: number;
+}
+
+interface ResultadoNominatim {
+  lat: string;
+  lon: string;
+  address?: Partial<Record<'city' | 'town' | 'village' | 'municipality', string>>;
+}
+
+const semAcento = (texto: string) =>
+  texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim();
+
+/**
+ * O nome da cidade não vem sempre no mesmo campo: Rio Grande vem em "city", São José do Norte em
+ * "town" e Pelotas em "municipality" (com "city" = "Sede"). Por isso confere todos.
+ */
+function ehDaCidade(resultado: ResultadoNominatim, cidade: string): boolean {
+  const a = resultado.address ?? {};
+  return [a.city, a.town, a.village, a.municipality].some((nome) => nome !== undefined && semAcento(nome) === semAcento(cidade));
 }
 
 /** Distância entre dois pontos na superfície da Terra (fórmula de Haversine). */

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { LadoALado } from '../componentes/LadoALado';
@@ -17,6 +17,11 @@ type Conformidade = NonNullable<RegistroColeta['statusConformidade']>;
 export function RegistrarColetaScreen({ navigation, route }: PropsTela<'RegistrarColeta'>) {
   const { coletaId } = route.params;
   const { dados: coleta, erro, recarregar } = useCarregar(() => buscarColeta(coletaId));
+
+  // A mesma tela registra coleta de leite e entrega de kit: o título acompanha o tipo da visita.
+  useLayoutEffect(() => {
+    if (coleta) navigation.setOptions({ title: coleta.tipo === 'entrega_kit' ? 'Registrar entrega do kit' : 'Registrar coleta' });
+  }, [coleta?.tipo, navigation]);
 
   if (erro && !coleta) return <ErroAoCarregar mensagem={erro} aoTentarDeNovo={recarregar} />;
   if (!coleta) return <Carregando />;
@@ -59,7 +64,7 @@ function FormularioRegistro({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: ()
   function validar() {
     const e: typeof erros = {};
     const realizada = dataBrParaIso(v.dataRealizada);
-    if (!realizada || dataNoFuturo(realizada)) e.dataRealizada = 'Informe a data da coleta (hoje ou antes).';
+    if (!realizada || dataNoFuturo(realizada)) e.dataRealizada = `Informe a data da ${ehLeite ? 'coleta' : 'entrega'} (hoje ou antes).`;
     if (ehLeite) {
       const volume = numeroBrParaNumero(v.volumeMl);
       if (volume === null || Number.isNaN(volume) || volume <= 0) e.volumeMl = 'Informe o volume coletado, em ml.';
@@ -112,7 +117,7 @@ function FormularioRegistro({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: ()
     <Tela rodape={<Botao titulo="Salvar registro" aoPressionar={salvar} carregando={salvando} />} avisoRodape={erro && <Mensagem texto={erro} />}>
       <Mensagem tipo="info" texto={`${coleta.doadora.nome}${coleta.doadora.matricula ? ` · matrícula ${coleta.doadora.matricula}` : ''}\n${coleta.endereco ?? coleta.nomePosto ?? ''}`} />
 
-      <Campo rotulo="Data da coleta" value={v.dataRealizada} onChangeText={(t) => alterar('dataRealizada', mascaraData(t))} placeholder="dd/mm/aaaa" keyboardType="number-pad" erro={erros.dataRealizada} obrigatorio />
+      <Campo rotulo={ehLeite ? 'Data da coleta' : 'Data da entrega'} value={v.dataRealizada} onChangeText={(t) => alterar('dataRealizada', mascaraData(t))} placeholder="dd/mm/aaaa" keyboardType="number-pad" erro={erros.dataRealizada} obrigatorio />
 
       {!ehLeite && <Mensagem tipo="info" texto="Entrega inicial de frascos e etiquetas: sem leite para registrar. Ao salvar, a doadora passa a poder informar disponibilidade de leite." />}
 

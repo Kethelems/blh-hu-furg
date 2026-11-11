@@ -168,8 +168,8 @@ export function LinhaColeta({ coleta, aoPressionar, acoes }: { coleta: Coleta; a
       accessibilityRole="button"
       accessibilityLabel={`${coleta.doadora.nome}, ${NOME_TIPO_COLETA[coleta.tipo]}, ${data}`}
     >
-      <Text style={[estilos.celula, estilos.celulaForte, { flex: COLUNAS[0].flex }]} numberOfLines={1}>{data}</Text>
-      {/* Até 2 linhas: em telas de ~1024 px, "Coleta de leite · 4 fr." e os nomes de posto não cabem em uma. */}
+      {/* Até 2 linhas: em telas de ~1024 px, "Sex 23/10 · Manhã", "Coleta de leite · 4 fr." e os nomes de posto não cabem em uma. */}
+      <Text style={[estilos.celula, estilos.celulaForte, { flex: COLUNAS[0].flex }]} numberOfLines={2}>{data}</Text>
       <Text style={[estilos.celula, { flex: COLUNAS[1].flex }]} numberOfLines={2}>{coleta.doadora.nome}</Text>
       <Text style={[estilos.celula, { flex: COLUNAS[2].flex }]} numberOfLines={2}>{coleta.localColeta === 'posto' ? (coleta.nomePosto ?? 'Posto') : (coleta.bairro ?? '—')}</Text>
       <Text style={[estilos.celula, { flex: COLUNAS[3].flex }]} numberOfLines={2}>{NOME_TIPO_COLETA[coleta.tipo]}{frascos}</Text>

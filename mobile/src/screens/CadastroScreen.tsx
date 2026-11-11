@@ -44,6 +44,47 @@ const ETAPA_DOCUMENTOS = 4;
 /** Bebê da etapa Bebê. A chave identifica o bebê na lista e nos erros. */
 type BebeNaLista = { chave: number; valores: EstadoBebe };
 
+/** Nome de cada campo validado, igual ao rótulo da tela, para o aviso acima do botão. */
+const NOMES_CAMPOS: Record<string, string> = {
+  nome: 'Nome completo',
+  email: 'E-mail',
+  cpf: 'CPF',
+  dataNascimento: 'Data de nascimento',
+  telefone: 'Telefone',
+  cns: 'Cartão SUS (CNS)',
+  dataDoacaoAnterior: 'Data da doação anterior',
+  senha: 'Criar senha',
+  confirmacao: 'Confirmar senha',
+  cep: 'CEP',
+  aguaEncanada: 'Água encanada',
+  redeEsgoto: 'Rede de esgoto',
+  possuiFreezer: 'Refrigerador/freezer em casa',
+  energiaEletrica: 'Energia elétrica',
+  dataParto: 'Data do parto',
+  numeroConsultasPreNatal: 'Nº de consultas pré-natal',
+  altura: 'Altura',
+  pesoGestacionalInicial: 'Peso gestacional inicial',
+  pesoGestacionalFinal: 'Peso gestacional final',
+  hemoglobina: 'Hemoglobina',
+  hematocrito: 'Hematócrito',
+  'bebe.dataNascimento': 'Data de nascimento do bebê',
+  'bebe.pesoNascer': 'Peso ao nascer',
+  'bebe.comprimento': 'Comprimento',
+  'bebe.cns': 'Cartão SUS do bebê',
+};
+
+/**
+ * Aviso acima do botão "Continuar" quando a etapa tem erro. O campo com erro pode estar fora da
+ * tela (ex.: a senha, no fim da etapa 1); sem este aviso, parece que o botão não funcionou.
+ */
+export function avisoDosCampos(chaves: string[]): string | null {
+  const nomes = [...new Set(chaves.map((c) => NOMES_CAMPOS[c]).filter(Boolean))];
+  if (chaves.length === 0) return null;
+  if (nomes.length === 0) return 'Confira os campos destacados em vermelho.';
+  const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`;
+  return nomes.length === 1 ? `Confira o campo destacado em vermelho: ${lista}.` : `Confira os campos destacados em vermelho: ${lista}.`;
+}
+
 /**
  * Autocadastro em etapas, como no protótipo (UC01 a UC03). As etapas 1 a 4 são enviadas numa
  * chamada só, para não sobrar cadastro pela metade. Os documentos vêm na etapa 5 porque o envio
@@ -196,10 +237,17 @@ function AssistenteCadastro({ modo, google, criarConta, concluir }: PropsAssiste
     }
   }
 
+  // Calculado dos erros atuais: ao corrigir um campo, o erro dele some e o aviso se atualiza sozinho.
+  const camposComErro = [
+    ...Object.entries(erros).filter(([, v]) => v).map(([k]) => k),
+    ...Object.values(errosBebes).flatMap((e) => Object.entries(e).filter(([, v]) => v).map(([k]) => 'bebe.' + k)),
+  ];
+  const aviso = erroEnvio ?? avisoDosCampos(camposComErro);
+
   return (
     <Tela
       chaveRolagem={etapa}
-      avisoRodape={erroEnvio && <Mensagem texto={erroEnvio} />}
+      avisoRodape={aviso && <Mensagem texto={aviso} />}
       rodape={
         etapa === ETAPA_DOCUMENTOS ? (
           // Sem "Voltar": a ficha já foi gravada.
@@ -220,7 +268,10 @@ function AssistenteCadastro({ modo, google, criarConta, concluir }: PropsAssiste
         {ETAPAS.map((nome, i) => (
           <View key={nome} style={estilos.etapa}>
             <View style={[estilos.barra, i <= etapa && estilos.barraAtiva]} />
-            <Text style={[estilos.nomeEtapa, i <= etapa && estilos.nomeEtapaAtiva]}>{nome}</Text>
+            {/* 1 linha: em tela estreita "Documentos" não cabia e quebrava em "Documento" + "s". */}
+            <Text style={[estilos.nomeEtapa, i <= etapa && estilos.nomeEtapaAtiva]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+              {nome}
+            </Text>
           </View>
         ))}
       </View>
@@ -264,7 +315,14 @@ function AssistenteCadastro({ modo, google, criarConta, concluir }: PropsAssiste
                 }}
               />
               {i > 0 && (
-                <Pressable onPress={() => setBebes((lista) => lista.filter((b) => b.chave !== chave))} accessibilityRole="button">
+                <Pressable
+                  onPress={() => {
+                    setBebes((lista) => lista.filter((b) => b.chave !== chave));
+                    // Os erros do bebê removido saem junto, senão o aviso do rodapé continuaria citando-os.
+                    setErrosBebes(({ [chave]: _removido, ...resto }) => resto);
+                  }}
+                  accessibilityRole="button"
+                >
                   <Text style={estilos.link}>Remover este bebê</Text>
                 </Pressable>
               )}
