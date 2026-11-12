@@ -29,7 +29,7 @@ describe('RN01: bairro + dia da semana + período', () => {
     });
   });
 
-  describe('domiciliar, Quinta e Povo Novo: só sexta de manhã (rota para Pelotas)', () => {
+  describe('domiciliar, caminho para Pelotas (Quinta, Povo Novo e outros): só sexta de manhã', () => {
     it('aceita sexta de manhã', () => {
       expect(violacaoRn01(domiciliar('Quinta'), SEXTA, 'manha')).toBeNull();
       expect(violacaoRn01(domiciliar('Povo Novo'), SEXTA, 'manha')).toBeNull();
@@ -46,6 +46,18 @@ describe('RN01: bairro + dia da semana + período', () => {
     it('o bairro digitado de outro jeito continua sendo o mesmo bairro', () => {
       expect(domiciliar('  povo  NOVO ').dias).toEqual([5]);
       expect(normalizarBairro('Povo  Nóvo ')).toBe('povo novo');
+    });
+
+    it('distritos e localidades no caminho para Pelotas também são só sexta de manhã (decisão da autora)', () => {
+      for (const bairro of ['Ilha da Torotama', 'Torotama', 'Capão Seco', 'Barra Falsa', 'Ilha dos Marinheiros']) {
+        expect(domiciliar(bairro).dias).toEqual([5]);
+        expect(domiciliar(bairro).periodo).toBe('manha');
+      }
+    });
+
+    it('Taim e Cassino ficam na rota de segunda e quarta à tarde', () => {
+      expect(domiciliar('Taim').dias).toEqual([1, 3]);
+      expect(domiciliar('Cassino').dias).toEqual([1, 3]);
     });
 
     it('bairro parecido não entra na rota de sexta (comparação exata, não "contém")', () => {

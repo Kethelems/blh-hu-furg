@@ -134,7 +134,7 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
       <Opcoes<Periodo> rotulo="Período" opcoes={PERIODOS} valor={campos.periodo} aoMudar={(p) => campos.setPeriodo(p)} erro={campos.erros.periodo} obrigatorio />
       <Mensagem
         tipo="info"
-        texto={`Rotas: em casa, Rio Grande às segundas e quartas (${NOME_PERIODO.tarde.toLowerCase()}); Quinta e Povo Novo às sextas (${NOME_PERIODO.manha.toLowerCase()}); hidroviária às sextas (${NOME_PERIODO.tarde.toLowerCase()}). Fora da rota, o sistema avisa.`}
+        texto={`Rotas: em casa, Rio Grande às segundas e quartas (${NOME_PERIODO.tarde.toLowerCase()}); bairros do caminho para Pelotas (Quinta, Povo Novo, Torotama, Capão Seco, Barra Falsa e Ilha dos Marinheiros) às sextas (${NOME_PERIODO.manha.toLowerCase()}); hidroviária às sextas (${NOME_PERIODO.tarde.toLowerCase()}). Fora da rota, o sistema avisa.`}
       />
       <CampoRecado valor={campos.recado} aoMudar={campos.setRecado} exemplo="Ex.: vamos ligar antes de chegar" />
       {tipo === 'entrega_kit' && <Mensagem tipo="info" texto="Ao registrar a entrega do kit, a doadora passa a poder informar disponibilidade de leite pelo aplicativo." />}

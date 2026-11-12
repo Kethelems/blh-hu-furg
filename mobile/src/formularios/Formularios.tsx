@@ -1,5 +1,6 @@
 import { StyleSheet, Text } from 'react-native';
 import { Campo } from '../componentes/Campo';
+import { EscolhaBairro } from '../componentes/EscolhaBairro';
 import { LadoALado } from '../componentes/LadoALado';
 import { Mensagem } from '../componentes/Mensagem';
 import { Opcoes, SimNao } from '../componentes/Opcoes';
@@ -84,17 +85,25 @@ export function FormVoce({ valores: v, alterar, erros, identidadeEditavel, email
 
 // ---------------------------------------------------------------------------
 
+// Só Rio Grande tem coleta em casa por rota de bairro; Pelotas e São José do Norte entregam no posto.
+const CIDADE_COM_LISTA = 'Rio Grande/RS';
+
 export function FormMoradia({ valores: m, alterar, erros }: PropsFormulario<EstadoMoradia>) {
   return (
     <>
       <Secao titulo="Endereço para coleta domiciliar" />
       <Campo rotulo="CEP" value={m.cep} onChangeText={(t) => alterar('cep', mascaraCep(t))} erro={erros.cep} keyboardType="number-pad" placeholder="96200-000" />
       <Campo rotulo="Endereço" value={m.endereco} onChangeText={(t) => alterar('endereco', t)} placeholder="Rua General Osório, 320" autoComplete="street-address" />
+      {/* A cidade vem antes do bairro: em Rio Grande o bairro é escolhido numa lista (RN01). */}
+      <Opcoes rotulo="Cidade" opcoes={CIDADES} valor={m.cidade} aoMudar={(x) => alterar('cidade', x)} />
       <LadoALado>
-        <Campo rotulo="Bairro" value={m.bairro} onChangeText={(t) => alterar('bairro', t)} placeholder="Centro" />
+        {m.cidade === CIDADE_COM_LISTA ? (
+          <EscolhaBairro valor={m.bairro} aoMudar={(t) => alterar('bairro', t)} />
+        ) : (
+          <Campo rotulo="Bairro" value={m.bairro} onChangeText={(t) => alterar('bairro', t)} placeholder="Centro" />
+        )}
         <Campo rotulo="Complemento" value={m.complemento} onChangeText={(t) => alterar('complemento', t)} placeholder="Apto 402" />
       </LadoALado>
-      <Opcoes rotulo="Cidade" opcoes={CIDADES} valor={m.cidade} aoMudar={(x) => alterar('cidade', x)} />
       <Campo rotulo="Ponto de referência" value={m.pontoReferencia} onChangeText={(t) => alterar('pontoReferencia', t)} placeholder="Ex: perto do mercado X" />
       <Mensagem tipo="info" texto="A distância até o HU-FURG é calculada automaticamente a partir deste endereço quando você salvar (não precisa preencher)." />
 

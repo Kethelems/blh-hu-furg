@@ -10,9 +10,18 @@ export const SEGUNDA = 1;
 export const QUARTA = 3;
 export const SEXTA = 5;
 
-// Rota de sexta de manhã: bairros no caminho de Rio Grande a Pelotas (decisão da autora em 2026-11-11).
-// A lista começa com os que têm doadoras; um bairro novo desse caminho entra quando aparecer uma doadora de lá.
-export const BAIRROS_ROTA_SEXTA_MANHA = ['Quinta', 'Povo Novo'];
+// Rota de sexta de manhã: bairros e distritos no caminho de Rio Grande a Pelotas (decisão da autora
+// em 2026-11-11). Os nomes são os da lista de bairros do app (mobile/src/bairrosRioGrande.ts);
+// "Torotama" sozinho também vale, para quem digitar em "Meu bairro não está na lista".
+export const BAIRROS_ROTA_SEXTA_MANHA = [
+  'Quinta',
+  'Povo Novo',
+  'Ilha da Torotama',
+  'Torotama',
+  'Capão Seco',
+  'Barra Falsa',
+  'Ilha dos Marinheiros',
+];
 
 // Postos de entrega. No banco fica a chave; o nome vem daqui.
 export const POSTOS = {
@@ -59,7 +68,7 @@ export function regraDaRota(coleta: { localColeta: LocalColeta; postoSelecionado
   }
 
   if (coleta.bairro && BAIRROS_SEXTA.has(normalizarBairro(coleta.bairro))) {
-    return { dias: [SEXTA], periodo: 'manha', descricao: 'Sexta-feira de manhã (rota da Quinta e Povo Novo)' };
+    return { dias: [SEXTA], periodo: 'manha', descricao: 'Sexta-feira de manhã (rota do caminho para Pelotas)' };
   }
   return { dias: [SEGUNDA, QUARTA], periodo: 'tarde', descricao: 'Segunda ou quarta-feira à tarde (rota de Rio Grande)' };
 }
