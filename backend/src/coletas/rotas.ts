@@ -10,7 +10,8 @@ export const SEGUNDA = 1;
 export const QUARTA = 3;
 export const SEXTA = 5;
 
-// Rota de sexta de manhã (a caminho de Pelotas). As "adjacências" ainda serão confirmadas com o BLH.
+// Rota de sexta de manhã: bairros no caminho de Rio Grande a Pelotas (decisão da autora em 2026-11-11).
+// A lista começa com os que têm doadoras; um bairro novo desse caminho entra quando aparecer uma doadora de lá.
 export const BAIRROS_ROTA_SEXTA_MANHA = ['Quinta', 'Povo Novo'];
 
 // Postos de entrega. No banco fica a chave; o nome vem daqui.
