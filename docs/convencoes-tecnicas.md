@@ -48,6 +48,8 @@ Erro nunca é texto solto nem stack trace. Usar um `HttpExceptionFilter` global 
 }
 ```
 
+Exceção única: quando o app precisa reconhecer um erro sem depender do texto, a resposta traz também o campo opcional `codigo`. Hoje só existe `"codigo": "CADASTRO_INATIVO"` (403 de doadora arquivada), que faz o app encerrar a sessão.
+
 Tabela de uso de status HTTP:
 
 | Status | Quando usar |

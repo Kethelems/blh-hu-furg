@@ -32,6 +32,7 @@ const COLETA = {
   observacoes: null,
   doadora: { id: 2, nome: 'Maria Souza', matricula: '0142' },
   rota: { descricao: 'segunda ou quarta à tarde', dias: [1, 3], periodo: 'tarde' },
+  alertaDoadora: null,
   registro: null,
 };
 
@@ -85,5 +86,25 @@ describe('ColetaDetalheScreen: pedir outra data', () => {
     await render(<ColetaDetalheScreen {...props} />);
     await screen.findByText('Remarcar');
     expect(screen.queryByText('Não posso nesse dia')).toBeNull();
+  });
+});
+
+describe('ColetaDetalheScreen: coleta em aberto de doadora que deixou de estar apta', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('equipe vê o aviso, e a coleta continua com as ações normais (só sinaliza, não bloqueia)', async () => {
+    mockPerfil = 'equipe';
+    buscar.mockResolvedValue({ ...COLETA, alertaDoadora: 'pendente' });
+    await render(<ColetaDetalheScreen {...props} />);
+    expect(await screen.findByText(/Doadora com aptidão pendente/)).toBeTruthy();
+    expect(screen.getByText('Registrar coleta')).toBeTruthy();
+  });
+
+  it('a doadora não vê o aviso', async () => {
+    mockPerfil = 'doadora';
+    buscar.mockResolvedValue({ ...COLETA, alertaDoadora: 'pendente' });
+    await render(<ColetaDetalheScreen {...props} />);
+    await screen.findByText('Onde');
+    expect(screen.queryByText(/aptidão pendente/)).toBeNull();
   });
 });

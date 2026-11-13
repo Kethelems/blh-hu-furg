@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -10,12 +9,12 @@ import { LocalColeta, Periodo, Prisma, TipoNotificacao } from '@prisma/client';
 import { diaMes, hojeNoBlh, quando } from '../common/datas';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { dataParaBanco } from '../common/conversao';
+import { garantirAcessoProprio } from '../common/permissoes';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ColetaApi, coletaParaApi, diaParaMomento, selecaoColeta } from './coleta.mapper';
 import { AgendarColetaDto, CriarVisitaDto, ListarColetasDto, RegistrarColetaDto, ResultadoLaboratorioDto, SolicitarColetaDto } from './dto/coletas.dto';
 import { CIDADE_COLETA_DOMICILIAR, regraDaRota, violacaoRn01 } from './rotas';
-
 
 // Endereço da doadora, copiado para a coleta no momento do pedido.
 const selecaoEnderecoDoadora = {
@@ -26,6 +25,8 @@ const selecaoEnderecoDoadora = {
   bairro: true,
   cidade: true,
 } satisfies Prisma.DoadoraSelect;
+const MENSAGEM_COLETA_EM_ABERTO = 'Você já tem uma coleta em aberto. Aguarde o agendamento ou fale com a equipe do BLH para alterá-la.';
+
 type DoadoraParaColeta = Prisma.DoadoraGetPayload<{ select: typeof selecaoEnderecoDoadora }>;
 
 @Injectable()
@@ -56,21 +57,30 @@ export class ColetasService {
       throw new UnprocessableEntityException('Você poderá informar disponibilidade de leite depois de receber o kit de coleta.');
     }
     // Um pedido em aberto por vez, para não haver pedidos duplicados.
-    if (emAberto) {
-      throw new ConflictException('Você já tem uma coleta em aberto. Aguarde o agendamento ou fale com a equipe do BLH para alterá-la.');
-    }
+    if (emAberto) throw new ConflictException(MENSAGEM_COLETA_EM_ABERTO);
 
     const local = this.localDaColeta(dto.localColeta, dto.postoSelecionado, cadastro, 'doadora');
-    const coleta = await this.prisma.coleta.create({
-      data: {
-        doadoraId: doadora.id,
-        tipo: 'coleta_leite',
-        ...local,
-        quantidadeFrascos: dto.quantidadeFrascos,
-        observacoes: dto.observacoes ?? null,
-        statusColeta: 'solicitada',
-      },
-      select: selecaoColeta,
+    const coleta = await this.prisma.$transaction(async (tx) => {
+      // Trava a linha da doadora até o fim da transação e confere de novo: dois toques quase ao
+      // mesmo tempo passam um de cada vez, e o segundo já encontra o primeiro pedido (409).
+      await tx.$queryRaw`SELECT id FROM doadora WHERE id = ${doadora.id} FOR UPDATE`;
+      const jaPediu = await tx.coleta.findFirst({
+        where: { doadoraId: doadora.id, tipo: 'coleta_leite', statusColeta: { in: ['solicitada', 'agendada'] } },
+        select: { id: true },
+      });
+      if (jaPediu) throw new ConflictException(MENSAGEM_COLETA_EM_ABERTO);
+
+      return tx.coleta.create({
+        data: {
+          doadoraId: doadora.id,
+          tipo: 'coleta_leite',
+          ...local,
+          quantidadeFrascos: dto.quantidadeFrascos,
+          observacoes: dto.observacoes ?? null,
+          statusColeta: 'solicitada',
+        },
+        select: selecaoColeta,
+      });
     });
     return coletaParaApi(coleta);
   }
@@ -158,9 +168,7 @@ export class ColetasService {
   async buscar(id: number, usuario: UsuarioAutenticado): Promise<ColetaApi> {
     const coleta = await this.prisma.coleta.findUnique({ where: { id }, select: selecaoColeta });
     if (!coleta) throw new NotFoundException('Coleta não encontrada.');
-    if (usuario.perfil === 'doadora' && coleta.doadoraId !== usuario.id) {
-      throw new ForbiddenException('Você só pode acessar as suas próprias coletas.');
-    }
+    garantirAcessoProprio(coleta.doadoraId, usuario, 'Você só pode acessar as suas próprias coletas.');
     return coletaParaApi(coleta);
   }
 
@@ -222,7 +230,7 @@ export class ColetasService {
    */
   async pedirOutraData(id: number, doadora: UsuarioAutenticado): Promise<ColetaApi> {
     const coleta = await this.buscarParaAlterar(id);
-    if (coleta.doadoraId !== doadora.id) throw new ForbiddenException('Você só pode alterar as suas próprias coletas.');
+    garantirAcessoProprio(coleta.doadoraId, doadora, 'Você só pode alterar as suas próprias coletas.');
     if (coleta.tipo !== 'coleta_leite') throw new UnprocessableEntityException('Para mudar a entrega do kit, fale com a equipe do BLH.');
     if (coleta.statusColeta !== 'agendada') throw new ConflictException('Esta coleta não está agendada, então não dá para pedir outra data.');
 

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** Formato único de erro da API (documentado no Swagger para todas as rotas). */
 export class RespostaErro {
@@ -10,4 +10,7 @@ export class RespostaErro {
 
   @ApiProperty({ example: 'Doadora não encontrada.' })
   message!: string;
+
+  @ApiPropertyOptional({ example: 'CADASTRO_INATIVO', description: 'Só em erros que o app precisa reconhecer sem ler o texto.' })
+  codigo?: string;
 }

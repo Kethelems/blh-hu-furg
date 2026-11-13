@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { dataParaApi } from '../common/conversao';
 import { hojeNoBlh } from '../common/datas';
-import { garantirDoadoraExiste } from '../common/permissoes';
+import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
+import { garantirAcessoProprio, garantirDoadoraExiste } from '../common/permissoes';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -22,7 +23,8 @@ export class CertificadosService {
   }
 
   /** Resumo das doações para a própria doadora (Meu cadastro) e para a equipe. */
-  async resumo(doadoraId: number) {
+  async resumo(doadoraId: number, usuario: UsuarioAutenticado) {
+    garantirAcessoProprio(doadoraId, usuario);
     await garantirDoadoraExiste(this.prisma, doadoraId);
     return this.somarDoacoes(doadoraId);
   }

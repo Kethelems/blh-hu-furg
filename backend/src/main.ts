@@ -12,8 +12,11 @@ async function bootstrap() {
   // proxy e o limite de tentativas de login bloquearia todas as pessoas juntas.
   if (process.env.ATRAS_DE_PROXY === 'true') app.set('trust proxy', 1);
 
-  // O app (Expo) roda em outra origem durante o desenvolvimento.
-  app.enableCors();
+  // CORS: só importa para a versão web (o app do celular não manda origem). Com CORS_ORIGENS
+  // (endereços separados por vírgula), só esses sites chamam a API; sem ela, qualquer origem,
+  // como no desenvolvimento. O acesso é por token, e não por cookie, então isso é uma camada a mais.
+  const origens = process.env.CORS_ORIGENS?.split(',').map((o) => o.trim()).filter(Boolean);
+  app.enableCors(origens?.length ? { origin: origens } : undefined);
 
   app.useGlobalPipes(criarValidationPipe());
 

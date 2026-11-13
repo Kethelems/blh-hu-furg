@@ -6,12 +6,13 @@ export const MENSAGEM_SO_PROPRIO_CADASTRO = 'Você só pode acessar o seu própr
 
 /**
  * A doadora só acessa os próprios dados; a equipe acessa os de qualquer doadora.
- * Vem antes de buscar o id no banco, para a doadora receber 403 em qualquer id que não seja o
- * dela e não conseguir descobrir quais ids existem.
+ * Nas rotas "/doadoras/:id" vem antes de buscar no banco, para a doadora receber 403 em qualquer
+ * id que não seja o dela e não descobrir quais ids existem. Em documento e coleta, a dona só é
+ * conhecida depois de buscar o registro; aí a função recebe a dona e uma mensagem própria.
  */
-export function garantirAcessoProprio(doadoraId: number, usuario: UsuarioAutenticado): void {
+export function garantirAcessoProprio(doadoraId: number, usuario: UsuarioAutenticado, mensagem = MENSAGEM_SO_PROPRIO_CADASTRO): void {
   if (usuario.perfil === 'doadora' && usuario.id !== doadoraId) {
-    throw new ForbiddenException(MENSAGEM_SO_PROPRIO_CADASTRO);
+    throw new ForbiddenException(mensagem);
   }
 }
 

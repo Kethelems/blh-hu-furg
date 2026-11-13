@@ -42,14 +42,20 @@ function coletaDoBanco(dados: Record<string, unknown> = {}) {
 }
 
 function criarPrismaFalso() {
-  return {
+  const prismaFalso = {
     doadora: { findUnique: jest.fn() },
     coleta: { findFirst: jest.fn(), findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), findMany: jest.fn(), count: jest.fn(), create: jest.fn(), update: jest.fn() },
     registroColeta: { findUnique: jest.fn(), create: jest.fn((args) => ({ operacao: 'registro', ...args })), update: jest.fn((args) => ({ operacao: 'resultado', ...args })) },
     notificacao: { create: jest.fn((args) => ({ operacao: 'notificacao', ...args })) },
-    // Devolve o "resultado" de cada operação: as falsas acima devolvem os próprios argumentos.
-    $transaction: jest.fn(async (operacoes: unknown[]) => Promise.all(operacoes)),
+    $queryRaw: jest.fn(),
+    $transaction: jest.fn(),
   };
+  // Lista de operações: devolve o "resultado" de cada uma (as falsas acima devolvem os próprios
+  // argumentos). Função (transação interativa): roda com o próprio prisma falso.
+  prismaFalso.$transaction.mockImplementation(async (operacoes: unknown) =>
+    typeof operacoes === 'function' ? operacoes(prismaFalso) : Promise.all(operacoes as unknown[]),
+  );
+  return prismaFalso;
 }
 
 describe('ColetasService', () => {
@@ -90,6 +96,14 @@ describe('ColetasService', () => {
     it('422 se o kit ainda não foi entregue', async () => {
       prisma.coleta.findFirst.mockReset().mockResolvedValueOnce(null);
       await expect(service.solicitar(pedido, MARIA)).rejects.toThrow(/kit de coleta/);
+      expect(prisma.coleta.create).not.toHaveBeenCalled();
+    });
+
+    it('trava a doadora e confere de novo dentro da transação: dois pedidos simultâneos não duplicam', async () => {
+      // A 1ª conferência (fora) não achou nada; dentro da transação, o pedido do outro toque já existe.
+      prisma.coleta.findFirst.mockReset().mockResolvedValueOnce({ id: 1 }).mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 9 });
+      await expect(service.solicitar(pedido, MARIA)).rejects.toThrow(ConflictException);
+      expect(prisma.$queryRaw).toHaveBeenCalled();
       expect(prisma.coleta.create).not.toHaveBeenCalled();
     });
 

@@ -12,6 +12,16 @@ export const MENSAGEM_CADASTRO_INATIVO =
   'Seu cadastro está inativo. Para voltar a doar, entre em contato com a equipe do BLH.';
 
 /**
+ * 403 de cadastro arquivado. Leva o código fixo "CADASTRO_INATIVO", que o app usa para encerrar a
+ * sessão; assim o app não depende do texto da mensagem, que pode mudar.
+ */
+export class CadastroInativoException extends ForbiddenException {
+  constructor() {
+    super({ message: MENSAGEM_CADASTRO_INATIVO, codigo: 'CADASTRO_INATIVO' });
+  }
+}
+
+/**
  * Guard global de autenticação. Toda rota sem @Public() exige um JWT válido; com ele, preenche
  * request.user com { id, perfil }. Assim, uma rota nova já nasce protegida.
  */
@@ -65,7 +75,7 @@ export class JwtAuthGuard implements CanActivate {
     });
 
     if (!doadora) throw new UnauthorizedException(MENSAGEM_TOKEN_INVALIDO);
-    if (doadora.statusCadastro === 'arquivado') throw new ForbiddenException(MENSAGEM_CADASTRO_INATIVO);
+    if (doadora.statusCadastro === 'arquivado') throw new CadastroInativoException();
   }
 }
 

@@ -1,4 +1,6 @@
-import { normalizarBairro, regraDaRota, violacaoRn01 } from './rotas';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { BAIRROS_ROTA_SEXTA_MANHA, normalizarBairro, regraDaRota, violacaoRn01 } from './rotas';
 
 // Datas de referência (outubro de 2026): 19 = segunda, 20 = terça, 21 = quarta, 23 = sexta.
 const dia = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -78,5 +80,19 @@ describe('RN01: bairro + dia da semana + período', () => {
         expect(violacaoRn01(posto(chave), SEXTA, 'tarde')).toBeNull();
       }
     });
+  });
+});
+
+/**
+ * O app oferece o bairro numa lista (mobile/src/bairrosRioGrande.ts) e a RN01 compara com a lista
+ * da rota de sexta daqui. Se os nomes ficarem diferentes, a doadora cai no dia errado sem erro
+ * nenhum; este teste quebra antes disso.
+ */
+describe('lista de bairros do app e rota de sexta do backend', () => {
+  it('todo bairro da rota de sexta está escrito igual na lista do app', () => {
+    const listaDoApp = readFileSync(join(__dirname, '../../../mobile/src/bairrosRioGrande.ts'), 'utf8');
+    // "Torotama" sozinho é só um apelido aceito para quem digita; na lista do app é "Ilha da Torotama".
+    const nomes = BAIRROS_ROTA_SEXTA_MANHA.filter((b) => b !== 'Torotama');
+    for (const bairro of nomes) expect(listaDoApp).toContain(`'${bairro}'`);
   });
 });

@@ -6,6 +6,7 @@ import { DoadorasModule } from '../doadoras/doadoras.module';
 import { AuthController, UM_MINUTO } from './auth.controller';
 import { AuthService } from './auth.service';
 import { GoogleService } from './google.service';
+import { LIMITE_POR_IP } from './limite-tentativas.guard';
 
 @Module({
   imports: [
@@ -23,10 +24,14 @@ import { GoogleService } from './google.service';
         } as JwtModuleOptions['signOptions'],
       }),
     }),
-    // Limite de tentativas: 10 por minuto por padrão. O contador fica na memória da API, o que
-    // basta para uma instância única (sem Redis, que está fora do escopo).
+    // Limite de tentativas: 10 por minuto por IP e conta e, somando todas as contas, 30 por minuto
+    // por IP. O contador fica na memória da API, o que basta para uma instância única (sem Redis,
+    // que está fora do escopo).
     ThrottlerModule.forRoot({
-      throttlers: [{ ttl: UM_MINUTO, limit: 10 }],
+      throttlers: [
+        { name: 'default', ttl: UM_MINUTO, limit: 10 },
+        { name: LIMITE_POR_IP, ttl: UM_MINUTO, limit: 30 },
+      ],
       errorMessage: 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.',
     }),
   ],

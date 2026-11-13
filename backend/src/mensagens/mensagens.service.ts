@@ -139,7 +139,6 @@ export class MensagensService {
 
   // ---------------------------------------------------------------------------
 
-
   private async contaDaEquipe(): Promise<number> {
     const equipe = await this.prisma.profissionalBlh.findFirst({ select: { id: true }, orderBy: { id: 'asc' } });
     // Só acontece se o banco for criado sem a conta da equipe (o seed sempre cria).

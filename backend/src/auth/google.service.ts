@@ -5,6 +5,8 @@ import { OAuth2Client } from 'google-auth-library';
 export const MENSAGEM_GOOGLE_INVALIDO = 'Não foi possível confirmar sua conta Google. Tente entrar de novo.';
 
 export interface ContaGoogle {
+  /** Id fixo da conta no Google: não muda mesmo que a pessoa troque o e-mail. */
+  sub: string;
   email: string;
   nome: string;
 }
@@ -40,9 +42,9 @@ export class GoogleService {
     }
 
     // Só e-mail confirmado pelo Google: é ele que liga a conta Google ao cadastro do BLH.
-    if (!dados?.email || !dados.email_verified) {
+    if (!dados?.sub || !dados.email || !dados.email_verified) {
       throw new UnauthorizedException(MENSAGEM_GOOGLE_INVALIDO);
     }
-    return { email: dados.email.toLowerCase(), nome: dados.name ?? '' };
+    return { sub: dados.sub, email: dados.email.toLowerCase(), nome: dados.name ?? '' };
   }
 }

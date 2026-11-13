@@ -47,6 +47,15 @@ export interface Doadora {
   dataValidadeExames: string | null;
   statusAptidao: StatusAptidao;
   statusCadastro: StatusCadastro;
+  /** Dias e período permitidos em cada local (RN01), calculados pelo backend. domiciliar = null: não recebe em casa. */
+  rotasDeColeta: { domiciliar: RegraRota | null; postos: Record<Posto, RegraRota> };
+}
+
+/** Regra da rota (RN01): dias permitidos (null = qualquer dia), período obrigatório e texto. */
+export interface RegraRota {
+  dias: number[] | null;
+  periodo: Periodo | null;
+  descricao: string;
 }
 
 export interface HistoricoSaude {
@@ -214,9 +223,18 @@ export interface Coleta {
   observacoes: string | null;
   criadoEm: string;
   /** Regra da rota (RN01), calculada pelo backend. */
-  rota: { dias: number[] | null; periodo: Periodo | null; descricao: string };
+  rota: RegraRota;
+  /** Coleta em aberto de doadora que deixou de estar apta ou foi arquivada (só sinaliza, não bloqueia). */
+  alertaDoadora: AlertaDoadora | null;
   registro: RegistroColeta | null;
 }
+
+export type AlertaDoadora = 'arquivada' | 'pendente' | 'nao_apta';
+export const TEXTO_ALERTA_DOADORA: Record<AlertaDoadora, string> = {
+  arquivada: 'Cadastro da doadora arquivado',
+  pendente: 'Doadora com aptidão pendente (exames vencidos ou em análise)',
+  nao_apta: 'Doadora marcada como não apta',
+};
 
 export const NOME_TIPO_COLETA: Record<TipoColeta, string> = { coleta_leite: 'Coleta de leite', entrega_kit: 'Entrega de kit' };
 export const NOME_STATUS_COLETA: Record<StatusColeta, string> = {

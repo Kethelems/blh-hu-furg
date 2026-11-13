@@ -181,6 +181,9 @@ model Usuario {
   nome      String   @db.VarChar(150)
   email     String   @unique @db.VarChar(160)
   senhaHash String?  @map("senha_hash") @db.VarChar(255) // opcional: login só com Google (RF27)
+  // Id fixo da conta Google (campo "sub" do token). Só é preenchido quando a conta é criada pelo
+  // Google; o login com Google procura por ele, e não pelo e-mail, que nunca foi confirmado.
+  googleSub String?  @unique @map("google_sub") @db.VarChar(255)
   telefone  String?  @db.VarChar(20)
   tipo      String   @db.VarChar(20)
   criadoEm  DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)

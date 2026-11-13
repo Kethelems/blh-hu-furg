@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { Perfil } from '../common/decorators/roles.decorator';
-import { MENSAGEM_CADASTRO_INATIVO } from '../common/guards/jwt-auth.guard';
+import { CadastroInativoException } from '../common/guards/jwt-auth.guard';
 import { PayloadJwt } from '../common/guards/usuario-autenticado';
 import { somenteDigitos } from '../common/validators/cpf.validator';
 import { DoadorasService } from '../doadoras/doadoras.service';
@@ -23,6 +23,10 @@ export const MENSAGEM_CREDENCIAIS_INVALIDAS = 'E-mail/CPF ou senha incorretos.';
 // No primeiro acesso, a mesma mensagem para CPF inexistente e para nascimento errado.
 export const MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE =
   'CPF ou data de nascimento não conferem com um cadastro do BLH. Confira os dados ou fale com a equipe.';
+
+// Cadastro existe com o e-mail do Google, mas não foi criado pelo Google (ex.: feito pela equipe).
+export const MENSAGEM_CONTA_SEM_GOOGLE =
+  'Este e-mail já tem cadastro no BLH, mas a conta não foi criada com o Google. Entre com seu e-mail ou CPF e senha. Se ainda não criou senha, use "Primeiro acesso".';
 
 // Hash de uma senha que ninguém usa. A comparação roda mesmo quando o usuário não existe, para
 // a resposta levar o mesmo tempo nos dois casos e o tempo não revelar quais e-mails têm conta.
@@ -57,16 +61,18 @@ export class AuthService {
   async cadastrar(dto: CadastroDto): Promise<SessaoDto> {
     const { senha, googleIdToken, ...ficha } = dto;
 
+    let googleSub: string | null = null;
     if (googleIdToken) {
       const conta = await this.google.verificar(googleIdToken);
       // Senão daria para criar conta com o e-mail de outra pessoa usando o próprio Google.
       if (conta.email !== ficha.email) {
         throw new BadRequestException(`O e-mail do cadastro precisa ser o da sua conta Google (${conta.email}).`);
       }
+      googleSub = conta.sub;
     }
     const senhaHash = senha ? await bcrypt.hash(senha, CUSTO_BCRYPT) : null;
 
-    const id = await this.doadoras.criar(ficha, senhaHash);
+    const id = await this.doadoras.criar(ficha, senhaHash, googleSub);
 
     const usuario = await this.prisma.usuario.findUniqueOrThrow({ where: { id }, select: selecaoUsuario });
     return this.abrirSessao(usuario);
@@ -90,7 +96,7 @@ export class AuthService {
     // da senha para que só quem acertou a senha saiba que o cadastro está inativo.
     // Só o statusCadastro bloqueia; não apta continua entrando para ver a mensagem da equipe.
     if (encontrado.doadora?.statusCadastro === 'arquivado') {
-      throw new ForbiddenException(MENSAGEM_CADASTRO_INATIVO);
+      throw new CadastroInativoException();
     }
 
     const { senhaHash: _descartado, ...usuario } = encontrado;
@@ -116,7 +122,7 @@ export class AuthService {
       throw new ConflictException('Este cadastro já tem senha. Entre com seu e-mail ou CPF e sua senha.');
     }
     if (doadora.statusCadastro === 'arquivado') {
-      throw new ForbiddenException(MENSAGEM_CADASTRO_INATIVO);
+      throw new CadastroInativoException();
     }
 
     const senhaHash = await bcrypt.hash(dto.senha, CUSTO_BCRYPT);
@@ -136,14 +142,20 @@ export class AuthService {
   }
 
   /**
-   * Entrar com Google (RF27). A conta Google é ligada ao cadastro pelo e-mail confirmado pelo
-   * Google. Sem cadastro, devolve nome e e-mail para o app abrir o cadastro já preenchido.
+   * Entrar com Google (RF27). Entra só na conta que foi criada pelo Google (procurada pelo id fixo
+   * da conta, o "sub"). Não liga pelo e-mail: o e-mail do cadastro nunca foi confirmado, e um
+   * e-mail digitado errado no cadastro presencial daria a conta a quem for dono dele no Google.
+   * Sem cadastro, devolve nome e e-mail para o app abrir o cadastro já preenchido.
    */
   async entrarComGoogle(idToken: string): Promise<RespostaGoogleDto> {
     const conta = await this.google.verificar(idToken);
-    const usuario = await this.prisma.usuario.findUnique({ where: { email: conta.email }, select: selecaoUsuario });
+    const usuario = await this.prisma.usuario.findUnique({ where: { googleSub: conta.sub }, select: selecaoUsuario });
 
-    if (!usuario) return { novoCadastro: true, nome: conta.nome, email: conta.email };
+    if (!usuario) {
+      const comMesmoEmail = await this.prisma.usuario.findUnique({ where: { email: conta.email }, select: { id: true } });
+      if (comMesmoEmail) throw new ForbiddenException(MENSAGEM_CONTA_SEM_GOOGLE);
+      return { novoCadastro: true, nome: conta.nome, email: conta.email };
+    }
 
     // Regra: a conta da equipe é única e compartilhada, entra só com e-mail e senha.
     if (usuario.profissionalBlh) {
@@ -151,7 +163,7 @@ export class AuthService {
     }
     // Mesma regra do login com senha: cadastro arquivado não acessa o app.
     if (usuario.doadora?.statusCadastro === 'arquivado') {
-      throw new ForbiddenException(MENSAGEM_CADASTRO_INATIVO);
+      throw new CadastroInativoException();
     }
     return { novoCadastro: false, ...(await this.abrirSessao(usuario)) };
   }

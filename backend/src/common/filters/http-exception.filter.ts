@@ -48,7 +48,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ehFalhaDoServidor || !mensagemOriginal || ehMensagemTecnica(mensagemOriginal)
           ? mensagemPadrao(statusCode)
           : mensagemOriginal;
-      return { statusCode, error: codigoDoErro(statusCode), message };
+      const codigo = this.extrairCodigo(exception.getResponse());
+      return { statusCode, error: codigoDoErro(statusCode), message, ...(codigo ? { codigo } : {}) };
     }
 
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
@@ -79,6 +80,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const mensagem = (resposta as { message?: unknown }).message;
     if (Array.isArray(mensagem)) return mensagem.join(' ');
     return typeof mensagem === 'string' ? mensagem : undefined;
+  }
+
+  /** Código fixo opcional (ex.: CADASTRO_INATIVO), para o app não depender do texto da mensagem. */
+  private extrairCodigo(resposta: string | object): string | undefined {
+    if (typeof resposta === 'string') return undefined;
+    const codigo = (resposta as { codigo?: unknown }).codigo;
+    return typeof codigo === 'string' ? codigo : undefined;
   }
 
   private nomeDoErro(exception: unknown): string {

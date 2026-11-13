@@ -18,16 +18,21 @@ export function useCarregar<T>(buscar: () => Promise<T>, dependencias: readonly 
   const [carregando, setCarregando] = useState(true);
   const buscarRef = useRef(buscar);
   buscarRef.current = buscar;
+  // Número da última busca. Se o filtro muda no meio de uma busca, a resposta antiga chega
+  // depois e é ignorada, para não aparecer na tela no lugar da mais nova.
+  const ultimaBusca = useRef(0);
 
   const recarregar = useCallback(async () => {
+    const estaBusca = ++ultimaBusca.current;
     setCarregando(true);
     setErro(null);
     try {
-      setDados(await buscarRef.current());
+      const resultado = await buscarRef.current();
+      if (estaBusca === ultimaBusca.current) setDados(resultado);
     } catch (e) {
-      setErro(mensagemDeErro(e));
+      if (estaBusca === ultimaBusca.current) setErro(mensagemDeErro(e));
     } finally {
-      setCarregando(false);
+      if (estaBusca === ultimaBusca.current) setCarregando(false);
     }
   }, []);
 

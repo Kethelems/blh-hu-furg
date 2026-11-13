@@ -22,7 +22,7 @@ export const selecaoColeta = {
   statusColeta: true,
   observacoes: true,
   criadoEm: true,
-  doadora: { select: { matricula: true, usuario: { select: { nome: true } } } },
+  doadora: { select: { matricula: true, statusCadastro: true, statusAptidao: true, usuario: { select: { nome: true } } } },
   registroColeta: true,
 } satisfies Prisma.ColetaSelect;
 
@@ -54,6 +54,17 @@ function registroParaApi(registro: RegistroDoBanco) {
   };
 }
 
+/**
+ * Aviso para a equipe numa coleta ainda em aberto (pedida ou agendada) cuja doadora deixou de estar
+ * apta ou foi arquivada. Decisão da autora (2026-11-13): a coleta não é cancelada nem bloqueada,
+ * só sinalizada, e a equipe decide o que fazer. null = nada a avisar.
+ */
+export function alertaDaDoadora(coleta: Pick<ColetaDoBanco, 'statusColeta' | 'doadora'>): 'arquivada' | 'pendente' | 'nao_apta' | null {
+  if (coleta.statusColeta !== 'solicitada' && coleta.statusColeta !== 'agendada') return null;
+  if (coleta.doadora.statusCadastro === 'arquivado') return 'arquivada';
+  return coleta.doadora.statusAptidao === 'apta' ? null : coleta.doadora.statusAptidao;
+}
+
 export function coletaParaApi(coleta: ColetaDoBanco) {
   return {
     id: coleta.id,
@@ -71,6 +82,7 @@ export function coletaParaApi(coleta: ColetaDoBanco) {
     observacoes: coleta.observacoes,
     criadoEm: coleta.criadoEm.toISOString(),
     rota: regraDaRota(coleta),
+    alertaDoadora: alertaDaDoadora(coleta),
     registro: coleta.registroColeta ? registroParaApi(coleta.registroColeta) : null,
   };
 }

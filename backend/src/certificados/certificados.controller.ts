@@ -3,7 +3,6 @@ import { ApiBearerAuth, ApiForbiddenResponse, ApiNotFoundResponse, ApiOperation,
 import { Roles } from '../common/decorators/roles.decorator';
 import { UsuarioAtual } from '../common/decorators/usuario-atual.decorator';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
-import { garantirAcessoProprio } from '../common/permissoes';
 import { RespostaErro } from '../common/dto/resposta-erro.dto';
 import { IdPipe } from '../common/pipes/id.pipe';
 import { CertificadosService } from './certificados.service';
@@ -29,7 +28,6 @@ export class CertificadosController {
   @ApiForbiddenResponse({ type: RespostaErro })
   @ApiNotFoundResponse({ type: RespostaErro })
   resumo(@Param('id', IdPipe) id: number, @UsuarioAtual() usuario: UsuarioAutenticado) {
-    garantirAcessoProprio(id, usuario);
-    return this.service.resumo(id);
+    return this.service.resumo(id, usuario);
   }
 }

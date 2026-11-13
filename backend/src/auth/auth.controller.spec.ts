@@ -185,6 +185,20 @@ describe('Rotas /auth (integração)', () => {
     expect((await tentar('outra.pessoa@email.com')).status).toBe(401);
   });
 
+  it('muitas contas diferentes a partir do mesmo IP: o limite por IP barra (máx. 30 por minuto)', async () => {
+    prisma.usuario.findUnique.mockResolvedValue(null);
+    // Cada conta é tentada uma vez só, então quem barra é o limite por IP (que também soma as
+    // tentativas de login dos testes anteriores, feitas do mesmo IP).
+    let tentativas = 0;
+    let status = 401;
+    while (status === 401 && tentativas < 40) {
+      tentativas += 1;
+      status = (await post('/auth/login', { emailOuCpf: `pessoa${tentativas}@email.com`, senha: 'senha123456' })).status;
+    }
+    expect(status).toBe(429);
+    expect(tentativas).toBeLessThanOrEqual(31);
+  });
+
   it('GET /auth/me sem token → 401', async () => {
     const resposta = await fetch(`${url}/auth/me`);
     expect(resposta.status).toBe(401);

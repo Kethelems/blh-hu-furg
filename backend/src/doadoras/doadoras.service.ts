@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
-import { garantirAcessoProprio } from '../common/permissoes';
+import { garantirAcessoProprio, garantirDoadoraExiste } from '../common/permissoes';
 import { PrismaService } from '../prisma/prisma.service';
 import { DoadoraApi, doadoraParaApi, historicoParaApi, lactenteParaApi, resumoParaApi, selecaoDoadora, selecaoResumo } from './doadora.mapper';
 import { dataParaBanco } from '../common/conversao';
@@ -42,10 +42,10 @@ export class DoadorasService {
   /**
    * Cria usuário e doadora (com histórico de saúde e bebês, se vierem) numa gravação só, que o
    * Prisma faz em transação: se algo falhar, nada fica salvo pela metade.
-   * Serve ao autocadastro (com senha) e ao cadastro presencial da equipe, UC08 (sem senha).
+   * Serve ao autocadastro (com senha ou com Google) e ao cadastro presencial da equipe, UC08 (sem senha).
    * A matrícula fica null até a aprovação; os status iniciais vêm do default do schema.
    */
-  async criar(ficha: FichaDoadoraDto, senhaHash: string | null): Promise<number> {
+  async criar(ficha: FichaDoadoraDto, senhaHash: string | null, googleSub: string | null = null): Promise<number> {
     await this.garantirEmailLivre(ficha.email);
     await this.garantirCpfLivre(ficha.cpf);
 
@@ -60,6 +60,7 @@ export class DoadorasService {
         email,
         telefone: telefone ?? null,
         senhaHash,
+        googleSub,
         tipo: 'doadora',
         doadora: {
           create: {
@@ -213,7 +214,7 @@ export class DoadorasService {
   /** null = ainda não preenchido. */
   async buscarHistorico(id: number, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(id, usuario);
-    await this.garantirQueExiste(id);
+    await garantirDoadoraExiste(this.prisma, id);
     const historico = await this.prisma.historicoSaude.findUnique({ where: { doadoraId: id } });
     return historico ? historicoParaApi(historico) : null;
   }
@@ -221,7 +222,7 @@ export class DoadorasService {
   /** PUT: substitui o histórico inteiro (ou cria). O app sempre envia a ficha completa. */
   async salvarHistorico(id: number, dto: HistoricoSaudeDto, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(id, usuario);
-    await this.garantirQueExiste(id);
+    await garantirDoadoraExiste(this.prisma, id);
     const dados = historicoParaBanco(dto);
     const historico = await this.prisma.historicoSaude.upsert({
       where: { doadoraId: id },
@@ -237,14 +238,14 @@ export class DoadorasService {
 
   async listarLactentes(id: number, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(id, usuario);
-    await this.garantirQueExiste(id);
+    await garantirDoadoraExiste(this.prisma, id);
     const lactentes = await this.prisma.lactente.findMany({ where: { doadoraId: id }, orderBy: { id: 'asc' } });
     return lactentes.map(lactenteParaApi);
   }
 
   async adicionarLactente(id: number, dto: LactenteDto, usuario: UsuarioAutenticado) {
     garantirAcessoProprio(id, usuario);
-    await this.garantirQueExiste(id);
+    await garantirDoadoraExiste(this.prisma, id);
     const lactente = await this.prisma.lactente.create({ data: { ...lactenteParaBanco(dto), doadoraId: id } });
     return lactenteParaApi(lactente);
   }
@@ -268,11 +269,6 @@ export class DoadorasService {
     const doadora = await this.prisma.doadora.findUnique({ where: { id }, select: selecaoDoadora });
     if (!doadora) throw new NotFoundException(MENSAGEM_NAO_ENCONTRADA);
     return doadora;
-  }
-
-  private async garantirQueExiste(id: number): Promise<void> {
-    const doadora = await this.prisma.doadora.findUnique({ where: { id }, select: { id: true } });
-    if (!doadora) throw new NotFoundException(MENSAGEM_NAO_ENCONTRADA);
   }
 
   private async alterarStatus(id: number, data: Prisma.DoadoraUpdateInput): Promise<DoadoraApi> {

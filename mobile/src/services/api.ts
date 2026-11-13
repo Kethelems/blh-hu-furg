@@ -28,7 +28,8 @@ const TEMPO_LIMITE_MS = 60_000;
 export const MENSAGEM_SEM_CONEXAO =
   'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.';
 const MENSAGEM_GENERICA = 'Ocorreu um erro inesperado. Tente novamente.';
-const MENSAGEM_CADASTRO_INATIVO = 'Seu cadastro está inativo';
+// Código fixo que o backend manda no 403 de cadastro arquivado (não depende do texto da mensagem).
+const CODIGO_CADASTRO_INATIVO = 'CADASTRO_INATIVO';
 
 export class ErroApi extends Error {
   /** status 0 = não chegou resposta (sem conexão ou tempo esgotado). */
@@ -61,6 +62,7 @@ interface RespostaJson<T> {
   data?: T;
   meta?: MetaPaginacao;
   message?: string;
+  codigo?: string;
 }
 export interface MetaPaginacao {
   total: number;
@@ -78,7 +80,7 @@ function interpretar<T>(status: number, json: RespostaJson<T> | null, autenticad
   if (status < 200 || status >= 300) {
     const erro = new ErroApi(json?.message ?? MENSAGEM_GENERICA, status);
     // Só em rota autenticada: no login, 401 significa senha errada.
-    const sessaoCaiu = status === 401 || (status === 403 && erro.message.startsWith(MENSAGEM_CADASTRO_INATIVO));
+    const sessaoCaiu = status === 401 || (status === 403 && json?.codigo === CODIGO_CADASTRO_INATIVO);
     if (autenticada && sessaoCaiu) aoEncerrarSessao?.(erro.message);
     throw erro;
   }

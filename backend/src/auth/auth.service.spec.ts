@@ -4,7 +4,7 @@ import * as bcrypt from 'bcrypt';
 import { MENSAGEM_CADASTRO_INATIVO } from '../common/guards/jwt-auth.guard';
 import { DoadorasService } from '../doadoras/doadoras.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthService, MENSAGEM_CREDENCIAIS_INVALIDAS, MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE } from './auth.service';
+import { AuthService, MENSAGEM_CONTA_SEM_GOOGLE, MENSAGEM_CREDENCIAIS_INVALIDAS, MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE } from './auth.service';
 import { CadastroDto } from './dto/cadastro.dto';
 import { GoogleService, MENSAGEM_GOOGLE_INVALIDO } from './google.service';
 
@@ -53,7 +53,7 @@ describe('AuthService', () => {
     prisma = criarPrismaFalso();
     doadoras = { criar: jest.fn() };
     // O Google é simulado: a conferência real do token é responsabilidade da biblioteca do Google.
-    google = { verificar: jest.fn().mockResolvedValue({ email: 'maria@email.com', nome: 'Maria da Silva' }) };
+    google = { verificar: jest.fn().mockResolvedValue({ sub: 'google-123', email: 'maria@email.com', nome: 'Maria da Silva' }) };
     service = new AuthService(prisma as unknown as PrismaService, jwt, doadoras as unknown as DoadorasService, google as unknown as GoogleService);
   });
 
@@ -91,8 +91,9 @@ describe('AuthService', () => {
 
       const sessao = await service.cadastrar(comGoogle());
 
-      const [ficha, hashRecebido] = doadoras.criar.mock.calls[0];
+      const [ficha, hashRecebido, googleSub] = doadoras.criar.mock.calls[0];
       expect(hashRecebido).toBeNull();
+      expect(googleSub).toBe('google-123'); // a conta fica ligada ao id fixo do Google
       expect(ficha).not.toHaveProperty('googleIdToken');
       expect(sessao.token).toEqual(expect.any(String));
     });
@@ -110,12 +111,19 @@ describe('AuthService', () => {
   });
 
   describe('entrarComGoogle (RF27)', () => {
-    it('doadora com cadastro: abre a sessão', async () => {
+    it('conta criada com o Google: abre a sessão, procurando pelo id do Google e não pelo e-mail', async () => {
       prisma.usuario.findUnique.mockResolvedValue(doadoraNoBanco);
       const resposta = await service.entrarComGoogle('token');
       expect(resposta.novoCadastro).toBe(false);
       expect(await jwt.verifyAsync(resposta.token!)).toMatchObject({ sub: 1, perfil: 'doadora' });
-      expect(prisma.usuario.findUnique.mock.calls[0][0].where).toEqual({ email: 'maria@email.com' });
+      expect(prisma.usuario.findUnique.mock.calls[0][0].where).toEqual({ googleSub: 'google-123' });
+    });
+
+    it('403 quando o e-mail tem cadastro que não foi criado com o Google (ex.: feito pela equipe)', async () => {
+      // Sem isso, um e-mail digitado errado no cadastro presencial daria a conta ao dono dele no Google.
+      prisma.usuario.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 1 });
+      await expect(service.entrarComGoogle('token')).rejects.toThrow(MENSAGEM_CONTA_SEM_GOOGLE);
+      expect(prisma.usuario.findUnique.mock.calls[1][0].where).toEqual({ email: 'maria@email.com' });
     });
 
     it('e-mail sem cadastro: devolve nome e e-mail para abrir o cadastro, sem token', async () => {

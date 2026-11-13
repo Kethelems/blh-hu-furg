@@ -3,7 +3,7 @@ import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MESES, dataCurta, diaDaSemana, diaDaSemanaCurto, diaMes, proximosDias, somarDias, volumeMl } from '../formularios/conversores';
 import { CorSelo, cores, raio, selos } from '../theme';
-import { Coleta, NOME_PERIODO, NOME_STATUS_COLETA, NOME_TIPO_COLETA, StatusColeta } from '../tipos';
+import { Coleta, NOME_PERIODO, NOME_STATUS_COLETA, NOME_TIPO_COLETA, StatusColeta, TEXTO_ALERTA_DOADORA } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 import { Selo } from './Selo';
 
@@ -124,6 +124,7 @@ export function CartaoColeta({ coleta, paraEquipe, aoPressionar, acoes }: { cole
           {paraEquipe && <Text style={estilos.cartaoTexto}>{tipo}{frascos ? ` · ${frascos}` : ''}</Text>}
           <LinhaIcone icone="location-outline" texto={coleta.localColeta === 'posto' ? (coleta.nomePosto ?? 'Posto') : (coleta.bairro ?? 'Bairro não informado')} />
           <LinhaIcone icone={realizadaEm ? 'checkmark-circle-outline' : 'time-outline'} texto={quando} />
+          {paraEquipe && coleta.alertaDoadora && <LinhaIcone icone="alert-circle-outline" texto={TEXTO_ALERTA_DOADORA[coleta.alertaDoadora]} alerta />}
         </View>
         <SeloColeta status={coleta.statusColeta} />
       </Pressable>
@@ -170,7 +171,10 @@ export function LinhaColeta({ coleta, aoPressionar, acoes }: { coleta: Coleta; a
     >
       {/* Até 2 linhas: em telas de ~1024 px, "Sex 23/10 · Manhã", "Coleta de leite · 4 fr." e os nomes de posto não cabem em uma. */}
       <Text style={[estilos.celula, estilos.celulaForte, { flex: COLUNAS[0].flex }]} numberOfLines={2}>{data}</Text>
-      <Text style={[estilos.celula, { flex: COLUNAS[1].flex }]} numberOfLines={2}>{coleta.doadora.nome}</Text>
+      <View style={{ flex: COLUNAS[1].flex }}>
+        <Text style={estilos.celula} numberOfLines={2}>{coleta.doadora.nome}</Text>
+        {coleta.alertaDoadora && <Text style={[estilos.celula, estilos.textoAlerta]} numberOfLines={2}>{TEXTO_ALERTA_DOADORA[coleta.alertaDoadora]}</Text>}
+      </View>
       <Text style={[estilos.celula, { flex: COLUNAS[2].flex }]} numberOfLines={2}>{coleta.localColeta === 'posto' ? (coleta.nomePosto ?? 'Posto') : (coleta.bairro ?? '—')}</Text>
       <Text style={[estilos.celula, { flex: COLUNAS[3].flex }]} numberOfLines={2}>{NOME_TIPO_COLETA[coleta.tipo]}{frascos}</Text>
       <View style={{ flex: COLUNAS[4].flex }}>
@@ -181,11 +185,11 @@ export function LinhaColeta({ coleta, aoPressionar, acoes }: { coleta: Coleta; a
   );
 }
 
-function LinhaIcone({ icone, texto }: { icone: 'location-outline' | 'time-outline' | 'checkmark-circle-outline'; texto: string }) {
+function LinhaIcone({ icone, texto, alerta }: { icone: 'location-outline' | 'time-outline' | 'checkmark-circle-outline' | 'alert-circle-outline'; texto: string; alerta?: boolean }) {
   return (
     <View style={estilos.linhaIcone}>
-      <Ionicons name={icone} size={14} color={cores.tintaSuave} />
-      <Text style={[estilos.cartaoTexto, { flex: 1 }]} numberOfLines={1}>
+      <Ionicons name={icone} size={14} color={alerta ? cores.erro : cores.tintaSuave} />
+      <Text style={[estilos.cartaoTexto, { flex: 1 }, alerta && estilos.textoAlerta]} numberOfLines={2}>
         {texto}
       </Text>
     </View>
@@ -351,6 +355,7 @@ const estilos = StyleSheet.create({
   pontoClaro: { backgroundColor: cores.branco },
   dado: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 },
   dadoRotulo: { fontFamily: fontes.texto, fontSize: 14, color: cores.tintaSuave },
+  textoAlerta: { color: cores.erro, fontFamily: fontes.semiNegrito },
   dadoSelo: { flex: 1, alignItems: 'flex-end' },
   dadoValor: { flex: 1, textAlign: 'right', fontFamily: fontes.semiNegrito, fontSize: 14, color: cores.tinta },
 });

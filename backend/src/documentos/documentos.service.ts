@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   PayloadTooLargeException,
@@ -75,7 +74,7 @@ export class DocumentosService {
       select: { id: true, doadoraId: true, tipoDocumento: true, arquivo: true },
     });
     if (!documento) throw new NotFoundException('Documento não encontrado.');
-    this.garantirDonoDoDocumento(documento.doadoraId, usuario);
+    garantirAcessoProprio(documento.doadoraId, usuario, 'Você só pode acessar os seus próprios documentos.');
 
     // Todo arquivo foi conferido no envio; se não for reconhecido agora, o dado está corrompido.
     const tipo = detectarTipoArquivo(documento.arquivo);
@@ -148,14 +147,6 @@ export class DocumentosService {
   }
 
   // ---------------------------------------------------------------------------
-
-  /** No documento, a dona só é conhecida depois de buscar o registro. */
-  private garantirDonoDoDocumento(doadoraId: number, usuario: UsuarioAutenticado): void {
-    if (usuario.perfil === 'doadora' && usuario.id !== doadoraId) {
-      throw new ForbiddenException('Você só pode acessar os seus próprios documentos.');
-    }
-  }
-
 
   private async garantirMatriculaLivre(matricula: string): Promise<void> {
     const emUso = await this.prisma.doadora.findUnique({ where: { matricula }, select: { id: true } });

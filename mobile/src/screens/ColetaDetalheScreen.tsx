@@ -13,7 +13,7 @@ import { PropsTela } from '../navegacao';
 import { buscarColeta, cancelarColeta, pedirOutraData, registrarResultado } from '../services/coletas';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
-import { CONFORMIDADES, Coleta, FREEZERS, GAVETAS, NOME_RESULTADO_LAB, NOME_TIPO_COLETA, POSTOS, TIPOS_FRASCO, rotuloDe } from '../tipos';
+import { CONFORMIDADES, Coleta, FREEZERS, GAVETAS, NOME_RESULTADO_LAB, NOME_TIPO_COLETA, POSTOS, TEXTO_ALERTA_DOADORA, TIPOS_FRASCO, rotuloDe } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 
 /** Cor do resultado do laboratório. */
@@ -109,6 +109,10 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
       )}
       {/* Regra da rota desta coleta (RN01), calculada pelo backend. */}
       {ehEquipe && emAberto && <Mensagem tipo="info" texto={`Rota: ${coleta.rota.descricao}.`} />}
+      {/* Decisão da autora: a coleta não é cancelada nem bloqueada, só sinalizada para a equipe. */}
+      {ehEquipe && coleta.alertaDoadora && (
+        <Mensagem tipo="aviso" texto={`${TEXTO_ALERTA_DOADORA[coleta.alertaDoadora]}. A coleta continua de pé: confira com a doadora antes de ir.`} />
+      )}
 
       {coleta.registro && <Registro coleta={coleta} />}
 

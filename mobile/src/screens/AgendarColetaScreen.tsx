@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { Contador, EscolherDia } from '../componentes/Coletas';
@@ -10,7 +10,7 @@ import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { agendarColeta, buscarColeta, criarVisita } from '../services/coletas';
 import { buscarDoadora } from '../services/doadoras';
-import { Coleta, LOCAIS_COLETA, LocalColeta, MAXIMO_FRASCOS, NOME_PERIODO, PERIODOS, POSTOS, Periodo, Posto, TIPOS_COLETA, TipoColeta } from '../tipos';
+import { Coleta, LOCAIS_COLETA, LocalColeta, MAXIMO_FRASCOS, PERIODOS, POSTOS, Periodo, Posto, TIPOS_COLETA, TipoColeta } from '../tipos';
 
 
 /** Dia, período e recado para a doadora, comuns às duas telas. */
@@ -82,6 +82,16 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
+  // Regra da rota do local escolhido (RN01), vinda do backend: só oferece os dias e o período dela.
+  const regra = !doadora ? null : local === 'domiciliar' ? doadora.rotasDeColeta.domiciliar : posto ? doadora.rotasDeColeta.postos[posto] : null;
+  const periodos = regra?.periodo ? PERIODOS.filter((p) => p.valor === regra.periodo) : PERIODOS;
+  useEffect(() => {
+    // Trocou o local ou o posto: o dia escolhido pode não valer mais.
+    campos.setDia(null);
+    if (regra?.periodo) campos.setPeriodo(regra.periodo);
+    // Depende só do local e do posto: o resto (campos, regra) muda junto com eles.
+  }, [local, posto]);
+
   if (erroCarregar && !doadora) return <ErroAoCarregar mensagem={erroCarregar} aoTentarDeNovo={recarregar} />;
   if (!doadora) return <Carregando />;
 
@@ -130,12 +140,18 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
         />
       )}
       {tipo === 'coleta_leite' && <Contador rotulo="Frascos" valor={frascos} minimo={1} maximo={MAXIMO_FRASCOS} aoMudar={setFrascos} />}
-      <EscolherDia dias={null} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
-      <Opcoes<Periodo> rotulo="Período" opcoes={PERIODOS} valor={campos.periodo} aoMudar={(p) => campos.setPeriodo(p)} erro={campos.erros.periodo} obrigatorio />
       <Mensagem
         tipo="info"
-        texto={`Rotas: em casa, Rio Grande às segundas e quartas (${NOME_PERIODO.tarde.toLowerCase()}); bairros do caminho para Pelotas (Quinta, Povo Novo, Torotama, Capão Seco, Barra Falsa e Ilha dos Marinheiros) às sextas (${NOME_PERIODO.manha.toLowerCase()}); hidroviária às sextas (${NOME_PERIODO.tarde.toLowerCase()}). Fora da rota, o sistema avisa.`}
+        texto={
+          regra
+            ? `Rota: ${regra.descricao}.`
+            : local === 'domiciliar'
+              ? 'A coleta em casa é feita só em Rio Grande, com endereço e bairro completos no cadastro da doadora.'
+              : 'Escolha o posto para ver os dias de entrega.'
+        }
       />
+      <EscolherDia dias={regra?.dias ?? null} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
+      <Opcoes<Periodo> rotulo="Período" opcoes={periodos} valor={campos.periodo} aoMudar={(p) => campos.setPeriodo(p)} erro={campos.erros.periodo} obrigatorio />
       <CampoRecado valor={campos.recado} aoMudar={campos.setRecado} exemplo="Ex.: vamos ligar antes de chegar" />
       {tipo === 'entrega_kit' && <Mensagem tipo="info" texto="Ao registrar a entrega do kit, a doadora passa a poder informar disponibilidade de leite pelo aplicativo." />}
     </Tela>

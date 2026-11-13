@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { dataParaApi, decimalParaApi } from '../common/conversao';
+import { CHAVES_POSTOS, CIDADE_COLETA_DOMICILIAR, RegraRota, regraDaRota } from '../coletas/rotas';
 
 /**
  * Conversão do cadastro da doadora para a API. Os selects listam campo a campo o que sai do banco,
@@ -56,6 +57,22 @@ export function doadoraParaApi(d: DoadoraDoBanco) {
     dataDoacaoAnterior: dataParaApi(dataDoacaoAnterior),
     dataValidadeExames: dataParaApi(dataValidadeExames),
     distanciaKmBlh: decimalParaApi(distanciaKmBlh),
+    rotasDeColeta: rotasDaDoadora(resto),
+  };
+}
+
+/**
+ * Dias e período permitidos para esta doadora em cada local (RN01), calculados pela mesma regra do
+ * agendamento. Assim a tela de nova visita mostra os dias certos sem repetir a regra no app.
+ * domiciliar = null quando ela não pode receber em casa (fora de Rio Grande ou sem endereço).
+ */
+function rotasDaDoadora(d: { cidade: string | null; endereco: string | null; bairro: string | null }) {
+  const emCasa = d.cidade === CIDADE_COLETA_DOMICILIAR && d.endereco && d.bairro;
+  return {
+    domiciliar: emCasa ? regraDaRota({ localColeta: 'domiciliar', postoSelecionado: null, bairro: d.bairro }) : null,
+    postos: Object.fromEntries(
+      CHAVES_POSTOS.map((posto) => [posto, regraDaRota({ localColeta: 'posto', postoSelecionado: posto, bairro: null })]),
+    ) as Record<(typeof CHAVES_POSTOS)[number], RegraRota>,
   };
 }
 export type DoadoraApi = ReturnType<typeof doadoraParaApi>;
