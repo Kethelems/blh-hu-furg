@@ -336,6 +336,9 @@ model Coleta {
   quantidadeFrascos Int?         @map("quantidade_frascos")
   statusColeta      StatusColeta @default(solicitada) @map("status_coleta")
   observacoes       String?      @db.Text
+  // Quando a doadora tocou em "Posso nesse dia" (opcional). Volta a null se a data mudar ou se ela
+  // depois avisar que não pode.
+  confirmadaEm      DateTime?    @map("confirmada_em") @db.Timestamptz(6)
   criadoEm          DateTime     @default(now()) @map("criado_em") @db.Timestamptz(6)
 
   doadora        Doadora         @relation(fields: [doadoraId], references: [id])

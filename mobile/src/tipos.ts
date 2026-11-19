@@ -221,6 +221,8 @@ export interface Coleta {
   dataAgendada: string | null;
   periodo: Periodo | null;
   observacoes: string | null;
+  /** A doadora tocou em "Posso nesse dia" para a data marcada (opcional). */
+  confirmadaPelaDoadora: boolean;
   criadoEm: string;
   /** Regra da rota (RN01), calculada pelo backend. */
   rota: RegraRota;

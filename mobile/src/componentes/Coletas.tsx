@@ -124,6 +124,7 @@ export function CartaoColeta({ coleta, paraEquipe, aoPressionar, acoes }: { cole
           {paraEquipe && <Text style={estilos.cartaoTexto}>{tipo}{frascos ? ` · ${frascos}` : ''}</Text>}
           <LinhaIcone icone="location-outline" texto={coleta.localColeta === 'posto' ? (coleta.nomePosto ?? 'Posto') : (coleta.bairro ?? 'Bairro não informado')} />
           <LinhaIcone icone={realizadaEm ? 'checkmark-circle-outline' : 'time-outline'} texto={quando} />
+          {paraEquipe && coleta.confirmadaPelaDoadora && <LinhaIcone icone="checkmark-circle-outline" texto="Confirmada pela doadora" />}
           {paraEquipe && coleta.alertaDoadora && <LinhaIcone icone="alert-circle-outline" texto={TEXTO_ALERTA_DOADORA[coleta.alertaDoadora]} alerta />}
         </View>
         <SeloColeta status={coleta.statusColeta} />

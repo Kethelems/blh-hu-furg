@@ -10,7 +10,7 @@ import { confirmar } from '../dialogos';
 import { dataBrParaIso, dataNoFuturo, hojeIso, isoParaDataBr, mascaraData, volumeMl } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
-import { buscarColeta, cancelarColeta, pedirOutraData, registrarResultado } from '../services/coletas';
+import { buscarColeta, cancelarColeta, confirmarColeta, pedirOutraData, registrarResultado } from '../services/coletas';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { CONFORMIDADES, Coleta, FREEZERS, GAVETAS, NOME_RESULTADO_LAB, NOME_TIPO_COLETA, POSTOS, TEXTO_ALERTA_DOADORA, TIPOS_FRASCO, rotuloDe } from '../tipos';
@@ -21,7 +21,7 @@ const COR_RESULTADO = { aguardando: 'ambar', aproveitado: 'verde', descartado: '
 
 
 /**
- * Detalhe da coleta. A doadora vê e, com a coleta de leite agendada, pode pedir outra data; a equipe
+ * Detalhe da coleta. A doadora vê e, com a visita agendada (coleta ou kit), pode pedir outra data; a equipe
  * agenda, registra ou cancela conforme a situação e, depois da coleta, registra o resultado do
  * laboratório (UC17), separado do registro.
  */
@@ -33,6 +33,7 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [pedindoData, setPedindoData] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
 
   if (carregando && !coleta) return <Carregando />;
   if (erro && !coleta) return <ErroAoCarregar mensagem={erro} aoTentarDeNovo={recarregar} />;
@@ -59,10 +60,27 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
     }
   }
 
+  /** "Posso nesse dia": confirma a visita; a equipe vê que ela confirmou. */
+  async function possoNesseDia() {
+    setErroAcao(null);
+    setConfirmando(true);
+    try {
+      await confirmarColeta(coletaId);
+      await recarregar();
+    } catch (e) {
+      setErroAcao(mensagemDeErro(e));
+    } finally {
+      setConfirmando(false);
+    }
+  }
+
   async function naoPossoNesseDia() {
     const ok = await confirmar({
       titulo: 'Não pode nesse dia?',
-      mensagem: 'A equipe do BLH vai escolher outra data e avisar você. Se não tem mais leite para doar, avise a equipe pelo chat.',
+      mensagem:
+        coleta?.tipo === 'entrega_kit'
+          ? 'A equipe do BLH vai escolher outra data para entregar o kit e avisar você.'
+          : 'A equipe do BLH vai escolher outra data e avisar você. Se não tem mais leite para doar, avise a equipe pelo chat.',
       confirmar: 'Pedir outra data',
       cancelar: 'Voltar',
     });
@@ -99,6 +117,9 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
         <Dado rotulo="Endereço" valor={coleta.localColeta === 'posto' ? posto?.endereco : coleta.endereco} />
         <Dado rotulo="Frascos informados" valor={coleta.quantidadeFrascos} />
         <Dado rotulo={ehEquipe ? 'Observação da doadora' : 'Sua observação'} valor={coleta.observacoes} />
+        {ehEquipe && status === 'agendada' && (
+          <Dado rotulo="Confirmação" valor={coleta.confirmadaPelaDoadora ? 'Confirmada pela doadora' : 'Ainda não confirmou'} cor={coleta.confirmadaPelaDoadora ? 'verde' : 'ambar'} />
+        )}
       </View>
 
       {coleta.localColeta === 'posto' && posto && emAberto && (
@@ -120,8 +141,16 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
         <ResultadoLaboratorio coleta={coleta} aoSalvar={recarregar} />
       )}
 
-      {!ehEquipe && status === 'agendada' && coleta.tipo === 'coleta_leite' && (
-        <Botao titulo="Não posso nesse dia" variante="secundario" carregando={pedindoData} aoPressionar={naoPossoNesseDia} />
+      {/* Coleta de leite e entrega do kit (decisões da autora em 2026-11-18). Confirmar é opcional, e
+          mesmo depois de confirmar ela ainda pode avisar que não pode. */}
+      {!ehEquipe && status === 'agendada' && coleta.confirmadaPelaDoadora && (
+        <Mensagem tipo="sucesso" texto={'Você confirmou este dia. Se surgir um imprevisto, toque em "Não posso nesse dia".'} />
+      )}
+      {!ehEquipe && status === 'agendada' && (
+        <GrupoBotoes>
+          {!coleta.confirmadaPelaDoadora && <Botao titulo="Posso nesse dia" carregando={confirmando} aoPressionar={possoNesseDia} />}
+          <Botao titulo="Não posso nesse dia" variante="secundario" carregando={pedindoData} aoPressionar={naoPossoNesseDia} />
+        </GrupoBotoes>
       )}
 
       {ehEquipe && emAberto && (

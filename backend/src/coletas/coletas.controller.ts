@@ -99,10 +99,19 @@ export class ColetasController {
   @ApiOperation({ summary: '(Doadora) Avisar que não pode na data marcada: a coleta volta para a equipe remarcar' })
   @ApiNotFoundResponse({ type: RespostaErro })
   @ApiConflictResponse({ type: RespostaErro, description: 'A coleta não está agendada.' })
-  @ApiUnprocessableEntityResponse({ type: RespostaErro, description: 'Entrega de kit: a mudança é feita com a equipe.' })
   async pedirOutraData(@Param('id', IdPipe) id: number, @UsuarioAtual() doadora: UsuarioAutenticado) {
     const coleta = await this.coletasService.pedirOutraData(id, doadora);
     return Resposta.comMensagem(coleta, 'Pronto! A equipe do BLH vai escolher outra data e avisar você.');
+  }
+
+  @Patch('coletas/:id/confirmar')
+  @Roles('doadora')
+  @ApiOperation({ summary: '(Doadora) Confirmar que pode receber a equipe na data marcada ("Posso nesse dia")' })
+  @ApiNotFoundResponse({ type: RespostaErro })
+  @ApiConflictResponse({ type: RespostaErro, description: 'A visita não está agendada.' })
+  async confirmar(@Param('id', IdPipe) id: number, @UsuarioAtual() doadora: UsuarioAutenticado) {
+    const coleta = await this.coletasService.confirmar(id, doadora);
+    return Resposta.comMensagem(coleta, 'Confirmado! A equipe do BLH conta com você nesse dia.');
   }
 
   @Post('coletas/:id/registrar')

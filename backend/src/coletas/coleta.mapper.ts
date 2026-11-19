@@ -21,6 +21,7 @@ export const selecaoColeta = {
   quantidadeFrascos: true,
   statusColeta: true,
   observacoes: true,
+  confirmadaEm: true,
   criadoEm: true,
   doadora: { select: { matricula: true, statusCadastro: true, statusAptidao: true, usuario: { select: { nome: true } } } },
   registroColeta: true,
@@ -80,6 +81,8 @@ export function coletaParaApi(coleta: ColetaDoBanco) {
     dataAgendada: dataParaApi(coleta.dataAgendada),
     periodo: coleta.periodo,
     observacoes: coleta.observacoes,
+    // Só vale enquanto agendada (a doadora confirmou a data marcada).
+    confirmadaPelaDoadora: coleta.statusColeta === 'agendada' && coleta.confirmadaEm != null,
     criadoEm: coleta.criadoEm.toISOString(),
     rota: regraDaRota(coleta),
     alertaDoadora: alertaDaDoadora(coleta),

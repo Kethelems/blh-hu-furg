@@ -3,13 +3,13 @@ import { confirmar } from '../dialogos';
 import { PropsTela } from '../navegacao';
 import { ColetaDetalheScreen } from '../screens/ColetaDetalheScreen';
 import { ErroApi } from '../services/api';
-import { buscarColeta, pedirOutraData } from '../services/coletas';
+import { buscarColeta, confirmarColeta, pedirOutraData } from '../services/coletas';
 
 /** "Não posso nesse dia": a doadora pede outra data, com a API e os diálogos simulados. */
 
 let mockPerfil = 'doadora';
 
-jest.mock('../services/coletas', () => ({ buscarColeta: jest.fn(), cancelarColeta: jest.fn(), pedirOutraData: jest.fn(), registrarResultado: jest.fn() }));
+jest.mock('../services/coletas', () => ({ buscarColeta: jest.fn(), cancelarColeta: jest.fn(), confirmarColeta: jest.fn(), pedirOutraData: jest.fn(), registrarResultado: jest.fn() }));
 jest.mock('../dialogos', () => ({ confirmar: jest.fn(), avisar: jest.fn() }));
 jest.mock('../sessao/SessaoContext', () => ({ useUsuarioOpcional: () => null, useSessao: () => ({ usuario: { perfil: mockPerfil } }) }));
 // Fora do navegador de telas: o "busca ao abrir a tela" vira um efeito comum.
@@ -33,6 +33,7 @@ const COLETA = {
   doadora: { id: 2, nome: 'Maria Souza', matricula: '0142' },
   rota: { descricao: 'segunda ou quarta à tarde', dias: [1, 3], periodo: 'tarde' },
   alertaDoadora: null,
+  confirmadaPelaDoadora: false,
   registro: null,
 };
 
@@ -56,6 +57,14 @@ describe('ColetaDetalheScreen: pedir outra data', () => {
     await waitFor(() => expect(buscar).toHaveBeenCalledTimes(2));
   });
 
+  it('entrega do kit agendada também tem o botão', async () => {
+    buscar.mockResolvedValue({ ...COLETA, tipo: 'entrega_kit' });
+    pedir.mockResolvedValue({ ...COLETA, tipo: 'entrega_kit', statusColeta: 'solicitada' });
+    await render(<ColetaDetalheScreen {...props} />);
+    await fireEvent.press(await screen.findByText('Não posso nesse dia'));
+    await waitFor(() => expect(pedir).toHaveBeenCalledWith(7));
+  });
+
   it('se ela voltar no diálogo, não pede nada', async () => {
     (confirmar as jest.Mock).mockResolvedValue(false);
     await render(<ColetaDetalheScreen {...props} />);
@@ -73,7 +82,6 @@ describe('ColetaDetalheScreen: pedir outra data', () => {
 
   it.each([
     ['coleta só solicitada', { statusColeta: 'solicitada' }],
-    ['entrega de kit', { tipo: 'entrega_kit' }],
   ])('sem botão: %s', async (_nome, dados) => {
     buscar.mockResolvedValue({ ...COLETA, ...dados });
     await render(<ColetaDetalheScreen {...props} />);
@@ -106,5 +114,36 @@ describe('ColetaDetalheScreen: coleta em aberto de doadora que deixou de estar a
     await render(<ColetaDetalheScreen {...props} />);
     await screen.findByText('Onde');
     expect(screen.queryByText(/aptidão pendente/)).toBeNull();
+  });
+});
+
+describe('ColetaDetalheScreen: "Posso nesse dia"', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockPerfil = 'doadora';
+  });
+
+  it('doadora confirma e o app recarrega', async () => {
+    buscar.mockResolvedValue(COLETA);
+    (confirmarColeta as jest.Mock).mockResolvedValue({ ...COLETA, confirmadaPelaDoadora: true });
+    await render(<ColetaDetalheScreen {...props} />);
+    await fireEvent.press(await screen.findByText('Posso nesse dia'));
+    await waitFor(() => expect(confirmarColeta).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(buscar).toHaveBeenCalledTimes(2));
+  });
+
+  it('depois de confirmar, some o "Posso" mas o "Não posso nesse dia" continua', async () => {
+    buscar.mockResolvedValue({ ...COLETA, confirmadaPelaDoadora: true });
+    await render(<ColetaDetalheScreen {...props} />);
+    expect(await screen.findByText(/Você confirmou este dia/)).toBeTruthy();
+    expect(screen.queryByText('Posso nesse dia')).toBeNull();
+    expect(screen.getByText('Não posso nesse dia')).toBeTruthy();
+  });
+
+  it('a equipe vê se a doadora confirmou', async () => {
+    mockPerfil = 'equipe';
+    buscar.mockResolvedValue({ ...COLETA, confirmadaPelaDoadora: true });
+    await render(<ColetaDetalheScreen {...props} />);
+    expect(await screen.findByText('Confirmada pela doadora')).toBeTruthy();
   });
 });

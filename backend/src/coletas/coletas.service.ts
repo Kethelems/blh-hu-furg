@@ -193,6 +193,8 @@ export class ColetasService {
           dataAgendada,
           periodo: dto.periodo,
           statusColeta: 'agendada',
+          // Data nova: a confirmação da data anterior não vale para esta.
+          confirmadaEm: null,
           // A observação da doadora no pedido fica como está; o recado da equipe vai na notificação.
         },
         select: selecaoColeta,
@@ -227,18 +229,34 @@ export class ColetasService {
    * A doadora avisa que não pode receber a equipe na data marcada: a coleta volta para "solicitada",
    * sem data, e a equipe remarca. Não cancela, porque coleta cancelada não pode ser remarcada e ela
    * teria que informar o leite de novo. Sem data, os lembretes também deixam de sair.
+   * Vale para a coleta de leite e, desde 2026-11-18 (decisão da autora), também para a entrega do
+   * kit: a visita volta para "solicitada" e a equipe remarca pela mesma tela.
    */
   async pedirOutraData(id: number, doadora: UsuarioAutenticado): Promise<ColetaApi> {
     const coleta = await this.buscarParaAlterar(id);
     garantirAcessoProprio(coleta.doadoraId, doadora, 'Você só pode alterar as suas próprias coletas.');
-    if (coleta.tipo !== 'coleta_leite') throw new UnprocessableEntityException('Para mudar a entrega do kit, fale com a equipe do BLH.');
-    if (coleta.statusColeta !== 'agendada') throw new ConflictException('Esta coleta não está agendada, então não dá para pedir outra data.');
+    if (coleta.statusColeta !== 'agendada') throw new ConflictException('Esta visita não está agendada, então não dá para pedir outra data.');
 
     const atualizada = await this.prisma.coleta.update({
       where: { id },
-      data: { statusColeta: 'solicitada', dataAgendada: null, periodo: null },
+      // Se ela tinha confirmado antes, a confirmação deixa de valer.
+      data: { statusColeta: 'solicitada', dataAgendada: null, periodo: null, confirmadaEm: null },
       select: selecaoColeta,
     });
+    return coletaParaApi(atualizada);
+  }
+
+  /**
+   * "Posso nesse dia" (decisão da autora em 2026-11-18): a doadora confirma a visita agendada, e a
+   * equipe vê que ela confirmou. É opcional: quem não confirma continua agendada. Depois de
+   * confirmar, ela ainda pode avisar que não pode (pedirOutraData), o que desfaz a confirmação.
+   */
+  async confirmar(id: number, doadora: UsuarioAutenticado): Promise<ColetaApi> {
+    const coleta = await this.buscarParaAlterar(id);
+    garantirAcessoProprio(coleta.doadoraId, doadora, 'Você só pode alterar as suas próprias coletas.');
+    if (coleta.statusColeta !== 'agendada') throw new ConflictException('Esta visita não está agendada, então não há o que confirmar.');
+
+    const atualizada = await this.prisma.coleta.update({ where: { id }, data: { confirmadaEm: new Date() }, select: selecaoColeta });
     return coletaParaApi(atualizada);
   }
 

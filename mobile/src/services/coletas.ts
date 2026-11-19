@@ -40,6 +40,9 @@ export const agendarColeta = (id: number, dados: { dataAgendada: string; periodo
 
 export const cancelarColeta = (id: number) => requisicao<Coleta>(`/coletas/${id}/cancelar`, { metodo: 'PATCH', autenticada: true });
 
+/** "Posso nesse dia": a doadora confirma a visita agendada. */
+export const confirmarColeta = (id: number) => requisicao<Coleta>(`/coletas/${id}/confirmar`, { metodo: 'PATCH', autenticada: true });
+
 export const pedirOutraData = (id: number) => requisicao<Coleta>(`/coletas/${id}/pedir-outra-data`, { metodo: 'PATCH', autenticada: true });
 
 export const registrarColeta = (id: number, dados: Record<string, unknown>) =>

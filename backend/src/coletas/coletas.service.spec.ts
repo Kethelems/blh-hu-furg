@@ -138,7 +138,7 @@ describe('ColetasService', () => {
     it('agenda dentro da rota e avisa a doadora (notificação automática de confirmação)', async () => {
       await service.agendar(7, { dataAgendada: proximo(1), periodo: 'tarde' });
 
-      expect(prisma.coleta.update.mock.calls[0][0].data).toMatchObject({ statusColeta: 'agendada', periodo: 'tarde' });
+      expect(prisma.coleta.update.mock.calls[0][0].data).toMatchObject({ statusColeta: 'agendada', periodo: 'tarde', confirmadaEm: null });
       const notificacao = prisma.notificacao.create.mock.calls[0][0].data;
       expect(notificacao).toMatchObject({ doadoraId: 2, tipo: 'confirmacao' });
       expect(notificacao).not.toHaveProperty('enviadaPor'); // automática: sem profissional
@@ -219,6 +219,26 @@ describe('ColetasService', () => {
     });
   });
 
+  describe('confirmar ("Posso nesse dia", decisão da autora)', () => {
+    const agendada = { id: 7, doadoraId: 2, tipo: 'entrega_kit', statusColeta: 'agendada', dataAgendada: new Date(`${proximo(1)}T00:00:00Z`), periodo: 'tarde' };
+
+    it('grava quando a doadora confirmou, sem mudar a data nem a situação', async () => {
+      prisma.coleta.findUnique.mockResolvedValue(agendada);
+      prisma.coleta.update.mockResolvedValue(coletaDoBanco({ statusColeta: 'agendada', confirmadaEm: new Date() }));
+      const coleta = await service.confirmar(7, MARIA);
+      expect(Object.keys(prisma.coleta.update.mock.calls[0][0].data)).toEqual(['confirmadaEm']);
+      expect(coleta.confirmadaPelaDoadora).toBe(true);
+    });
+
+    it('403 na visita de outra doadora; 409 se não está agendada', async () => {
+      prisma.coleta.findUnique.mockResolvedValueOnce({ ...agendada, doadoraId: 5 });
+      await expect(service.confirmar(7, MARIA)).rejects.toThrow(ForbiddenException);
+      prisma.coleta.findUnique.mockResolvedValueOnce({ ...agendada, statusColeta: 'solicitada' });
+      await expect(service.confirmar(7, MARIA)).rejects.toThrow(ConflictException);
+      expect(prisma.coleta.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('pedirOutraData (a doadora não pode na data marcada)', () => {
     const agendada = { id: 7, doadoraId: 2, tipo: 'coleta_leite', statusColeta: 'agendada', dataAgendada: new Date(`${proximo(1)}T00:00:00Z`), periodo: 'tarde' };
 
@@ -226,7 +246,7 @@ describe('ColetasService', () => {
       prisma.coleta.findUnique.mockResolvedValue(agendada);
       prisma.coleta.update.mockResolvedValue(coletaDoBanco());
       const coleta = await service.pedirOutraData(7, MARIA);
-      expect(prisma.coleta.update.mock.calls[0][0].data).toEqual({ statusColeta: 'solicitada', dataAgendada: null, periodo: null });
+      expect(prisma.coleta.update.mock.calls[0][0].data).toEqual({ statusColeta: 'solicitada', dataAgendada: null, periodo: null, confirmadaEm: null });
       expect(coleta.statusColeta).toBe('solicitada');
       expect(prisma.notificacao.create).not.toHaveBeenCalled();
     });
@@ -237,10 +257,11 @@ describe('ColetasService', () => {
       expect(prisma.coleta.update).not.toHaveBeenCalled();
     });
 
-    it('422 na entrega de kit', async () => {
+    it('entrega do kit também pode pedir outra data (decisão da autora): volta para "solicitada"', async () => {
       prisma.coleta.findUnique.mockResolvedValue({ ...agendada, tipo: 'entrega_kit' });
-      await expect(service.pedirOutraData(7, MARIA)).rejects.toThrow(UnprocessableEntityException);
-      expect(prisma.coleta.update).not.toHaveBeenCalled();
+      prisma.coleta.update.mockResolvedValue(coletaDoBanco());
+      await service.pedirOutraData(7, MARIA);
+      expect(prisma.coleta.update.mock.calls[0][0].data).toEqual({ statusColeta: 'solicitada', dataAgendada: null, periodo: null, confirmadaEm: null });
     });
 
     it.each(['solicitada', 'realizada', 'cancelada'])('409 se a coleta está %s', async (statusColeta) => {

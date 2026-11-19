@@ -68,7 +68,7 @@ describe('Rotas de coletas (integração)', () => {
     prisma.coleta.findUnique.mockResolvedValue({ id: 7, doadoraId: 2, tipo: 'coleta_leite', statusColeta: 'realizada' });
     const resposta = await enviar('PATCH', '/coletas/7/pedir-outra-data', tokenMaria);
     expect(resposta.status).toBe(409);
-    expect(await resposta.json()).toMatchObject({ statusCode: 409, message: 'Esta coleta não está agendada, então não dá para pedir outra data.' });
+    expect(await resposta.json()).toMatchObject({ statusCode: 409, message: 'Esta visita não está agendada, então não dá para pedir outra data.' });
   });
 
   it('403: "informar disponibilidade" é só da doadora (a equipe usa "agendar visita")', async () => {
