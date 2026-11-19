@@ -72,7 +72,7 @@ export function InformarDisponibilidadeScreen({ navigation }: PropsTela<'Informa
           // Sem a rota (falha de rede): texto geral.
           <Mensagem
             tipo="info"
-            texto="A equipe passa na sua casa conforme a rota do seu bairro: em Rio Grande, segundas e quartas, entre 13h30 e 17h; na Quinta e no Povo Novo, sextas, saída às 9h."
+            texto="A equipe passa na sua casa conforme a rota do seu bairro. Não foi possível carregar os dias da sua rota agora; eles aparecem quando a coleta for agendada."
           />
         ) : null
       ) : (

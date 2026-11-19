@@ -47,7 +47,7 @@ export function janelaHorario(coleta: Pick<Coleta, 'localColeta' | 'postoSelecio
   if (coleta.localColeta === 'posto') {
     return coleta.postoSelecionado === 'hidroviaria' ? 'Tarde · 14h30 às 14h55' : NOME_PERIODO[coleta.periodo];
   }
-  return coleta.periodo === 'tarde' ? 'Tarde · entre 13h30 e 17h' : 'Manhã · saída às 9h';
+  return coleta.periodo === 'tarde' ? 'Tarde · 13h30 às 17h' : 'Manhã · saída às 9h';
 }
 
 const NOMES_DIAS_PLURAL = ['Domingos', 'Segundas', 'Terças', 'Quartas', 'Quintas', 'Sextas', 'Sábados'];
@@ -118,16 +118,19 @@ export function CartaoColeta({ coleta, paraEquipe, aoPressionar, acoes }: { cole
           )}
         </View>
         <View style={estilos.cartaoTextos}>
-          <Text style={estilos.cartaoTitulo} numberOfLines={1}>
-            {paraEquipe ? coleta.doadora.nome : tipo}
-          </Text>
+          {/* Selo na linha do título: na coluna da direita ele espremia o bairro e o horário. */}
+          <View style={estilos.linhaTitulo}>
+            <Text style={[estilos.cartaoTitulo, { flex: 1 }]} numberOfLines={1}>
+              {paraEquipe ? coleta.doadora.nome : tipo}
+            </Text>
+            <SeloColeta status={coleta.statusColeta} />
+          </View>
           {paraEquipe && <Text style={estilos.cartaoTexto}>{tipo}{frascos ? ` · ${frascos}` : ''}</Text>}
           <LinhaIcone icone="location-outline" texto={coleta.localColeta === 'posto' ? (coleta.nomePosto ?? 'Posto') : (coleta.bairro ?? 'Bairro não informado')} />
           <LinhaIcone icone={realizadaEm ? 'checkmark-circle-outline' : 'time-outline'} texto={quando} />
           {paraEquipe && coleta.confirmadaPelaDoadora && <LinhaIcone icone="checkmark-circle-outline" texto="Confirmada pela doadora" />}
           {paraEquipe && coleta.alertaDoadora && <LinhaIcone icone="alert-circle-outline" texto={TEXTO_ALERTA_DOADORA[coleta.alertaDoadora]} alerta />}
         </View>
-        <SeloColeta status={coleta.statusColeta} />
       </Pressable>
       {acoes ? <View style={estilos.cartaoAcoes}>{acoes}</View> : null}
     </View>
@@ -323,6 +326,7 @@ const estilos = StyleSheet.create({
   blocoMes: { fontFamily: fontes.medio, fontSize: 12, color: cores.tinta, textTransform: 'uppercase' },
   blocoDia: { fontFamily: fontes.titulo, fontSize: 22, color: cores.tinta, lineHeight: 26 },
   cartaoTextos: { flex: 1, gap: 2 },
+  linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cartaoTitulo: { fontFamily: fontes.semiNegrito, fontSize: 15, color: cores.tinta },
   cartaoTexto: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave },
   linhaIcone: { flexDirection: 'row', alignItems: 'center', gap: 5 },
