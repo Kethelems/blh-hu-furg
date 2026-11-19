@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { LocalColeta, Periodo, Prisma, TipoNotificacao } from '@prisma/client';
-import { diaMes, hojeNoBlh, quando } from '../common/datas';
+import { diaMes, hojeNoBlh, periodoDeHojeJaPassou, quando } from '../common/datas';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { dataParaBanco } from '../common/conversao';
 import { garantirAcessoProprio } from '../common/permissoes';
@@ -403,8 +403,13 @@ export class ColetasService {
   /** Data do agendamento: não pode estar no passado e tem de respeitar a rota (RN01). */
   private dataDoAgendamento(dia: string, periodo: Periodo, regra: ReturnType<typeof regraDaRota>): Date {
     const data = dataParaBanco(dia)!;
-    if (data < hojeNoBlh()) {
+    const hoje = hojeNoBlh();
+    if (data < hoje) {
       throw new UnprocessableEntityException('A data do agendamento não pode estar no passado.');
+    }
+    // Para hoje, o período também não pode ter acabado (decisão da autora em 2026-11-18).
+    if (data.getTime() === hoje.getTime() && periodoDeHojeJaPassou(periodo)) {
+      throw new UnprocessableEntityException(`Esse período de hoje já passou (${periodo === 'manha' ? 'a manhã vai até 12h' : 'a tarde vai até 17h'}). Escolha outro dia.`);
     }
     const violacao = violacaoRn01(regra, data, periodo);
     if (violacao) throw new UnprocessableEntityException(violacao);

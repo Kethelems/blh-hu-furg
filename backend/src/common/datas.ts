@@ -42,3 +42,12 @@ export function intervaloDeDiasNoBlh(inicio: string, fim = inicio): { gte: Date;
   const diaSeguinte = somarDias(new Date(`${fim}T00:00:00Z`), 1).toISOString().slice(0, 10);
   return { gte: new Date(`${inicio}T00:00:00-03:00`), lt: new Date(`${diaSeguinte}T00:00:00-03:00`) };
 }
+
+/** Hora em que cada período termina (manhã até 12h; tarde até 17h, fim da janela 13h30–17h da rota). */
+export const FIM_DO_PERIODO: Record<Periodo, number> = { manha: 12, tarde: 17 };
+
+/** O período de hoje já acabou, na hora de Rio Grande? */
+export function periodoDeHojeJaPassou(periodo: Periodo, agora = new Date()): boolean {
+  const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(agora));
+  return hora >= FIM_DO_PERIODO[periodo];
+}

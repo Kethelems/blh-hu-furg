@@ -163,6 +163,26 @@ describe('ColetasService', () => {
       expect(prisma.coleta.update).not.toHaveBeenCalled(); // nada foi alterado
     });
 
+    it('422 para hoje quando o período já acabou (ex.: tarde, depois das 17h)', async () => {
+      jest.useFakeTimers({ now: new Date('2026-11-18T22:00:00-03:00'), doNotFake: ['nextTick', 'setImmediate'] });
+      try {
+        // 18/11/2026 é quarta-feira, dia da rota do Centro.
+        await expect(service.agendar(7, { dataAgendada: '2026-11-18', periodo: 'tarde' })).rejects.toThrow(/já passou/);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('para hoje, antes do fim do período, aceita', async () => {
+      jest.useFakeTimers({ now: new Date('2026-11-18T10:00:00-03:00'), doNotFake: ['nextTick', 'setImmediate'] });
+      try {
+        await service.agendar(7, { dataAgendada: '2026-11-18', periodo: 'tarde' });
+        expect(prisma.coleta.update).toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('422 com data no passado', async () => {
       await expect(service.agendar(7, { dataAgendada: '2020-01-06', periodo: 'tarde' })).rejects.toThrow(/passado/);
     });
