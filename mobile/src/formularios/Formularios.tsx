@@ -113,7 +113,7 @@ export function FormMoradia({ valores: m, alterar, erros }: PropsFormulario<Esta
       <SimNao rotulo="Refrigerador/freezer em casa" obrigatorio valor={m.possuiFreezer} aoMudar={(x) => alterar('possuiFreezer', x)} erro={erros.possuiFreezer} />
       <SimNao rotulo="Energia elétrica" obrigatorio valor={m.energiaEletrica} aoMudar={(x) => alterar('energiaEletrica', x)} erro={erros.energiaEletrica} />
       <Opcoes rotulo="Renda familiar" opcoes={RENDAS_FAMILIARES} valor={m.rendaFamiliar} aoMudar={(x) => alterar('rendaFamiliar', x)} />
-      <Mensagem tipo="info" texto="A coleta domiciliar acontece segundas e quartas (13:30–17:00), conforme sua região. Você também pode entregar no BLH." />
+      <Mensagem tipo="info" texto="A coleta em casa segue a rota do seu bairro: os dias aparecem quando a coleta for agendada. Você também pode entregar o leite no BLH." />
     </>
   );
 }

@@ -90,3 +90,16 @@ describe('máscaras e números', () => {
     expect(cpfValido('111.111.111-11')).toBe(false);
   });
 });
+
+describe('primeiroDiaParaAgendar (hoje só se o período ainda não acabou)', () => {
+  const { primeiroDiaParaAgendar } = jest.requireActual('../formularios/conversores');
+  const as = (hora: string) => new Date(`2026-11-18T${hora}:00-03:00`);
+  it('tarde: até 16h59 é hoje; a partir das 17h é amanhã', () => {
+    expect(primeiroDiaParaAgendar('tarde', as('16:59'))).toBe('2026-11-18');
+    expect(primeiroDiaParaAgendar('tarde', as('22:00'))).toBe('2026-11-19');
+  });
+  it('manhã acaba ao meio-dia', () => {
+    expect(primeiroDiaParaAgendar('manha', as('11:00'))).toBe('2026-11-18');
+    expect(primeiroDiaParaAgendar('manha', as('12:00'))).toBe('2026-11-19');
+  });
+});

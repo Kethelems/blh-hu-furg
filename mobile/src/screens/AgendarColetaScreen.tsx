@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { Contador, EscolherDia } from '../componentes/Coletas';
@@ -33,6 +33,13 @@ export function AgendarColetaScreen({ navigation, route }: PropsTela<'AgendarCol
   const { coletaId } = route.params;
   const { dados: coleta, erro, recarregar } = useCarregar(() => buscarColeta(coletaId));
 
+  // Título pelo tipo e pela situação: "Remarcar entrega do kit", "Agendar coleta" etc.
+  useLayoutEffect(() => {
+    if (!coleta) return;
+    const acao = coleta.statusColeta === 'agendada' ? 'Remarcar' : 'Agendar';
+    navigation.setOptions({ title: `${acao} ${coleta.tipo === 'entrega_kit' ? 'entrega do kit' : 'coleta'}` });
+  }, [coleta, navigation]);
+
   if (erro && !coleta) return <ErroAoCarregar mensagem={erro} aoTentarDeNovo={recarregar} />;
   if (!coleta) return <Carregando />;
   return <FormularioAgendar coleta={coleta} aoSalvar={() => navigation.goBack()} />;
@@ -60,7 +67,7 @@ function FormularioAgendar({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: () 
   return (
     <Tela rodape={<Botao titulo={coleta.statusColeta === 'agendada' ? 'Remarcar' : 'Confirmar agendamento'} aoPressionar={salvar} carregando={salvando} />} avisoRodape={erro && <Mensagem texto={erro} />}>
       <Mensagem tipo="info" texto={`${coleta.doadora.nome}: ${coleta.rota.descricao}.`} />
-      <EscolherDia dias={coleta.rota.dias} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
+      <EscolherDia dias={coleta.rota.dias} periodo={campos.periodo} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
       <Opcoes<Periodo> rotulo="Período" opcoes={periodos} valor={campos.periodo} aoMudar={(p) => campos.setPeriodo(p)} erro={campos.erros.periodo} obrigatorio />
       {/* O que a doadora escreveu ao informar o leite: continua guardado, a equipe só lê. */}
       {coleta.observacoes && <Mensagem tipo="info" texto={`Observação da doadora: ${coleta.observacoes}`} />}
@@ -88,9 +95,11 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
   useEffect(() => {
     // Trocou o local ou o posto: o dia escolhido pode não valer mais.
     campos.setDia(null);
+    // Período fixo da rota já vem marcado. Também roda quando a ficha da doadora termina de
+    // carregar (regra?.periodo muda de undefined para o período), senão a opção ficava sem marcar.
     if (regra?.periodo) campos.setPeriodo(regra.periodo);
-    // Depende só do local e do posto: o resto (campos, regra) muda junto com eles.
-  }, [local, posto]);
+    // Depende só do local, do posto e do período da rota: o resto muda junto com eles.
+  }, [local, posto, regra?.periodo]);
 
   if (erroCarregar && !doadora) return <ErroAoCarregar mensagem={erroCarregar} aoTentarDeNovo={recarregar} />;
   if (!doadora) return <Carregando />;
@@ -150,7 +159,7 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
               : 'Escolha o posto para ver os dias de entrega.'
         }
       />
-      <EscolherDia dias={regra?.dias ?? null} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
+      <EscolherDia dias={regra?.dias ?? null} periodo={campos.periodo} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
       <Opcoes<Periodo> rotulo="Período" opcoes={periodos} valor={campos.periodo} aoMudar={(p) => campos.setPeriodo(p)} erro={campos.erros.periodo} obrigatorio />
       <CampoRecado valor={campos.recado} aoMudar={campos.setRecado} exemplo="Ex.: vamos ligar antes de chegar" />
       {tipo === 'entrega_kit' && <Mensagem tipo="info" texto="Ao registrar a entrega do kit, a doadora passa a poder informar disponibilidade de leite pelo aplicativo." />}

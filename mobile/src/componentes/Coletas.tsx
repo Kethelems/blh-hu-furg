@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MESES, dataCurta, diaDaSemana, diaDaSemanaCurto, diaMes, proximosDias, somarDias, volumeMl } from '../formularios/conversores';
+import { MESES, dataCurta, diaDaSemana, diaDaSemanaCurto, diaMes, primeiroDiaParaAgendar, proximosDias, somarDias, volumeMl } from '../formularios/conversores';
 import { CorSelo, cores, raio, selos } from '../theme';
-import { Coleta, NOME_PERIODO, NOME_STATUS_COLETA, NOME_TIPO_COLETA, StatusColeta, TEXTO_ALERTA_DOADORA } from '../tipos';
+import { Coleta, NOME_PERIODO, NOME_STATUS_COLETA, NOME_TIPO_COLETA, Periodo, StatusColeta, TEXTO_ALERTA_DOADORA } from '../tipos';
 import { fontes, rotuloMaiusculo } from '../tipografia';
 import { Selo } from './Selo';
 
@@ -239,8 +239,9 @@ export function FaixaDaSemana({ hoje, diasComColeta }: { hoje: string; diasComCo
 }
 
 /** Chips com os próximos dias da rota (RN01). O backend confere de novo ao salvar. */
-export function EscolherDia({ dias, valor, aoMudar, erro }: { dias: number[] | null; valor: string | null; aoMudar: (iso: string) => void; erro?: string }) {
-  const opcoes = proximosDias(dias ? 6 : 10, dias);
+export function EscolherDia({ dias, periodo = null, valor, aoMudar, erro }: { dias: number[] | null; periodo?: Periodo | null; valor: string | null; aoMudar: (iso: string) => void; erro?: string }) {
+  // Hoje só aparece se o período ainda não acabou (o backend recusa do mesmo jeito).
+  const opcoes = proximosDias(dias ? 6 : 10, dias, primeiroDiaParaAgendar(periodo));
   return (
     <View style={estilos.bloco} accessibilityRole="radiogroup" accessibilityLabel="Dia">
       <Text style={estilos.rotulo}>Dia</Text>

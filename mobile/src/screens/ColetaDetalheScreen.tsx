@@ -40,10 +40,11 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
   if (!coleta) return null;
 
   async function cancelar() {
+    const nome = coleta!.tipo === 'entrega_kit' ? 'entrega do kit' : 'coleta';
     const ok = await confirmar({
-      titulo: 'Cancelar coleta?',
-      mensagem: `A doadora ${coleta!.doadora.nome} será avisada pelo aplicativo. A coleta continua no histórico como cancelada.`,
-      confirmar: 'Cancelar coleta',
+      titulo: `Cancelar ${nome}?`,
+      mensagem: `A doadora ${coleta!.doadora.nome} será avisada pelo aplicativo. A visita continua no histórico como cancelada.`,
+      confirmar: `Cancelar ${nome}`,
       cancelar: 'Voltar',
       destrutivo: true,
     });
@@ -155,13 +156,13 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
 
       {ehEquipe && emAberto && (
         <GrupoBotoes>
-          {status === 'agendada' && <Botao titulo="Registrar coleta" aoPressionar={() => navigation.navigate('RegistrarColeta', { coletaId })} />}
+          {status === 'agendada' && <Botao titulo={coleta.tipo === 'entrega_kit' ? 'Registrar entrega' : 'Registrar coleta'} aoPressionar={() => navigation.navigate('RegistrarColeta', { coletaId })} />}
           <Botao
             titulo={status === 'agendada' ? 'Remarcar' : 'Agendar'}
             variante={status === 'agendada' ? 'secundario' : 'principal'}
             aoPressionar={() => navigation.navigate('AgendarColeta', { coletaId })}
           />
-          <Botao titulo={status === 'solicitada' ? 'Cancelar pedido' : 'Cancelar coleta'} variante="perigo" carregando={cancelando} aoPressionar={cancelar} />
+          <Botao titulo={status === 'solicitada' ? 'Cancelar pedido' : coleta.tipo === 'entrega_kit' ? 'Cancelar entrega' : 'Cancelar coleta'} variante="perigo" carregando={cancelando} aoPressionar={cancelar} />
         </GrupoBotoes>
       )}
       {ehEquipe && (

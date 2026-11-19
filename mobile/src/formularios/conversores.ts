@@ -115,6 +115,18 @@ export const dataCurta = (iso: string) => `${diaDaSemanaCurto(iso)} ${diaMes(iso
 export const dataPorExtenso = (iso: string) => `${DIAS_SEMANA[diaDaSemana(iso)]}, ${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}`;
 
 /** Próximos dias que caem nos dias da semana da rota (null = todos, menos domingo). */
+/** Hora em que cada período termina, igual ao backend: manhã até 12h, tarde até 17h. */
+const FIM_DO_PERIODO = { manha: 12, tarde: 17 } as const;
+
+/**
+ * Primeiro dia que dá para agendar: hoje, se o período ainda não acabou; senão, amanhã.
+ * Sem período definido (posto), hoje vale até o fim da tarde.
+ */
+export function primeiroDiaParaAgendar(periodo: 'manha' | 'tarde' | null, agora = new Date()): string {
+  const { dataIso: hoje, hora } = agoraNoBlh(agora); // hora de Rio Grande, como no backend
+  return hora >= FIM_DO_PERIODO[periodo ?? 'tarde'] ? somarDias(hoje, 1) : hoje;
+}
+
 export function proximosDias(quantidade: number, dias: number[] | null, inicio = hojeIso()): string[] {
   const resultado: string[] = [];
   for (let iso = inicio; resultado.length < quantidade; iso = somarDias(iso, 1)) {

@@ -101,7 +101,16 @@ function InicioDoadora({ doadora, primeiroNome, navigation }: { doadora: NonNull
         ? { titulo: 'Pendências nos exames', texto: 'A equipe enviou uma mensagem explicando o que falta. Depois de corrigir, envie os documentos de novo.', tom: 'vermelho', icone: 'alert-circle' }
         : // Só mostra "aguardando kit" depois que as coletas carregaram.
           coletas && !kitRecebido
-          ? { titulo: 'Aguardando kit', texto: 'Você foi aprovada! A equipe vai agendar a entrega do seu kit de coleta (frascos e orientações).', tom: 'ambar', icone: 'cube' }
+          ? {
+              titulo: 'Aguardando kit',
+              // Com a entrega já marcada, não diz mais que "a equipe vai agendar".
+              texto:
+                proxima?.tipo === 'entrega_kit' && proxima.statusColeta === 'agendada'
+                  ? 'Você foi aprovada! A entrega do seu kit de coleta já está marcada: veja o dia logo abaixo.'
+                  : 'Você foi aprovada! A equipe vai agendar a entrega do seu kit de coleta (frascos e orientações).',
+              tom: 'ambar',
+              icone: 'cube',
+            }
           : leiteEmAberto
             ? // Com coleta em andamento, o botão está bloqueado.
               proxima?.dataAgendada
