@@ -6,7 +6,7 @@ import { DoadorasModule } from '../doadoras/doadoras.module';
 import { AuthController, UM_MINUTO } from './auth.controller';
 import { AuthService } from './auth.service';
 import { GoogleService } from './google.service';
-import { LIMITE_POR_IP } from './limite-tentativas.guard';
+import { LIMITE_POR_CONTA, LIMITE_POR_IP } from './limite-tentativas.guard';
 
 @Module({
   imports: [
@@ -31,6 +31,9 @@ import { LIMITE_POR_IP } from './limite-tentativas.guard';
       throttlers: [
         { name: 'default', ttl: UM_MINUTO, limit: 10 },
         { name: LIMITE_POR_IP, ttl: UM_MINUTO, limit: 30 },
+        // Por conta, sem o IP (decisão da autora em 2026-11-23): 10 a cada 15 minutos, com 15
+        // minutos de bloqueio. O primeiro acesso é mais rígido (ver AuthController).
+        { name: LIMITE_POR_CONTA, ttl: 15 * UM_MINUTO, limit: 10, blockDuration: 15 * UM_MINUTO },
       ],
       errorMessage: 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.',
     }),

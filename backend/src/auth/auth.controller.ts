@@ -25,7 +25,7 @@ import { GoogleDto } from './dto/google.dto';
 import { LoginDto } from './dto/login.dto';
 import { PrimeiroAcessoDto } from './dto/primeiro-acesso.dto';
 import { RespostaGoogleDto, SessaoDto, UsuarioAutenticadoDto } from './dto/sessao.dto';
-import { LimiteTentativasGuard } from './limite-tentativas.guard';
+import { LIMITE_POR_CONTA, LimiteTentativasGuard } from './limite-tentativas.guard';
 
 export const UM_MINUTO = 60_000;
 
@@ -76,8 +76,13 @@ export class AuthController {
   @Post('primeiro-acesso')
   @HttpCode(HttpStatus.OK)
   // 5 tentativas por minuto por IP e CPF, para não dar para testar datas de nascimento em sequência.
+  // Por CPF, sem o IP: 5 por hora, com 1 hora de bloqueio (decisão da autora em 2026-11-23). A data
+  // de nascimento é mais fácil de adivinhar que uma senha (~15 mil datas possíveis).
   @UseGuards(LimiteTentativasGuard)
-  @Throttle({ default: { limit: 5, ttl: UM_MINUTO, blockDuration: 5 * UM_MINUTO } })
+  @Throttle({
+    default: { limit: 5, ttl: UM_MINUTO, blockDuration: 5 * UM_MINUTO },
+    [LIMITE_POR_CONTA]: { limit: 5, ttl: 60 * UM_MINUTO, blockDuration: 60 * UM_MINUTO },
+  })
   @ApiOperation({ summary: 'Primeiro acesso: criar senha confirmando CPF e data de nascimento (RF27)' })
   @ApiOkResponse({ ...emData(SessaoDto) })
   @ApiUnauthorizedResponse({ type: RespostaErro, description: 'CPF ou data de nascimento não conferem.' })

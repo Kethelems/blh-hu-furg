@@ -65,6 +65,9 @@ describe('Rotas /auth (integração)', () => {
 
     app = modulo.createNestApplication({ logger: false });
     app.useGlobalPipes(criarValidationPipe()); // igual ao main.ts
+    // Como no Render (ATRAS_DE_PROXY): o IP vem do cabeçalho X-Forwarded-For, que quem faz a
+    // requisição consegue forjar. Sem o cabeçalho, continua sendo o IP da conexão.
+    app.getHttpAdapter().getInstance().set('trust proxy', 1);
     await app.listen(0); // porta 0 = o sistema escolhe uma porta livre
     url = await app.getUrl();
   });
@@ -197,6 +200,25 @@ describe('Rotas /auth (integração)', () => {
     }
     expect(status).toBe(429);
     expect(tentativas).toBeLessThanOrEqual(31);
+  });
+
+  it('IP forjado a cada tentativa não burla o limite por conta: 11ª no mesmo e-mail → 429', async () => {
+    prisma.usuario.findUnique.mockResolvedValue(null);
+    const tentar = (n: number) =>
+      post('/auth/login', { emailOuCpf: 'troca.ip@email.com', senha: 'chute12345' }, { 'X-Forwarded-For': `203.0.113.${n}` });
+
+    // Cada tentativa parece vir de um IP diferente: os limites por IP não somam nada.
+    for (let n = 1; n <= 10; n++) expect((await tentar(n)).status).toBe(401);
+    expect((await tentar(11)).status).toBe(429);
+  });
+
+  it('primeiro acesso com IP forjado: 6ª tentativa no mesmo CPF → 429 (5 por hora)', async () => {
+    prisma.doadora.findUnique.mockResolvedValue(null);
+    const tentar = (n: number) =>
+      post('/auth/primeiro-acesso', { cpf: '529.982.247-25', dataNascimento: '1990-01-01', senha: 'minhaSenha123' }, { 'X-Forwarded-For': `198.51.100.${n}` });
+
+    for (let n = 1; n <= 5; n++) expect((await tentar(n)).status).toBe(401);
+    expect((await tentar(6)).status).toBe(429);
   });
 
   it('GET /auth/me sem token → 401', async () => {
