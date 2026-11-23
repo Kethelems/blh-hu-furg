@@ -108,12 +108,16 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
         <Text style={estilos.titulo}>{NOME_TIPO_COLETA[coleta.tipo]}</Text>
         <SeloColeta status={status} />
       </View>
+      {ehEquipe && coleta.pediuOutraData && (
+        <Mensagem tipo="aviso" texto="Pediu outra data: a doadora avisou que não pode na data marcada. Escolha um novo dia para a visita." />
+      )}
       {erroAcao && <Mensagem texto={erroAcao} />}
 
       <View style={estilos.cartao}>
         {ehEquipe && <Dado rotulo="Doadora" valor={`${coleta.doadora.nome}${coleta.doadora.matricula ? ` (${coleta.doadora.matricula})` : ''}`} />}
         {/* Na realizada, a data real aparece em "Realizada em". */}
         <Dado rotulo={status === 'realizada' || status === 'cancelada' ? 'Agendada para' : 'Quando'} valor={coleta.dataAgendada ? quandoColeta(coleta) : 'A equipe vai agendar'} />
+        {coleta.motivoForaDaRota && <Dado rotulo="Fora da rota" valor={coleta.motivoForaDaRota} cor="ambar" />}
         <Dado rotulo="Onde" valor={ondeColeta(coleta)} />
         <Dado rotulo="Endereço" valor={coleta.localColeta === 'posto' ? posto?.endereco : coleta.endereco} />
         <Dado rotulo="Frascos informados" valor={coleta.quantidadeFrascos} />
@@ -126,7 +130,7 @@ export function ColetaDetalheScreen({ navigation, route }: PropsTela<'ColetaDeta
       {coleta.localColeta === 'posto' && posto && emAberto && (
         <CartaoHorario titulo="Quando entregar" dias={posto.dias} horario={posto.horario} observacao={posto.observacao} />
       )}
-      {coleta.localColeta === 'domiciliar' && !ehEquipe && emAberto && (
+      {coleta.localColeta === 'domiciliar' && !ehEquipe && emAberto && !coleta.motivoForaDaRota && (
         <CartaoHorario titulo="Quando a equipe passa" {...horarioDaRota(coleta.rota)} observacao="Você não escolhe o horário exato: a equipe organiza a rota do dia." />
       )}
       {/* Regra da rota desta coleta (RN01), calculada pelo backend. */}
@@ -187,13 +191,16 @@ function Registro({ coleta }: { coleta: Coleta }) {
         <Dado rotulo="Realizada em" valor={r.dataRealizada && isoParaDataBr(r.dataRealizada)} />
         <Dado rotulo="Volume" valor={volumeMl(r.volumeMl)} />
         <Dado rotulo="Frasco" valor={r.numeroFrasco && `${r.numeroFrasco}${r.tipoFrasco ? ` · ${rotuloDe(TIPOS_FRASCO, r.tipoFrasco)}` : ''}`} />
-        <Dado rotulo="Nº do atendimento" valor={r.numeroAtendimento} />
         <Dado rotulo="1ª ordenha" valor={r.dataPrimeiraColeta && isoParaDataBr(r.dataPrimeiraColeta)} />
         <Dado rotulo="Armazenamento" valor={[rotuloDe(FREEZERS, r.freezer), rotuloDe(GAVETAS, r.gaveta), r.numeroCaixa && `Caixa ${r.numeroCaixa}`].filter(Boolean).join(' · ')} />
         <Dado rotulo="Conformidade" valor={rotuloDe(CONFORMIDADES, r.statusConformidade)} cor={r.statusConformidade === 'descartado' ? 'vermelho' : 'verde'} />
         <Dado rotulo="Volume descartado" valor={volumeMl(r.volumeDescartadoMl)} />
         <Dado rotulo="Pasteurização" valor={r.dataPasteurizacao && isoParaDataBr(r.dataPasteurizacao)} />
-        <Dado rotulo="Laboratório" valor={r.resultadoLaboratorio && NOME_RESULTADO_LAB[r.resultadoLaboratorio]} cor={r.resultadoLaboratorio ? COR_RESULTADO[r.resultadoLaboratorio] : undefined} />
+        <Dado
+          rotulo="Laboratório"
+          valor={r.aguardandoExames ? 'Aguardando os exames da doadora' : r.resultadoLaboratorio && NOME_RESULTADO_LAB[r.resultadoLaboratorio]}
+          cor={r.resultadoLaboratorio ? COR_RESULTADO[r.resultadoLaboratorio] : undefined}
+        />
         <Dado rotulo="Observações" valor={r.observacoes} />
       </View>
     </>
@@ -238,6 +245,10 @@ function ResultadoLaboratorio({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: 
     <View style={estilos.laboratorio}>
       <Text style={estilos.secao}>Resultado do laboratório</Text>
       <Text style={estilos.ajuda}>Depois da pasteurização, registre se o frasco foi aproveitado ou precisou ser descartado na análise de acidez (Dornic).</Text>
+      {registro.aguardandoExames && (
+        // Coleta liberada com exames a atualizar (decisão de 2026-11-19): o backend também recusa (422).
+        <Mensagem tipo="aviso" texto="A doadora ainda não enviou os exames atualizados. Este leite só pode ser aproveitado depois que ela for considerada apta. O descarte pode ser registrado." />
+      )}
       {erro && <Mensagem texto={erro} />}
       <Campo
         rotulo="Data da pasteurização"
@@ -252,7 +263,7 @@ function ResultadoLaboratorio({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: 
         obrigatorio
       />
       <GrupoBotoes>
-        <Botao titulo="Aproveitado" carregando={salvando === 'aproveitado'} aoPressionar={() => salvar('aproveitado')} />
+        <Botao titulo="Aproveitado" carregando={salvando === 'aproveitado'} desabilitado={registro.aguardandoExames} aoPressionar={() => salvar('aproveitado')} />
         <Botao titulo="Descartado" variante="perigo" carregando={salvando === 'descartado'} aoPressionar={() => salvar('descartado')} />
       </GrupoBotoes>
     </View>

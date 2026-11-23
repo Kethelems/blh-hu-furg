@@ -5,10 +5,12 @@ import { ComponentProps, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BannerCampanha } from '../componentes/BannerCampanha';
 import { Botao } from '../componentes/Botao';
+import { CartaoFrasco } from '../componentes/CartaoFrasco';
 import { AcaoCartao, CartaoColeta, SeloColeta, janelaHorario, ondeColeta, quandoColeta, resumoColetasDoadora } from '../componentes/Coletas';
 import { GrupoBotoes, useModoPC } from '../componentes/LayoutWeb';
 import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Quadro } from '../componentes/Quadro';
+import { RedesSociais } from '../componentes/RedesSociais';
 import { ContadorNaoLidas } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { agoraNoBlh, dataPorExtenso, hojeIso, litros, numeroParaTextoBr, somarDias } from '../formularios/conversores';
@@ -18,7 +20,7 @@ import { listarColetas } from '../services/coletas';
 import { contarMensagensNaoLidas, contarNotificacoesNaoLidas } from '../services/comunicacao';
 import { buscarBanner } from '../services/configuracao';
 import { buscarResumo } from '../services/indicadores';
-import { listarDoadoras } from '../services/doadoras';
+import { buscarDoadora, listarDoadoras } from '../services/doadoras';
 import { buscarUsuarioLogado } from '../services/sessao';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio, selos } from '../theme';
@@ -66,7 +68,7 @@ export function HomeScreen({ navigation }: PropsTela<'Inicio'>) {
     // tela estreita tem o botão no rodapé.
     <Tela larga={largo} rodape={usuario.perfil === 'equipe' && !largo ? <Botao titulo="Sair da conta" variante="secundario" carregando={saindo} aoPressionar={sairDaConta} /> : undefined}>
       {/* O painel da equipe tem o próprio topo. */}
-      {usuario.doadora && <InicioDoadora doadora={usuario.doadora} primeiroNome={primeiroNome} navigation={navigation} />}
+      {usuario.doadora && <InicioDoadora doadoraId={usuario.id} doadora={usuario.doadora} primeiroNome={primeiroNome} navigation={navigation} />}
 
       {usuario.perfil === 'equipe' && <PainelEquipe navigation={navigation} largo={largo} />}
     </Tela>
@@ -77,12 +79,27 @@ export function HomeScreen({ navigation }: PropsTela<'Inicio'>) {
  * Home da doadora. "Tenho leite disponível" fica sempre visível; quando ela ainda não pode usar
  * (UC04: apta, com kit e sem coleta em aberto), aparece bloqueado com o motivo.
  */
-function InicioDoadora({ doadora, primeiroNome, navigation }: { doadora: NonNullable<Usuario['doadora']>; primeiroNome: string; navigation: Navegacao }) {
+function InicioDoadora({
+  doadoraId,
+  doadora,
+  primeiroNome,
+  navigation,
+}: {
+  doadoraId: number;
+  doadora: NonNullable<Usuario['doadora']>;
+  primeiroNome: string;
+  navigation: Navegacao;
+}) {
   // As coletas dizem se o kit foi entregue e qual é a próxima.
   const { dados, erro, carregando, recarregar } = useCarregar(() => listarColetas({ page: 1, pageSize: 100 }));
   const coletas = dados?.itens;
+  // Cadastro completo: início do frasco e liberação com exames a atualizar (decisões de 2026-11-19).
+  // Complementar: se falhar, a Home segue como antes.
+  const { dados: cadastro, recarregar: recarregarCadastro } = useCarregar(() => buscarDoadora(doadoraId));
 
-  const apta = doadora.statusAptidao === 'apta';
+  const liberadaComExames = doadora.statusAptidao === 'pendente' && cadastro?.coletaComExamesAAtualizar === true;
+  // Pode receber kit e doar: apta, ou pendente com a coleta liberada pela equipe.
+  const apta = doadora.statusAptidao === 'apta' || liberadaComExames;
   const resumo = coletas ? resumoColetasDoadora(coletas) : null;
   const kitRecebido = resumo?.kitRecebido ?? false;
   const leiteEmAberto = resumo?.leiteEmAberto ?? false;
@@ -95,10 +112,19 @@ function InicioDoadora({ doadora, primeiroNome, navigation }: { doadora: NonNull
   // Situação com cor pelo significado e ícone, para não depender só da cor.
   const visualApta = { tom: 'verde', icone: 'checkmark-circle' } as const;
   const situacao: { titulo: string; texto: string; tom: 'verde' | 'ambar' | 'vermelho'; icone: NomeIcone } =
-    doadora.statusAptidao === 'pendente'
+    liberadaComExames
+      ? {
+          titulo: 'Exames a atualizar',
+          texto: 'A equipe liberou a entrega do kit e a coleta. Envie seus exames atualizados em "Documentos e exames": o leite só vai para os bebês depois que eles forem validados.',
+          tom: 'ambar',
+          icone: 'document-text',
+        }
+      : doadora.statusAptidao === 'pendente'
       ? { titulo: 'Em análise', texto: 'A equipe do BLH vai analisar seus documentos e avisar quando sua aptidão for definida.', tom: 'ambar', icone: 'time' }
       : doadora.statusAptidao === 'nao_apta'
-        ? { titulo: 'Pendências nos exames', texto: 'A equipe enviou uma mensagem explicando o que falta. Depois de corrigir, envie os documentos de novo.', tom: 'vermelho', icone: 'alert-circle' }
+        ? // Neutro de propósito (decisão da autora em 2026-11-20): pode ser algo a corrigir ou um
+          // impedimento definitivo; nos dois casos, quem explica é a equipe do BLH, pessoalmente.
+          { titulo: 'Aguardando contato da equipe', texto: 'A equipe do BLH vai falar com você sobre o seu cadastro. Se tiver dúvidas, veja suas mensagens.', tom: 'ambar', icone: 'chatbubble-ellipses' }
         : // Só mostra "aguardando kit" depois que as coletas carregaram.
           coletas && !kitRecebido
           ? {
@@ -189,6 +215,9 @@ function InicioDoadora({ doadora, primeiroNome, navigation }: { doadora: NonNull
         </Pressable>
       )}
 
+      {/* Validade de 15 dias do leite: depois do kit, enquanto não há coleta de leite em aberto. */}
+      {apta && kitRecebido && cadastro && <CartaoFrasco doadoraId={doadoraId} inicioFrasco={cadastro.dataInicioFrasco} aoSalvar={recarregarCadastro} />}
+
       <Botao titulo="Tenho leite disponível" aoPressionar={() => navigation.navigate('InformarDisponibilidade')} desabilitado={motivoBloqueio !== null} />
       {erro && !coletas ? (
         // Sem as coletas não dá para saber se ela pode doar.
@@ -206,6 +235,7 @@ function InicioDoadora({ doadora, primeiroNome, navigation }: { doadora: NonNull
           <ItemLista icone="book-outline" titulo="Orientações" descricao="Como retirar, guardar e transportar o leite" aoPressionar={() => navigation.navigate('Orientacoes')} ultimo />
         </GrupoLista>
       </View>
+      <RedesSociais />
     </>
   );
 }

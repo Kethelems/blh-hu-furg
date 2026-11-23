@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { PrismaService } from '../prisma/prisma.service';
@@ -53,6 +53,8 @@ function doadoraNoBanco(extra: Record<string, unknown> = {}) {
     dataValidadeExames: null,
     statusAptidao: 'apta',
     statusCadastro: 'ativo',
+    dataInicioFrasco: null,
+    coletaComExamesAAtualizar: false,
     usuario: { nome: 'Maria da Silva', email: 'maria@email.com', telefone: null },
     ...extra,
   };
@@ -63,6 +65,7 @@ function criarPrismaFalso() {
     usuario: { findUnique: jest.fn(), create: jest.fn() },
     doadora: { findUnique: jest.fn(), update: jest.fn(), count: jest.fn(), findMany: jest.fn() },
     historicoSaude: { findUnique: jest.fn(), upsert: jest.fn() },
+    registroColeta: { findFirst: jest.fn() },
     lactente: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
     $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
   };
@@ -258,7 +261,7 @@ describe('DoadorasService', () => {
       const doadora = await service.reativar(2);
 
       const data = prisma.doadora.update.mock.calls[0][0].data;
-      expect(data).toEqual({ statusCadastro: 'ativo', statusAptidao: 'pendente' });
+      expect(data).toEqual({ statusCadastro: 'ativo', statusAptidao: 'pendente', coletaComExamesAAtualizar: false });
       expect(data).not.toHaveProperty('matricula');
       expect(doadora.matricula).toBe('0142');
     });
@@ -275,6 +278,74 @@ describe('DoadorasService', () => {
   });
 
   // -------------------------------------------------------------------------
+  describe('início do frasco (validade de 15 dias do leite, decisão de 2026-11-19)', () => {
+    const KIT = { dataRealizada: new Date('2026-11-10T15:00:00Z') };
+
+    it('doadora informa o dia em que começou a guardar o leite, depois de receber o kit', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco());
+      prisma.registroColeta.findFirst.mockResolvedValue(KIT);
+      prisma.doadora.update.mockResolvedValue(doadoraNoBanco({ dataInicioFrasco: new Date('2026-11-12T00:00:00Z') }));
+
+      const doadora = await service.informarInicioFrasco(2, { data: '2026-11-12' }, MARIA);
+
+      expect(prisma.doadora.update.mock.calls[0][0].data).toEqual({ dataInicioFrasco: new Date('2026-11-12T00:00:00Z') });
+      expect(doadora.dataInicioFrasco).toBe('2026-11-12');
+    });
+
+    it('422 antes de receber o kit e 422 com data anterior à entrega do kit', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco());
+      prisma.registroColeta.findFirst.mockResolvedValueOnce(null);
+      await expect(service.informarInicioFrasco(2, { data: '2026-11-12' }, MARIA)).rejects.toThrow(/depois de receber o kit/);
+
+      prisma.registroColeta.findFirst.mockResolvedValueOnce(KIT);
+      await expect(service.informarInicioFrasco(2, { data: '2026-11-09' }, MARIA)).rejects.toThrow(/antes da entrega do kit \(10\/11\)/);
+      expect(prisma.doadora.update).not.toHaveBeenCalled();
+    });
+
+    it('403 quando a doadora tenta informar no cadastro de outra', async () => {
+      await expect(service.informarInicioFrasco(3, { data: '2026-11-12' }, MARIA)).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('liberar coleta com exames a atualizar (decisão de 2026-11-19)', () => {
+    it('lista "aguardando kit" inclui as pendentes liberadas, sem atrapalhar a busca por nome', async () => {
+      prisma.doadora.count.mockReturnValue(0);
+      prisma.doadora.findMany.mockReturnValue([]);
+      await service.listar({ aguardandoKit: true, busca: 'Maria', page: 1, pageSize: 10 });
+
+      const { where } = prisma.doadora.count.mock.calls[0][0];
+      expect(where.AND).toEqual([{ OR: [{ statusAptidao: 'apta' }, { statusAptidao: 'pendente', coletaComExamesAAtualizar: true }] }]);
+      expect(where.statusAptidao).toBeUndefined();
+      expect(where.OR[0]).toEqual({ usuario: { nome: { contains: 'Maria', mode: 'insensitive' } } });
+    });
+
+    it('equipe libera uma doadora ativa e pendente', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco({ statusAptidao: 'pendente', matricula: null }));
+      prisma.doadora.update.mockResolvedValue(doadoraNoBanco({ statusAptidao: 'pendente', coletaComExamesAAtualizar: true }));
+
+      const doadora = await service.liberarColeta(2, { liberada: true });
+
+      expect(prisma.doadora.update.mock.calls[0][0].data).toEqual({ coletaComExamesAAtualizar: true });
+      expect(doadora.coletaComExamesAAtualizar).toBe(true);
+      expect(doadora.statusAptidao).toBe('pendente'); // a aptidão não muda
+    });
+
+    it('422 para doadora apta, não apta ou arquivada', async () => {
+      for (const extra of [{ statusAptidao: 'apta' }, { statusAptidao: 'nao_apta' }, { statusAptidao: 'pendente', statusCadastro: 'arquivado' }]) {
+        prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco(extra));
+        await expect(service.liberarColeta(2, { liberada: true })).rejects.toThrow(UnprocessableEntityException);
+      }
+      expect(prisma.doadora.update).not.toHaveBeenCalled();
+    });
+
+    it('retirar a liberação é sempre permitido', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco({ statusAptidao: 'apta', coletaComExamesAAtualizar: true }));
+      prisma.doadora.update.mockResolvedValue(doadoraNoBanco());
+      await service.liberarColeta(2, { liberada: false });
+      expect(prisma.doadora.update.mock.calls[0][0].data).toEqual({ coletaComExamesAAtualizar: false });
+    });
+  });
+
   describe('histórico de saúde (dado sensível)', () => {
     it('doadora lê o próprio histórico; null quando ainda não preencheu (estado vazio)', async () => {
       prisma.doadora.findUnique.mockResolvedValue({ id: 2 });

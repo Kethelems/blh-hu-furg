@@ -138,7 +138,7 @@ describe('Rotas /doadoras (integração)', () => {
     expect(corpo.data[0]).not.toHaveProperty('coletas'); // só o resumo, não a lista de coletas
   });
 
-  it('"aguardando kit" = aptas e ativas sem entrega de kit realizada (derivado das coletas)', async () => {
+  it('"aguardando kit" = ativas, aptas ou liberadas com exames a atualizar, sem entrega de kit realizada', async () => {
     prisma.doadora.count.mockResolvedValue(0);
     prisma.doadora.findMany.mockResolvedValue([]);
 
@@ -146,7 +146,7 @@ describe('Rotas /doadoras (integração)', () => {
 
     expect(resposta.status).toBe(200);
     expect(prisma.doadora.findMany.mock.calls.at(-1)[0].where).toMatchObject({
-      statusAptidao: 'apta',
+      AND: [{ OR: [{ statusAptidao: 'apta' }, { statusAptidao: 'pendente', coletaComExamesAAtualizar: true }] }],
       statusCadastro: 'ativo',
       coletas: { none: { tipo: 'entrega_kit', statusColeta: 'realizada' } },
     });

@@ -20,6 +20,7 @@ import { CIDADE_COLETA_DOMICILIAR, regraDaRota, violacaoRn01 } from './rotas';
 const selecaoEnderecoDoadora = {
   statusAptidao: true,
   statusCadastro: true,
+  coletaComExamesAAtualizar: true,
   endereco: true,
   complemento: true,
   bairro: true,
@@ -50,7 +51,7 @@ export class ColetasService {
         select: { id: true },
       }),
     ]);
-    if (cadastro.statusAptidao !== 'apta') {
+    if (!podeTerVisita(cadastro)) {
       throw new UnprocessableEntityException('Você poderá informar disponibilidade de leite depois que a equipe do BLH validar seus exames.');
     }
     if (!kitEntregue) {
@@ -109,7 +110,7 @@ export class ColetasService {
     }
 
     const local = this.localDaColeta(dto.localColeta, dto.postoSelecionado, cadastro, 'equipe');
-    const dataAgendada = this.dataDoAgendamento(dto.dataAgendada, dto.periodo, regraDaRota(local));
+    const { data: dataAgendada, foraDaRota } = this.dataDoAgendamento(dto.dataAgendada, dto.periodo, regraDaRota(local), dto.motivoForaDaRota);
 
     const [coleta] = await this.prisma.$transaction([
       this.prisma.coleta.create({
@@ -120,11 +121,16 @@ export class ColetasService {
           quantidadeFrascos: dto.quantidadeFrascos ?? null,
           dataAgendada,
           periodo: dto.periodo,
+          motivoForaDaRota: foraDaRota,
           statusColeta: 'agendada',
         },
         select: selecaoColeta,
       }),
-      this.notificacoes.notificar(doadoraId, 'confirmacao', comRecado(`${nomeDaVisita(dto.tipo)} agendada para ${quando(dataAgendada, dto.periodo)}.`, dto.recado)),
+      this.notificacoes.notificar(
+        doadoraId,
+        'confirmacao',
+        comRecado(comForaDaRota(`${nomeDaVisita(dto.tipo)} agendada para ${quando(dataAgendada, dto.periodo)}.`, foraDaRota), dto.recado),
+      ),
     ]);
     return coletaParaApi(coleta);
   }
@@ -183,7 +189,7 @@ export class ColetasService {
     }
     this.garantirPodeAgendar(await this.buscarDoadora(coleta.doadoraId));
 
-    const dataAgendada = this.dataDoAgendamento(dto.dataAgendada, dto.periodo, regraDaRota(coleta));
+    const { data: dataAgendada, foraDaRota } = this.dataDoAgendamento(dto.dataAgendada, dto.periodo, regraDaRota(coleta), dto.motivoForaDaRota);
     const reagendamento = coleta.statusColeta === 'agendada';
 
     const [atualizada] = await this.prisma.$transaction([
@@ -193,6 +199,10 @@ export class ColetasService {
           dataAgendada,
           periodo: dto.periodo,
           statusColeta: 'agendada',
+          // Remarcar dentro da rota limpa o motivo de uma exceção anterior.
+          motivoForaDaRota: foraDaRota,
+          // Reagendada: o pedido de outra data foi atendido.
+          pediuOutraDataEm: null,
           // Data nova: a confirmação da data anterior não vale para esta.
           confirmadaEm: null,
           // A observação da doadora no pedido fica como está; o recado da equipe vai na notificação.
@@ -202,7 +212,7 @@ export class ColetasService {
       this.notificacoes.notificar(
         coleta.doadoraId,
         'confirmacao',
-        comRecado(`${nomeDaVisita(coleta.tipo)} ${reagendamento ? 'remarcada' : 'agendada'} para ${quando(dataAgendada, dto.periodo)}.`, dto.recado),
+        comRecado(comForaDaRota(`${nomeDaVisita(coleta.tipo)} ${reagendamento ? 'remarcada' : 'agendada'} para ${quando(dataAgendada, dto.periodo)}.`, foraDaRota), dto.recado),
       ),
     ]);
     return coletaParaApi(atualizada);
@@ -240,7 +250,8 @@ export class ColetasService {
     const atualizada = await this.prisma.coleta.update({
       where: { id },
       // Se ela tinha confirmado antes, a confirmação deixa de valer.
-      data: { statusColeta: 'solicitada', dataAgendada: null, periodo: null, confirmadaEm: null },
+      // pediuOutraDataEm: a equipe vê "Pediu outra data" na agenda até reagendar.
+      data: { statusColeta: 'solicitada', dataAgendada: null, periodo: null, confirmadaEm: null, motivoForaDaRota: null, pediuOutraDataEm: new Date() },
       select: selecaoColeta,
     });
     return coletaParaApi(atualizada);
@@ -283,7 +294,6 @@ export class ColetasService {
           volumeMl: dto.volumeMl,
           numeroFrasco: dto.numeroFrasco,
           tipoFrasco: dto.tipoFrasco,
-          numeroAtendimento: dto.numeroAtendimento ?? null,
           freezer: dto.freezer ?? null,
           gaveta: dto.gaveta ?? null,
           numeroCaixa: dto.numeroCaixa ?? null,
@@ -303,6 +313,8 @@ export class ColetasService {
       }),
       this.prisma.coleta.update({ where: { id }, data: { statusColeta: 'realizada' }, select: selecaoColeta }),
       this.notificacoes.notificar(coleta.doadoraId, ...notificacao),
+      // O frasco foi recolhido: a contagem dos 15 dias recomeça quando ela informar o próximo.
+      ...(ehLeite ? [this.prisma.doadora.update({ where: { id: coleta.doadoraId }, data: { dataInicioFrasco: null } })] : []),
     ]);
     return coletaParaApi(atualizada);
   }
@@ -311,11 +323,21 @@ export class ColetasService {
   async registrarResultado(registroId: number, dto: ResultadoLaboratorioDto): Promise<ColetaApi> {
     const registro = await this.prisma.registroColeta.findUnique({
       where: { id: registroId },
-      select: { coletaId: true, dataRealizada: true, resultadoLaboratorio: true, coleta: { select: { tipo: true, doadoraId: true } } },
+      select: {
+        coletaId: true,
+        dataRealizada: true,
+        resultadoLaboratorio: true,
+        coleta: { select: { tipo: true, doadoraId: true, doadora: { select: { statusAptidao: true } } } },
+      },
     });
     if (!registro) throw new NotFoundException('Registro de coleta não encontrado.');
     if (registro.coleta.tipo !== 'coleta_leite') {
       throw new UnprocessableEntityException('Entrega de kit não tem análise de laboratório.');
+    }
+    // Leite coletado com exames a atualizar (decisão da autora em 2026-11-19): só vai para o bebê
+    // depois que a doadora for considerada apta. O descarte continua liberado.
+    if (dto.resultadoLaboratorio === 'aproveitado' && registro.coleta.doadora.statusAptidao !== 'apta') {
+      throw new UnprocessableEntityException('Este leite só pode ser aproveitado depois que a doadora enviar os exames atualizados e for considerada apta.');
     }
     const dataPasteurizacao = dataParaBanco(dto.dataPasteurizacao)!;
     if (registro.dataRealizada && dataPasteurizacao < hojeNoBlh(registro.dataRealizada)) {
@@ -361,13 +383,13 @@ export class ColetasService {
     return coleta;
   }
 
-  /** Visita só para doadora ativa e apta. */
+  /** Visita só para doadora ativa e apta, ou pendente com coleta liberada pela equipe. */
   private garantirPodeAgendar(doadora: DoadoraParaColeta): void {
     if (doadora.statusCadastro === 'arquivado') {
       throw new UnprocessableEntityException('O cadastro desta doadora está arquivado. Reative o cadastro antes de agendar.');
     }
-    if (doadora.statusAptidao !== 'apta') {
-      throw new UnprocessableEntityException('Só é possível agendar visitas para doadoras aptas.');
+    if (!podeTerVisita(doadora)) {
+      throw new UnprocessableEntityException('Só é possível agendar visitas para doadoras aptas ou liberadas com exames a atualizar.');
     }
   }
 
@@ -400,8 +422,17 @@ export class ColetasService {
     return { localColeta, postoSelecionado: null, endereco, bairro: doadora.bairro };
   }
 
-  /** Data do agendamento: não pode estar no passado e tem de respeitar a rota (RN01). */
-  private dataDoAgendamento(dia: string, periodo: Periodo, regra: ReturnType<typeof regraDaRota>): Date {
+  /**
+   * Data do agendamento: não pode estar no passado e tem de respeitar a rota (RN01). Exceção
+   * (decisão da autora em 2026-11-20): com um motivo (feriado, ponto facultativo...), a equipe agenda
+   * fora da rota. foraDaRota = o motivo, só quando o dia realmente está fora; dentro da rota, null.
+   */
+  private dataDoAgendamento(
+    dia: string,
+    periodo: Periodo,
+    regra: ReturnType<typeof regraDaRota>,
+    motivoForaDaRota?: string | null,
+  ): { data: Date; foraDaRota: string | null } {
     const data = dataParaBanco(dia)!;
     const hoje = hojeNoBlh();
     if (data < hoje) {
@@ -412,8 +443,9 @@ export class ColetasService {
       throw new UnprocessableEntityException(`Esse período de hoje já passou (${periodo === 'manha' ? 'a manhã vai até 12h' : 'a tarde vai até 17h'}). Escolha outro dia.`);
     }
     const violacao = violacaoRn01(regra, data, periodo);
-    if (violacao) throw new UnprocessableEntityException(violacao);
-    return data;
+    if (!violacao) return { data, foraDaRota: null };
+    if (!motivoForaDaRota) throw new UnprocessableEntityException(violacao);
+    return { data, foraDaRota: motivoForaDaRota };
   }
 
 }
@@ -424,7 +456,7 @@ export class ColetasService {
 function validarDadosDoLeite(dto: RegistrarColetaDto): void {
   if (dto.volumeMl == null) throw new BadRequestException('Informe o volume coletado, em ml.');
   if (!dto.numeroFrasco) throw new BadRequestException('Informe o número do frasco.');
-  if (!dto.tipoFrasco) throw new BadRequestException('Informe o tipo do frasco (plástico ou vidro).');
+  if (!dto.tipoFrasco) throw new BadRequestException('Informe o tipo do frasco (vidro Nescafé, pote de maionese ou saco).');
   if (!dto.statusConformidade) throw new BadRequestException('Informe se o leite está conforme ou foi descartado.');
 
   if (dto.statusConformidade === 'descartado') {
@@ -442,12 +474,23 @@ function validarDadosDoLeite(dto: RegistrarColetaDto): void {
   }
 }
 
+/**
+ * Pode receber kit e ter coleta: apta, ou pendente com a coleta liberada pela equipe porque os
+ * exames estão a atualizar (decisão da autora em 2026-11-19). Não apta nunca.
+ */
+export function podeTerVisita(doadora: Pick<DoadoraParaColeta, 'statusAptidao' | 'coletaComExamesAAtualizar'>): boolean {
+  return doadora.statusAptidao === 'apta' || (doadora.statusAptidao === 'pendente' && doadora.coletaComExamesAAtualizar);
+}
+
 function temDadosDeLeite(dto: RegistrarColetaDto): boolean {
-  const campos = [dto.dataPrimeiraColeta, dto.volumeMl, dto.numeroFrasco, dto.tipoFrasco, dto.numeroAtendimento, dto.freezer, dto.gaveta, dto.numeroCaixa, dto.statusConformidade, dto.volumeDescartadoMl];
+  const campos = [dto.dataPrimeiraColeta, dto.volumeMl, dto.numeroFrasco, dto.tipoFrasco, dto.freezer, dto.gaveta, dto.numeroCaixa, dto.statusConformidade, dto.volumeDescartadoMl];
   return campos.some((valor) => valor !== undefined && valor !== null);
 }
 
 const nomeDaVisita = (tipo: 'coleta_leite' | 'entrega_kit') => (tipo === 'entrega_kit' ? 'Entrega do kit de coleta' : 'Coleta de leite');
+
+/** Aviso de agendamento fora do dia de costume, com o motivo informado pela equipe. */
+const comForaDaRota = (texto: string, motivo: string | null) => (motivo ? `${texto} Fora do dia de costume da rota: ${motivo}.` : texto);
 
 /** Confirmação com o recado da equipe, quando houver. */
 const comRecado = (texto: string, recado?: string | null) => (recado ? `${texto} Recado da equipe: ${recado}` : texto);

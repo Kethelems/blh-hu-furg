@@ -7,6 +7,7 @@ import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { hojeIso, isoParaDataBr } from '../formularios/conversores';
 import { useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
+import { buscarDoadora } from '../services/doadoras';
 import { listarColetas } from '../services/coletas';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
@@ -20,12 +21,15 @@ import { fontes, rotuloMaiusculo } from '../tipografia';
 export function MinhasColetasScreen({ navigation }: PropsTela<'MinhasColetas'>) {
   const { usuario } = useSessao();
   const { dados, erro, carregando, recarregar } = useCarregar(() => listarColetas({ page: 1, pageSize: 100 }));
+  // Liberação com exames a atualizar (decisão de 2026-11-19). Complementar: se falhar, vale só a aptidão.
+  const { dados: cadastro } = useCarregar(() => buscarDoadora(usuario!.id));
 
   if (carregando && !dados) return <Carregando />;
   if (erro && !dados) return <ErroAoCarregar mensagem={erro} aoTentarDeNovo={recarregar} />;
 
   const coletas = dados?.itens ?? [];
-  const apta = usuario?.doadora?.statusAptidao === 'apta';
+  const liberadaComExames = usuario?.doadora?.statusAptidao === 'pendente' && cadastro?.coletaComExamesAAtualizar === true;
+  const apta = usuario?.doadora?.statusAptidao === 'apta' || liberadaComExames;
   const { kitRecebido, leiteEmAberto: coletaEmAberto, abertas: proximas, historico } = resumoColetasDoadora(coletas);
   const podeInformar = apta && kitRecebido && !coletaEmAberto;
   const diasComColeta = new Set(proximas.map((c) => c.dataAgendada).filter((d): d is string => d !== null));
@@ -36,7 +40,16 @@ export function MinhasColetasScreen({ navigation }: PropsTela<'MinhasColetas'>) 
       <FaixaDaSemana hoje={hojeIso()} diasComColeta={diasComColeta} />
 
       {!apta && <Mensagem tipo="info" texto="Você poderá informar disponibilidade de leite depois que a equipe do BLH validar seus exames." />}
-      {apta && !kitRecebido && <Mensagem tipo="info" texto="Você foi aprovada! A equipe vai agendar a entrega do seu kit de coleta. Assim que receber, você já pode avisar aqui quando tiver leite." />}
+      {apta && !kitRecebido && (
+        <Mensagem
+          tipo="info"
+          texto={
+            liberadaComExames
+              ? 'A equipe liberou a entrega do seu kit enquanto você atualiza os exames. Assim que receber, você já pode avisar aqui quando tiver leite.'
+              : 'Você foi aprovada! A equipe vai agendar a entrega do seu kit de coleta. Assim que receber, você já pode avisar aqui quando tiver leite.'
+          }
+        />
+      )}
       {coletaEmAberto && <Mensagem tipo="info" texto="Você já tem uma coleta em aberto. Se não puder na data marcada, abra a coleta. Para outras mudanças, fale com a equipe do BLH." />}
 
       <Text style={estilos.secao}>Coletas marcadas</Text>

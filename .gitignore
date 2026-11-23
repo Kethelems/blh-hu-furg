@@ -30,3 +30,9 @@ docs/blh-prototipo-v3.html
 
 # APK gerado para instalar no celular (arquivo grande, não vai para o Git).
 /apk
+
+# Apresentações (fora do repositório)
+apresentacao-meperg/
+
+# Contas de teste (não vai para o GitHub)
+contas-de-teste.txt

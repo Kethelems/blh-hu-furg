@@ -52,7 +52,15 @@ export const adicionarLactente = (id: number, dados: Record<string, unknown>) =>
 export const atualizarLactente = (id: number, lactenteId: number, dados: Record<string, unknown>) =>
   requisicao<Lactente>(`/doadoras/${id}/lactentes/${lactenteId}`, { metodo: 'PATCH', corpo: dados, autenticada: true });
 
-/** UC21: dados do certificado (só a equipe). */
+/** Dia em que a doadora começou a encher o frasco (validade de 15 dias do leite). */
+export const informarInicioFrasco = (id: number, data: string) =>
+  requisicao<Doadora>(`/doadoras/${id}/inicio-frasco`, { metodo: 'PATCH', corpo: { data }, autenticada: true });
+
+/** Equipe libera kit e coleta com exames a atualizar (doadora pendente). */
+export const liberarColeta = (id: number, liberada: boolean) =>
+  requisicao<Doadora>(`/doadoras/${id}/liberar-coleta`, { metodo: 'PATCH', corpo: { liberada }, autenticada: true });
+
+/** UC21: dados do certificado (equipe, e a própria doadora ao sair). */
 export const buscarCertificado = (id: number) => requisicao<DadosCertificado>(`/doadoras/${id}/certificado`, { autenticada: true });
 
 /** Resumo das doações (UC07): a doadora vê só o dela (conferido no backend). */

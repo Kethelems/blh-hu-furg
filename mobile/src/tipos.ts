@@ -47,6 +47,10 @@ export interface Doadora {
   dataValidadeExames: string | null;
   statusAptidao: StatusAptidao;
   statusCadastro: StatusCadastro;
+  /** Dia em que ela começou a encher o frasco atual (o leite vale 15 dias). null = não informado. */
+  dataInicioFrasco: string | null;
+  /** Equipe liberou kit e coleta com os exames a atualizar (aptidão pendente). */
+  coletaComExamesAAtualizar: boolean;
   /** Dias e período permitidos em cada local (RN01), calculados pelo backend. domiciliar = null: não recebe em casa. */
   rotasDeColeta: { domiciliar: RegraRota | null; postos: Record<Posto, RegraRota> };
 }
@@ -174,7 +178,7 @@ export const SEXOS = [
 export const TEXTO_APTIDAO: Record<StatusAptidao, string> = {
   pendente: 'Em análise',
   apta: 'Apta para doar',
-  nao_apta: 'Pendências nos exames',
+  nao_apta: 'Não apta',
 };
 export const TEXTO_CADASTRO: Record<StatusCadastro, string> = { ativo: 'Ativo', arquivado: 'Inativo' };
 
@@ -195,8 +199,7 @@ export interface RegistroColeta {
   dataPrimeiraColeta: string | null;
   volumeMl: number | null;
   numeroFrasco: string | null;
-  tipoFrasco: 'plastico' | 'vidro' | null;
-  numeroAtendimento: string | null;
+  tipoFrasco: 'vidro_nescafe' | 'pote_maionese' | 'saco' | null;
   freezer: 'freezer1' | null;
   gaveta: 'gaveta1' | 'gaveta2' | 'gaveta3' | 'gaveta4' | null;
   numeroCaixa: string | null;
@@ -204,6 +207,8 @@ export interface RegistroColeta {
   volumeDescartadoMl: number | null;
   dataPasteurizacao: string | null;
   resultadoLaboratorio: ResultadoLab | null;
+  /** Leite de doadora com exames a atualizar: não pode ser aproveitado até ela ficar apta. */
+  aguardandoExames: boolean;
   observacoes: string | null;
 }
 
@@ -223,6 +228,10 @@ export interface Coleta {
   observacoes: string | null;
   /** A doadora tocou em "Posso nesse dia" para a data marcada (opcional). */
   confirmadaPelaDoadora: boolean;
+  /** Agendada fora da rota pela equipe (feriado, ponto facultativo...): o motivo. null = dentro da rota. */
+  motivoForaDaRota: string | null;
+  /** A doadora tocou em "Não posso nesse dia" e a visita espera novo agendamento. */
+  pediuOutraData: boolean;
   criadoEm: string;
   /** Regra da rota (RN01), calculada pelo backend. */
   rota: RegraRota;
@@ -231,10 +240,11 @@ export interface Coleta {
   registro: RegistroColeta | null;
 }
 
-export type AlertaDoadora = 'arquivada' | 'pendente' | 'nao_apta';
+export type AlertaDoadora = 'arquivada' | 'pendente' | 'exames_a_atualizar' | 'nao_apta';
 export const TEXTO_ALERTA_DOADORA: Record<AlertaDoadora, string> = {
   arquivada: 'Cadastro da doadora arquivado',
   pendente: 'Doadora com aptidão pendente (exames vencidos ou em análise)',
+  exames_a_atualizar: 'Coleta liberada com exames a atualizar: o leite espera os exames para ser aproveitado',
   nao_apta: 'Doadora marcada como não apta',
 };
 
@@ -272,8 +282,9 @@ export const POSTOS: { valor: Posto; rotulo: string; endereco: string; dias: str
 
 // Opções do registro da coleta (UC12).
 export const TIPOS_FRASCO = [
-  { valor: 'vidro', rotulo: 'Vidro' },
-  { valor: 'plastico', rotulo: 'Plástico' },
+  { valor: 'vidro_nescafe', rotulo: 'Vidro Nescafé' },
+  { valor: 'pote_maionese', rotulo: 'Pote Maionese' },
+  { valor: 'saco', rotulo: 'Saco' },
 ] as const;
 export const FREEZERS = [{ valor: 'freezer1', rotulo: 'Freezer 1' }] as const;
 export const GAVETAS = [
@@ -303,6 +314,7 @@ export type TipoNotificacao =
   | 'resultado_laboratorio'
   | 'exames_vencendo'
   | 'exames_vencidos'
+  | 'validade_leite'
   | 'manual';
 
 export interface Notificacao {

@@ -139,7 +139,7 @@ describe('DocumentosService', () => {
       await service.definirAptidao(2, { statusAptidao: 'apta', matricula: '0142' }, EQUIPE);
 
       const { data } = prisma.doadora.update.mock.calls[0][0];
-      expect(data).toMatchObject({ statusAptidao: 'apta', matricula: '0142' });
+      expect(data).toMatchObject({ statusAptidao: 'apta', matricula: '0142', coletaComExamesAAtualizar: false });
       expect(data.dataValidadeExames).toEqual(daquiAMeses(6));
       expect(data).not.toHaveProperty('statusCadastro'); // status independentes
       expect(prisma.notificacao.create).toHaveBeenCalledWith({
@@ -183,7 +183,7 @@ describe('DocumentosService', () => {
         data: { doadoraId: 2, profissionalBlhId: 1, remetente: 'equipe', conteudo: 'Exame de HTLV ilegível.' },
       });
       expect(prisma.notificacao.create).not.toHaveBeenCalled();
-      expect(prisma.doadora.update.mock.calls[0][0].data).toEqual({ statusAptidao: 'nao_apta' });
+      expect(prisma.doadora.update.mock.calls[0][0].data).toEqual({ statusAptidao: 'nao_apta', coletaComExamesAAtualizar: false });
     });
 
     it('400 ao marcar não apta sem motivo', async () => {

@@ -32,10 +32,10 @@ export const informarDisponibilidade = (dados: { localColeta: LocalColeta; posto
 /** UC10: visita agendada pela equipe. */
 export const criarVisita = (
   doadoraId: number,
-  dados: { tipo: TipoColeta; localColeta: LocalColeta; postoSelecionado: Posto | null; quantidadeFrascos: number | null; dataAgendada: string; periodo: Periodo; recado: string | null },
+  dados: { tipo: TipoColeta; localColeta: LocalColeta; postoSelecionado: Posto | null; quantidadeFrascos: number | null; dataAgendada: string; periodo: Periodo; recado: string | null; motivoForaDaRota: string | null },
 ) => requisicao<Coleta>(`/doadoras/${doadoraId}/coletas`, { metodo: 'POST', corpo: dados, autenticada: true });
 
-export const agendarColeta = (id: number, dados: { dataAgendada: string; periodo: Periodo; recado: string | null }) =>
+export const agendarColeta = (id: number, dados: { dataAgendada: string; periodo: Periodo; recado: string | null; motivoForaDaRota: string | null }) =>
   requisicao<Coleta>(`/coletas/${id}/agendar`, { metodo: 'PATCH', corpo: dados, autenticada: true });
 
 export const cancelarColeta = (id: number) => requisicao<Coleta>(`/coletas/${id}/cancelar`, { metodo: 'PATCH', autenticada: true });

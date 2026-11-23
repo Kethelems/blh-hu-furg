@@ -125,9 +125,15 @@ export function CartaoColeta({ coleta, paraEquipe, aoPressionar, acoes }: { cole
             </Text>
             <SeloColeta status={coleta.statusColeta} />
           </View>
+          {paraEquipe && coleta.pediuOutraData && (
+            <View style={estilos.linhaSelo}>
+              <Selo texto="Pediu outra data" cor="ambar" />
+            </View>
+          )}
           {paraEquipe && <Text style={estilos.cartaoTexto}>{tipo}{frascos ? ` · ${frascos}` : ''}</Text>}
           <LinhaIcone icone="location-outline" texto={coleta.localColeta === 'posto' ? (coleta.nomePosto ?? 'Posto') : (coleta.bairro ?? 'Bairro não informado')} />
           <LinhaIcone icone={realizadaEm ? 'checkmark-circle-outline' : 'time-outline'} texto={quando} />
+          {coleta.motivoForaDaRota && <LinhaIcone icone="calendar-outline" texto={`Fora da rota: ${coleta.motivoForaDaRota}`} />}
           {paraEquipe && coleta.confirmadaPelaDoadora && <LinhaIcone icone="checkmark-circle-outline" texto="Confirmada pela doadora" />}
           {paraEquipe && coleta.alertaDoadora && <LinhaIcone icone="alert-circle-outline" texto={TEXTO_ALERTA_DOADORA[coleta.alertaDoadora]} alerta />}
         </View>
@@ -181,15 +187,17 @@ export function LinhaColeta({ coleta, aoPressionar, acoes }: { coleta: Coleta; a
       </View>
       <Text style={[estilos.celula, { flex: COLUNAS[2].flex }]} numberOfLines={2}>{coleta.localColeta === 'posto' ? (coleta.nomePosto ?? 'Posto') : (coleta.bairro ?? '—')}</Text>
       <Text style={[estilos.celula, { flex: COLUNAS[3].flex }]} numberOfLines={2}>{NOME_TIPO_COLETA[coleta.tipo]}{frascos}</Text>
-      <View style={{ flex: COLUNAS[4].flex }}>
+      <View style={[{ flex: COLUNAS[4].flex }, estilos.selosTabela]}>
         <SeloColeta status={coleta.statusColeta} />
+        {/* A doadora tocou em "Não posso nesse dia" (decisão da autora em 2026-11-20). */}
+        {coleta.pediuOutraData && <Selo texto="Pediu outra data" cor="ambar" />}
       </View>
       <View style={[estilos.acoesTabela, { flex: COLUNAS[5].flex }]}>{acoes}</View>
     </Pressable>
   );
 }
 
-function LinhaIcone({ icone, texto, alerta }: { icone: 'location-outline' | 'time-outline' | 'checkmark-circle-outline' | 'alert-circle-outline'; texto: string; alerta?: boolean }) {
+function LinhaIcone({ icone, texto, alerta }: { icone: 'location-outline' | 'time-outline' | 'calendar-outline' | 'checkmark-circle-outline' | 'alert-circle-outline'; texto: string; alerta?: boolean }) {
   return (
     <View style={estilos.linhaIcone}>
       <Ionicons name={icone} size={14} color={alerta ? cores.erro : cores.tintaSuave} />
@@ -305,6 +313,8 @@ export function Dado({ rotulo, valor, cor }: { rotulo: string; valor: string | n
 }
 
 const estilos = StyleSheet.create({
+  selosTabela: { gap: 4, alignItems: 'flex-start' },
+  linhaSelo: { flexDirection: 'row', marginTop: 2 },
   bloco: { marginBottom: 14 },
   rotulo: { ...rotuloMaiusculo, marginBottom: 8 },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

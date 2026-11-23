@@ -14,7 +14,7 @@ import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { htmlDoCertificado } from '../certificadoPdf';
 import { imprimirOuCompartilhar } from '../pdf';
-import { arquivarDoadora, buscarCertificado, buscarDoadora, reativarDoadora } from '../services/doadoras';
+import { arquivarDoadora, buscarCertificado, buscarDoadora, liberarColeta, reativarDoadora } from '../services/doadoras';
 import { definirAptidao, listarDocumentos } from '../services/documentos';
 import { cores, raio } from '../theme';
 import { StatusAptidao, TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
@@ -51,6 +51,9 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
   const pendentes = documentos.filter((d) => d.statusAnalise === 'pendente').length;
   const primeiraAprovacao = doadora.matricula === null;
   const inativa = doadora.statusCadastro === 'arquivado';
+  // Kit e coleta: apta, ou pendente liberada com exames a atualizar (decisão da autora em 2026-11-19).
+  const liberadaComExames = doadora.statusAptidao === 'pendente' && doadora.coletaComExamesAAtualizar;
+  const podeTerVisita = !inativa && (doadora.statusAptidao === 'apta' || liberadaComExames);
 
   async function confirmarAptidao() {
     const erros: typeof errosAptidao = {};
@@ -95,7 +98,25 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
       confirmar: 'Inativar',
       destrutivo: true,
     });
-    if (ok) await executar(() => arquivarDoadora(doadoraId), 'Cadastro inativado. A matrícula e o histórico foram preservados.');
+    if (!ok) return;
+    const inativou = await executar(() => arquivarDoadora(doadoraId), 'Cadastro inativado. A matrícula e o histórico foram preservados.');
+    // Ao sair, a doadora recebe o certificado (decisão da autora em 2026-11-19): já abre para imprimir.
+    if (inativou) await emitirCertificado(true);
+  }
+
+  async function alterarLiberacao(liberada: boolean) {
+    if (liberada) {
+      const ok = await confirmar({
+        titulo: 'Liberar coleta com exames a atualizar',
+        mensagem: 'A equipe poderá entregar o kit e buscar o leite. O leite fica guardado e só pode ser aproveitado depois que a doadora enviar os exames atualizados e for considerada apta.',
+        confirmar: 'Liberar',
+      });
+      if (!ok) return;
+    }
+    await executar(
+      () => liberarColeta(doadoraId, liberada),
+      liberada ? 'Coleta liberada. O leite espera os exames para ser aproveitado.' : 'Liberação retirada. Kit e coleta voltam a depender da aptidão.',
+    );
   }
 
   async function confirmarReativar() {
@@ -107,15 +128,18 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
     if (ok) await executar(() => reativarDoadora(doadoraId), 'Cadastro reativado. Aguarde os exames atualizados para validar a aptidão.');
   }
 
-  async function executar(acao: () => Promise<unknown>, sucesso: string) {
+  /** Devolve true se deu certo. */
+  async function executar(acao: () => Promise<unknown>, sucesso: string): Promise<boolean> {
     setAviso(null);
     setAcaoEmCurso(true);
     try {
       await acao();
       setAviso({ tipo: 'sucesso', texto: sucesso });
       await recarregar();
+      return true;
     } catch (e) {
       setAviso({ tipo: 'erro', texto: mensagemDeErro(e) });
+      return false;
     } finally {
       setAcaoEmCurso(false);
     }
@@ -123,12 +147,14 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
 
 
   /** UC21: o certificado mostra o volume doado, então só faz sentido depois da primeira coleta. */
-  async function emitirCertificado() {
+  async function emitirCertificado(aoInativar = false) {
     if (emitindo) return;
     setEmitindo(true);
     try {
       const dados = await buscarCertificado(doadoraId);
       if (dados.doacoes === 0) {
+        // Ao inativar quem nunca doou leite, não há certificado: não precisa avisar.
+        if (aoInativar) return;
         avisar('Sem doações registradas', 'Esta doadora ainda não tem coletas de leite registradas. O certificado mostra o volume doado, então pode ser emitido depois da primeira coleta.');
         return;
       }
@@ -221,17 +247,34 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
       <Botao titulo="Confirmar aptidão" aoPressionar={confirmarAptidao} carregando={salvandoAptidao} desabilitado={!aptidao} />
 
       <Secao titulo="Coletas" />
-      {/* Visita só para doadora apta e ativa. */}
-      {doadora.statusAptidao === 'apta' && !inativa ? (
+      {liberadaComExames && !inativa && (
+        <Mensagem tipo="aviso" texto="Coleta liberada com exames a atualizar. O leite só pode ser aproveitado depois que a doadora for considerada apta." />
+      )}
+      {/* Visita para doadora ativa e apta, ou pendente liberada com exames a atualizar. */}
+      {podeTerVisita ? (
         <GrupoBotoes>
           <Botao titulo="Agendar visita (kit ou coleta)" aoPressionar={() => navigation.navigate('NovaVisita', { doadoraId })} />
           <Botao titulo="Ver coletas desta doadora" variante="secundario" aoPressionar={() => navigation.navigate('Coletas', { doadoraId })} />
         </GrupoBotoes>
       ) : (
         <>
-          <Text style={estilos.texto}>{inativa ? 'Cadastro inativo: reative para agendar visitas.' : 'Visitas são agendadas depois que a doadora é considerada apta.'}</Text>
-          <Botao titulo="Ver coletas desta doadora" variante="secundario" aoPressionar={() => navigation.navigate('Coletas', { doadoraId })} />
+          <Text style={estilos.texto}>
+            {inativa
+              ? 'Cadastro inativo: reative para agendar visitas.'
+              : doadora.statusAptidao === 'pendente'
+                ? 'Visitas são agendadas depois que a doadora é considerada apta. Se os exames só precisam ser atualizados (por exemplo, exames da gestação vencidos), a coleta pode ser liberada antes.'
+                : 'Visitas são agendadas depois que a doadora é considerada apta.'}
+          </Text>
+          <GrupoBotoes>
+            {!inativa && doadora.statusAptidao === 'pendente' && (
+              <Botao titulo="Liberar coleta com exames a atualizar" aoPressionar={() => alterarLiberacao(true)} carregando={acaoEmCurso} />
+            )}
+            <Botao titulo="Ver coletas desta doadora" variante="secundario" aoPressionar={() => navigation.navigate('Coletas', { doadoraId })} />
+          </GrupoBotoes>
         </>
+      )}
+      {liberadaComExames && !inativa && (
+        <Botao titulo="Retirar liberação" variante="secundario" aoPressionar={() => alterarLiberacao(false)} carregando={acaoEmCurso} />
       )}
 
       <Secao titulo="Ficha da doadora" />
@@ -244,7 +287,7 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
           icone="ribbon-outline"
           titulo="Certificado de doadora"
           descricao={emitindo ? 'Gerando…' : 'Para imprimir e assinar (volume total doado)'}
-          aoPressionar={emitindo ? undefined : emitirCertificado}
+          aoPressionar={emitindo ? undefined : () => emitirCertificado()}
           ultimo
         />
       </GrupoLista>

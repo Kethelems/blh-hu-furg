@@ -29,6 +29,7 @@ const APARENCIA: Record<TipoNotificacao, { titulo: string; icone: NomeIcone }> =
   resultado_laboratorio: { titulo: 'Resultado do laboratório', icone: 'flask-outline' },
   exames_vencendo: { titulo: 'Exames perto de vencer', icone: 'document-text-outline' },
   exames_vencidos: { titulo: 'Exames vencidos', icone: 'document-text-outline' },
+  validade_leite: { titulo: 'Validade do leite', icone: 'time-outline' },
   manual: { titulo: 'Aviso da equipe', icone: 'megaphone-outline' },
 };
 
@@ -41,6 +42,7 @@ function destino(tipo: TipoNotificacao, navigation: Navegacao, doadoraId: number
   // Conversa e coletas são abas: volta para as abas e abre a certa.
   if (tipo === 'nova_mensagem') return { titulo: 'Abrir conversa', abrir: () => navigation.navigate('Abas', { screen: 'AbaMensagens' }) };
   if (TIPOS_DE_COLETA.includes(tipo)) return { titulo: 'Ver minhas coletas', abrir: () => navigation.navigate('Abas', { screen: 'AbaColetas' }) };
+  if (tipo === 'validade_leite') return { titulo: 'Tenho leite disponível', abrir: () => navigation.navigate('InformarDisponibilidade') };
   if (tipo === 'exames_vencendo' || tipo === 'exames_vencidos') return { titulo: 'Enviar documentos', abrir: () => navigation.navigate('Documentos', { doadoraId }) };
   return null;
 }

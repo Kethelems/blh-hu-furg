@@ -117,6 +117,25 @@ describe('ColetaDetalheScreen: coleta em aberto de doadora que deixou de estar a
   });
 });
 
+describe('ColetaDetalheScreen: "Pediu outra data" (decisão de 2026-11-20)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('a equipe vê que a doadora pediu outra data', async () => {
+    mockPerfil = 'equipe';
+    buscar.mockResolvedValue({ ...COLETA, statusColeta: 'solicitada', dataAgendada: null, periodo: null, pediuOutraData: true });
+    await render(<ColetaDetalheScreen {...props} />);
+    expect(await screen.findByText(/Pediu outra data/)).toBeTruthy();
+  });
+
+  it('a doadora não vê esse aviso', async () => {
+    mockPerfil = 'doadora';
+    buscar.mockResolvedValue({ ...COLETA, statusColeta: 'solicitada', dataAgendada: null, periodo: null, pediuOutraData: true });
+    await render(<ColetaDetalheScreen {...props} />);
+    await screen.findByText('Onde');
+    expect(screen.queryByText(/Pediu outra data/)).toBeNull();
+  });
+});
+
 describe('ColetaDetalheScreen: "Posso nesse dia"', () => {
   beforeEach(() => {
     jest.clearAllMocks();

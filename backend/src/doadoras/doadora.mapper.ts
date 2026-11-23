@@ -41,13 +41,15 @@ export const selecaoDoadora = {
   dataValidadeExames: true,
   statusAptidao: true,
   statusCadastro: true,
+  dataInicioFrasco: true,
+  coletaComExamesAAtualizar: true,
   usuario: { select: { nome: true, email: true, telefone: true } },
 } satisfies Prisma.DoadoraSelect;
 
 type DoadoraDoBanco = Prisma.DoadoraGetPayload<{ select: typeof selecaoDoadora }>;
 
 export function doadoraParaApi(d: DoadoraDoBanco) {
-  const { usuario, dataNascimento, dataDoacaoAnterior, dataValidadeExames, distanciaKmBlh, ...resto } = d;
+  const { usuario, dataNascimento, dataDoacaoAnterior, dataValidadeExames, dataInicioFrasco, distanciaKmBlh, ...resto } = d;
   return {
     ...resto,
     nome: usuario.nome,
@@ -56,6 +58,7 @@ export function doadoraParaApi(d: DoadoraDoBanco) {
     dataNascimento: dataParaApi(dataNascimento),
     dataDoacaoAnterior: dataParaApi(dataDoacaoAnterior),
     dataValidadeExames: dataParaApi(dataValidadeExames),
+    dataInicioFrasco: dataParaApi(dataInicioFrasco),
     distanciaKmBlh: decimalParaApi(distanciaKmBlh),
     rotasDeColeta: rotasDaDoadora(resto),
   };

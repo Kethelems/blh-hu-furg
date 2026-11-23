@@ -17,6 +17,7 @@ import { IdPipe } from '../common/pipes/id.pipe';
 import { DoadorasService } from './doadoras.service';
 import { AtualizarDoadoraDto } from './dto/atualizar-doadora.dto';
 import { FichaDoadoraDto } from './dto/ficha.dto';
+import { InicioFrascoDto, LiberarColetaDto } from './dto/frasco-e-liberacao.dto';
 import { HistoricoSaudeDto } from './dto/historico-saude.dto';
 import { LactenteDto } from './dto/lactente.dto';
 import { ListarDoadorasDto } from './dto/listar-doadoras.dto';
@@ -91,6 +92,29 @@ export class DoadorasController {
     return Resposta.comMensagem(
       doadora,
       'Cadastro reativado com a mesma matrícula. A doadora precisa reenviar exames atualizados para nova validação de aptidão.',
+    );
+  }
+
+  @Patch(':id/inicio-frasco')
+  @ApiOperation({ summary: 'Informar o dia em que começou a encher o frasco (doadora: o próprio; equipe: qualquer um)' })
+  @ApiBadRequestResponse({ type: RespostaErro })
+  @ApiNotFoundResponse({ type: RespostaErro })
+  async informarInicioFrasco(@Param('id', IdPipe) id: number, @Body() dto: InicioFrascoDto, @UsuarioAtual() usuario: UsuarioAutenticado) {
+    const doadora = await this.doadorasService.informarInicioFrasco(id, dto, usuario);
+    return Resposta.comMensagem(doadora, 'Data salva. O leite pode ficar guardado até 15 dias a partir desse dia.');
+  }
+
+  @Patch(':id/liberar-coleta')
+  @Roles('equipe')
+  @ApiOperation({ summary: '(Equipe) Liberar kit e coleta com exames a atualizar (doadora pendente)' })
+  @ApiNotFoundResponse({ type: RespostaErro })
+  async liberarColeta(@Param('id', IdPipe) id: number, @Body() dto: LiberarColetaDto) {
+    const doadora = await this.doadorasService.liberarColeta(id, dto);
+    return Resposta.comMensagem(
+      doadora,
+      dto.liberada
+        ? 'Coleta liberada com exames a atualizar. O leite só poderá ser aproveitado depois que a doadora for considerada apta.'
+        : 'Liberação retirada. Kit e coleta voltam a depender da aptidão.',
     );
   }
 

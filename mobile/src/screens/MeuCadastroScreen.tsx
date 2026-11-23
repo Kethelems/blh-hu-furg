@@ -9,7 +9,9 @@ import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
 import { isoParaDataBr, litros, MESES } from '../formularios/conversores';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
-import { arquivarDoadora, buscarDoadora, buscarResumoDoacoes } from '../services/doadoras';
+import { htmlDoCertificado } from '../certificadoPdf';
+import { imprimirOuCompartilhar } from '../pdf';
+import { arquivarDoadora, buscarCertificado, buscarDoadora, buscarResumoDoacoes } from '../services/doadoras';
 import { useSessao } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
@@ -42,7 +44,10 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
   async function confirmarInativacao() {
     const ok = await confirmar({
       titulo: 'Não quero mais ser doadora',
-      mensagem: 'Você não vai mais aparecer como doadora ativa e sairá do app. Seu cadastro, sua matrícula e seu histórico ficam guardados. Para voltar a doar no futuro, é só pedir à equipe do BLH para reativar.',
+      mensagem:
+        'Você não vai mais aparecer como doadora ativa e sairá do app. Seu cadastro, sua matrícula e seu histórico ficam guardados. ' +
+        (resumo && resumo.doacoes > 0 ? 'Antes de sair, o app abre o seu certificado de doadora para você salvar. ' : '') +
+        'Para voltar a doar no futuro, é só pedir à equipe do BLH para reativar.',
       confirmar: 'Inativar meu cadastro',
       destrutivo: true,
     });
@@ -53,7 +58,13 @@ export function MeuCadastroScreen({ navigation }: PropsTela<'MeuCadastro'>) {
     setErroInativar(null);
     setInativando(true);
     try {
+      // O certificado é buscado ANTES de arquivar: depois, ela já não consegue mais entrar no app.
+      // Se falhar, ela sai mesmo assim (a equipe também pode emitir). Decisão da autora em 2026-11-19.
+      const certificado = await buscarCertificado(id).catch(() => null);
       await arquivarDoadora(id);
+      if (certificado && certificado.doacoes > 0) {
+        await imprimirOuCompartilhar(htmlDoCertificado(certificado), `Certificado de ${certificado.nome}`).catch(() => undefined);
+      }
       // Com o cadastro arquivado, a sessão deixa de valer.
       await encerrar('Seu cadastro foi inativado. Obrigada por tudo que você já doou! Para voltar a doar, fale com a equipe do BLH.');
     } catch (e) {

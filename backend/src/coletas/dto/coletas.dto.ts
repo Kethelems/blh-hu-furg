@@ -36,6 +36,19 @@ const Recado = () =>
     IsString({ message: 'Recado inválido.' }),
   );
 
+/**
+ * Exceção à RN01 (decisão da autora em 2026-11-20): em feriado ou ponto facultativo, a equipe pode
+ * agendar em outro dia, informando o motivo. Sem motivo, fora da rota continua sendo 422.
+ */
+const ForaDaRota = () =>
+  applyDecorators(
+    ApiPropertyOptional({ maxLength: 200, example: 'Feriado de Natal', description: 'Preencha só para agendar fora da rota do bairro; vai no aviso da doadora.' }),
+    IsOptional(),
+    Transform(textoOpcional),
+    MaxLength(200, { message: 'O motivo deve ter no máximo 200 caracteres.' }),
+    IsString({ message: 'Motivo inválido.' }),
+  );
+
 /** Local da coleta. O posto só é obrigatório quando o local é "posto". */
 class LocalDaColetaDto {
   @ApiProperty({ enum: LocalColeta, example: 'domiciliar' })
@@ -89,6 +102,9 @@ export class CriarVisitaDto extends DataEPeriodoDto {
 
   @Recado()
   recado?: string | null;
+
+  @ForaDaRota()
+  motivoForaDaRota?: string | null;
 }
 
 /** Agendar ou remarcar uma coleta existente. */
@@ -103,6 +119,9 @@ export class AgendarColetaDto {
 
   @Recado()
   recado?: string | null;
+
+  @ForaDaRota()
+  motivoForaDaRota?: string | null;
 }
 
 const volume = (campo: string) => ({
@@ -141,15 +160,8 @@ export class RegistrarColetaDto {
 
   @ApiPropertyOptional({ enum: TipoFrasco })
   @IsOptional()
-  @IsEnum(TipoFrasco, { message: 'Tipo de frasco inválido. Use plastico ou vidro.' })
+  @IsEnum(TipoFrasco, { message: 'Tipo de frasco inválido. Use vidro_nescafe, pote_maionese ou saco.' })
   tipoFrasco?: TipoFrasco | null;
-
-  @ApiPropertyOptional({ example: '2026-1019' })
-  @IsOptional()
-  @Transform(textoOpcional)
-  @IsString({ message: 'Número de atendimento inválido.' })
-  @MaxLength(30, { message: 'O número de atendimento deve ter no máximo 30 caracteres.' })
-  numeroAtendimento?: string | null;
 
   @ApiPropertyOptional({ enum: Freezer })
   @IsOptional()

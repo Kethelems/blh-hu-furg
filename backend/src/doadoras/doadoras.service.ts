@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
@@ -11,6 +12,8 @@ import { garantirAcessoProprio, garantirDoadoraExiste } from '../common/permisso
 import { PrismaService } from '../prisma/prisma.service';
 import { DoadoraApi, doadoraParaApi, historicoParaApi, lactenteParaApi, resumoParaApi, selecaoDoadora, selecaoResumo } from './doadora.mapper';
 import { dataParaBanco } from '../common/conversao';
+import { diaMes, hojeNoBlh } from '../common/datas';
+import { InicioFrascoDto, LiberarColetaDto } from './dto/frasco-e-liberacao.dto';
 import { AtualizarDoadoraDto } from './dto/atualizar-doadora.dto';
 import { FichaDoadoraDto } from './dto/ficha.dto';
 import { HistoricoSaudeDto } from './dto/historico-saude.dto';
@@ -91,8 +94,10 @@ export class DoadorasService {
       statusAptidao: filtros.statusAptidao,
     };
     if (filtros.aguardandoKit) {
-      // Apta e ativa, ainda sem entrega de kit realizada (entre o UC09 e o UC10).
-      where.statusAptidao = 'apta';
+      // Ativa e apta (ou pendente liberada com exames a atualizar), ainda sem kit entregue (UC09 a UC10).
+      delete where.statusAptidao;
+      // Em AND: o OR de cima fica livre para a busca por nome/bairro/CPF.
+      where.AND = [{ OR: [{ statusAptidao: 'apta' }, { statusAptidao: 'pendente', coletaComExamesAAtualizar: true }] }];
       where.statusCadastro = 'ativo';
       where.coletas = { none: { tipo: 'entrega_kit', statusColeta: 'realizada' } };
     }
@@ -204,7 +209,46 @@ export class DoadorasService {
     if (atual.statusCadastro === 'ativo') {
       throw new ConflictException('Este cadastro já está ativo.');
     }
-    return this.alterarStatus(id, { statusCadastro: 'ativo', statusAptidao: 'pendente' });
+    return this.alterarStatus(id, { statusCadastro: 'ativo', statusAptidao: 'pendente', coletaComExamesAAtualizar: false });
+  }
+
+  /**
+   * Validade de 15 dias do leite (decisão da autora em 2026-11-19): depois de receber o kit, a
+   * doadora informa o dia em que começou a encher o frasco. O app mostra quantos dias faltam e a
+   * rotina diária avisa no 12º dia. A data volta a null quando a coleta de leite é registrada.
+   */
+  async informarInicioFrasco(id: number, dto: InicioFrascoDto, usuario: UsuarioAutenticado): Promise<DoadoraApi> {
+    garantirAcessoProprio(id, usuario);
+    const atual = await this.buscarNoBanco(id);
+    if (atual.statusCadastro === 'arquivado') {
+      throw new UnprocessableEntityException('Este cadastro está inativo.');
+    }
+    const kit = await this.prisma.registroColeta.findFirst({
+      where: { coleta: { doadoraId: id, tipo: 'entrega_kit', statusColeta: 'realizada' } },
+      orderBy: { dataRealizada: 'asc' },
+      select: { dataRealizada: true },
+    });
+    if (!kit) {
+      throw new UnprocessableEntityException('Você poderá informar quando começou a guardar o leite depois de receber o kit de coleta.');
+    }
+    const data = dataParaBanco(dto.data)!;
+    if (kit.dataRealizada && data < hojeNoBlh(kit.dataRealizada)) {
+      throw new UnprocessableEntityException(`A data não pode ser antes da entrega do kit (${diaMes(hojeNoBlh(kit.dataRealizada))}).`);
+    }
+    return this.alterarStatus(id, { dataInicioFrasco: data });
+  }
+
+  /**
+   * Coleta com exames a atualizar (decisão da autora em 2026-11-19): a equipe libera kit e coleta
+   * para uma doadora pendente, por exemplo recém-cadastrada com exames da gestação vencidos. O leite
+   * fica esperando: só pode ser aproveitado depois que ela for considerada apta (ColetasService).
+   */
+  async liberarColeta(id: number, dto: LiberarColetaDto): Promise<DoadoraApi> {
+    const atual = await this.buscarNoBanco(id);
+    if (dto.liberada && (atual.statusCadastro !== 'ativo' || atual.statusAptidao !== 'pendente')) {
+      throw new UnprocessableEntityException('Só é possível liberar a coleta para doadoras ativas com aptidão pendente.');
+    }
+    return this.alterarStatus(id, { coletaComExamesAAtualizar: dto.liberada });
   }
 
   // ---------------------------------------------------------------------------

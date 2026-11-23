@@ -1,6 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AvisoPrivacidade } from '../componentes/AvisoPrivacidade';
 import { Botao } from '../componentes/Botao';
 import { CaixaEnvio } from '../componentes/CaixaEnvio';
 import { Campo } from '../componentes/Campo';
@@ -279,6 +280,8 @@ function AssistenteCadastro({ modo, google, criarConta, concluir }: PropsAssiste
 
       {etapa === 0 && (
         <>
+          {/* Antes dos campos: a doadora sabe para que servem os dados antes de digitar (LGPD). */}
+          <AvisoPrivacidade paraEquipe={!ehDoadora} />
           {google && <Mensagem tipo="info" texto="Você está se cadastrando com a sua conta Google: não precisa criar senha. Para entrar depois, use “Entrar com Google”." />}
           <FormVoce valores={voce} alterar={alterador(setVoce)} erros={erros} identidadeEditavel emailDoGoogle={!!google} />
           {comSenha && (

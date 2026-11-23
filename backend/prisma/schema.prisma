@@ -109,9 +109,11 @@ enum StatusColeta {
   @@map("status_coleta_enum")
 }
 
+// Recipientes usados pelas doadoras (pedido da equipe do BLH, decisão da autora em 2026-11-20).
 enum TipoFrasco {
-  plastico
-  vidro
+  vidro_nescafe
+  pote_maionese
+  saco
 
   @@map("tipo_frasco_enum")
 }
@@ -159,6 +161,7 @@ enum TipoNotificacao {
   resultado_laboratorio
   exames_vencendo
   exames_vencidos
+  validade_leite
   manual
 
   @@map("tipo_notificacao_enum")
@@ -195,37 +198,43 @@ model Usuario {
 }
 
 model Doadora {
-  id                 Int            @id
-  cpf                String         @unique @db.VarChar(11)
-  matricula          String?        @unique @db.VarChar(20) // null até a equipe aprovar o cadastro
-  nomeMae            String?        @map("nome_mae") @db.VarChar(150)
-  prontuario         String?        @db.VarChar(30)
-  cns                String?        @db.VarChar(20)
-  corRaca            String?        @map("cor_raca") @db.VarChar(30)
-  estadoCivil        String?        @map("estado_civil") @db.VarChar(30)
-  escolaridade       String?        @db.VarChar(50)
-  profissao          String?        @db.VarChar(100)
-  naturalidade       String?        @db.VarChar(100)
-  dataNascimento     DateTime       @map("data_nascimento") @db.Date
-  cep                String?        @db.VarChar(9)
-  endereco           String?        @db.VarChar(255)
-  complemento        String?        @db.VarChar(100)
-  bairro             String?        @db.VarChar(100)
-  cidade             String?        @db.VarChar(100)
-  pontoReferencia    String?        @map("ponto_referencia") @db.VarChar(150)
-  rendaFamiliar      String?        @map("renda_familiar") @db.VarChar(50)
-  aguaEncanada       Boolean        @map("agua_encanada")
-  redeEsgoto         Boolean        @map("rede_esgoto")
-  possuiFreezer      Boolean        @map("possui_freezer")
-  energiaEletrica    Boolean        @map("energia_eletrica")
-  distanciaKmBlh     Decimal?       @map("distancia_km_blh") @db.Decimal(6, 2)
-  jaDoouAntes        Boolean?       @map("ja_doou_antes")
-  dataDoacaoAnterior DateTime?      @map("data_doacao_anterior") @db.Date
-  dataValidadeExames DateTime?      @map("data_validade_exames") @db.Date
-  statusAptidao      StatusAptidao  @default(pendente) @map("status_aptidao")
-  statusCadastro     StatusCadastro @default(ativo) @map("status_cadastro")
+  id                        Int            @id
+  cpf                       String         @unique @db.VarChar(11)
+  matricula                 String?        @unique @db.VarChar(20) // null até a equipe aprovar o cadastro
+  nomeMae                   String?        @map("nome_mae") @db.VarChar(150)
+  prontuario                String?        @db.VarChar(30)
+  cns                       String?        @db.VarChar(20)
+  corRaca                   String?        @map("cor_raca") @db.VarChar(30)
+  estadoCivil               String?        @map("estado_civil") @db.VarChar(30)
+  escolaridade              String?        @db.VarChar(50)
+  profissao                 String?        @db.VarChar(100)
+  naturalidade              String?        @db.VarChar(100)
+  dataNascimento            DateTime       @map("data_nascimento") @db.Date
+  cep                       String?        @db.VarChar(9)
+  endereco                  String?        @db.VarChar(255)
+  complemento               String?        @db.VarChar(100)
+  bairro                    String?        @db.VarChar(100)
+  cidade                    String?        @db.VarChar(100)
+  pontoReferencia           String?        @map("ponto_referencia") @db.VarChar(150)
+  rendaFamiliar             String?        @map("renda_familiar") @db.VarChar(50)
+  aguaEncanada              Boolean        @map("agua_encanada")
+  redeEsgoto                Boolean        @map("rede_esgoto")
+  possuiFreezer             Boolean        @map("possui_freezer")
+  energiaEletrica           Boolean        @map("energia_eletrica")
+  distanciaKmBlh            Decimal?       @map("distancia_km_blh") @db.Decimal(6, 2)
+  jaDoouAntes               Boolean?       @map("ja_doou_antes")
+  dataDoacaoAnterior        DateTime?      @map("data_doacao_anterior") @db.Date
+  dataValidadeExames        DateTime?      @map("data_validade_exames") @db.Date
+  statusAptidao             StatusAptidao  @default(pendente) @map("status_aptidao")
+  statusCadastro            StatusCadastro @default(ativo) @map("status_cadastro")
+  // Dia em que a doadora começou a encher o frasco atual (ela informa depois de receber o kit).
+  // O leite vale 15 dias a partir dessa data; volta a null quando a coleta de leite é registrada.
+  dataInicioFrasco          DateTime?      @map("data_inicio_frasco") @db.Date
+  // Equipe liberou kit e coleta com os exames ainda a atualizar (doadora pendente). O leite só
+  // pode ser aproveitado depois que ela ficar apta. Volta a false quando a aptidão é definida.
+  coletaComExamesAAtualizar Boolean        @default(false) @map("coleta_com_exames_a_atualizar")
 
-  usuario        Usuario           @relation(fields: [id], references: [id])
+  usuario        Usuario          @relation(fields: [id], references: [id])
   historicoSaude HistoricoSaude?
   lactentes      Lactente[]
   documentos     DocumentoExame[]
@@ -254,33 +263,33 @@ model ProfissionalBlh {
 // -----------------------------------------------------------------------------
 
 model HistoricoSaude {
-  id                       Int             @id @default(autoincrement())
-  doadoraId                Int             @unique @map("doadora_id") // 1:1 com doadora
-  tipoParto                TipoParto?      @map("tipo_parto")
-  dataParto                DateTime?       @map("data_parto") @db.Date
-  localPreNatal            String?         @map("local_pre_natal") @db.VarChar(150)
-  numeroConsultasPreNatal  Int?            @map("numero_consultas_pre_natal")
-  redePreNatal             String?         @map("rede_pre_natal") @db.VarChar(100)
-  idadeGestacionalParto    String?         @map("idade_gestacional_parto") @db.VarChar(20)
-  altura                   Decimal?        @db.Decimal(4, 2)
-  pesoGestacionalInicial   Decimal?        @map("peso_gestacional_inicial") @db.Decimal(5, 2)
-  pesoGestacionalFinal     Decimal?        @map("peso_gestacional_final") @db.Decimal(5, 2)
-  tabagismo                Boolean?
-  etilismo                 Boolean?
-  drogasIlicitas           Boolean?        @map("drogas_ilicitas")
-  medicacaoUso             Boolean?        @map("medicacao_uso")
-  transfusaoSanguinea      Boolean?        @map("transfusao_sanguinea")
-  intercorrenciasGestacao  Boolean?        @map("intercorrencias_gestacao")
-  exameHiv                 ResultadoExame? @map("exame_hiv")
-  exameSifilis             ResultadoExame? @map("exame_sifilis")
-  exameHbsag               ResultadoExame? @map("exame_hbsag")
-  exameHtlv                ResultadoExame? @map("exame_htlv")
-  hemoglobina              Decimal?        @db.Decimal(4, 1)
-  hematocrito              Decimal?        @db.Decimal(4, 1)
-  testeRapidoCo            ResultadoExame? @map("teste_rapido_co")
-  ftaAbs                   ResultadoExame? @map("fta_abs")
-  motivoBusca              MotivoBusca?    @map("motivo_busca")
-  declaraLeiteExcedente    Boolean?        @map("declara_leite_excedente")
+  id                      Int             @id @default(autoincrement())
+  doadoraId               Int             @unique @map("doadora_id") // 1:1 com doadora
+  tipoParto               TipoParto?      @map("tipo_parto")
+  dataParto               DateTime?       @map("data_parto") @db.Date
+  localPreNatal           String?         @map("local_pre_natal") @db.VarChar(150)
+  numeroConsultasPreNatal Int?            @map("numero_consultas_pre_natal")
+  redePreNatal            String?         @map("rede_pre_natal") @db.VarChar(100)
+  idadeGestacionalParto   String?         @map("idade_gestacional_parto") @db.VarChar(20)
+  altura                  Decimal?        @db.Decimal(4, 2)
+  pesoGestacionalInicial  Decimal?        @map("peso_gestacional_inicial") @db.Decimal(5, 2)
+  pesoGestacionalFinal    Decimal?        @map("peso_gestacional_final") @db.Decimal(5, 2)
+  tabagismo               Boolean?
+  etilismo                Boolean?
+  drogasIlicitas          Boolean?        @map("drogas_ilicitas")
+  medicacaoUso            Boolean?        @map("medicacao_uso")
+  transfusaoSanguinea     Boolean?        @map("transfusao_sanguinea")
+  intercorrenciasGestacao Boolean?        @map("intercorrencias_gestacao")
+  exameHiv                ResultadoExame? @map("exame_hiv")
+  exameSifilis            ResultadoExame? @map("exame_sifilis")
+  exameHbsag              ResultadoExame? @map("exame_hbsag")
+  exameHtlv               ResultadoExame? @map("exame_htlv")
+  hemoglobina             Decimal?        @db.Decimal(4, 1)
+  hematocrito             Decimal?        @db.Decimal(4, 1)
+  testeRapidoCo           ResultadoExame? @map("teste_rapido_co")
+  ftaAbs                  ResultadoExame? @map("fta_abs")
+  motivoBusca             MotivoBusca?    @map("motivo_busca")
+  declaraLeiteExcedente   Boolean?        @map("declara_leite_excedente")
 
   doadora Doadora @relation(fields: [doadoraId], references: [id])
 
@@ -339,6 +348,11 @@ model Coleta {
   // Quando a doadora tocou em "Posso nesse dia" (opcional). Volta a null se a data mudar ou se ela
   // depois avisar que não pode.
   confirmadaEm      DateTime?    @map("confirmada_em") @db.Timestamptz(6)
+  // Agendada fora da rota do bairro (RN01) por decisão da equipe, com o motivo (ex.: feriado).
+  // null = dentro da rota. Decisão da autora em 2026-11-20.
+  motivoForaDaRota  String?      @map("motivo_fora_da_rota") @db.VarChar(200)
+  // Quando a doadora tocou em "Não posso nesse dia". A equipe vê "Pediu outra data" até reagendar.
+  pediuOutraDataEm  DateTime?    @map("pediu_outra_data_em") @db.Timestamptz(6)
   criadoEm          DateTime     @default(now()) @map("criado_em") @db.Timestamptz(6)
 
   doadora        Doadora         @relation(fields: [doadoraId], references: [id])
@@ -355,7 +369,6 @@ model RegistroColeta {
   volumeMl             Decimal?            @map("volume_ml") @db.Decimal(6, 1)
   numeroFrasco         String?             @map("numero_frasco") @db.VarChar(20)
   tipoFrasco           TipoFrasco?         @map("tipo_frasco")
-  numeroAtendimento    String?             @map("numero_atendimento") @db.VarChar(30)
   freezer              Freezer?
   gaveta               Gaveta?
   numeroCaixa          String?             @map("numero_caixa") @db.VarChar(20)

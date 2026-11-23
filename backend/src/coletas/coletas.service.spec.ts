@@ -43,7 +43,7 @@ function coletaDoBanco(dados: Record<string, unknown> = {}) {
 
 function criarPrismaFalso() {
   const prismaFalso = {
-    doadora: { findUnique: jest.fn() },
+    doadora: { findUnique: jest.fn(), update: jest.fn((args) => ({ operacao: 'doadora', ...args })) },
     coleta: { findFirst: jest.fn(), findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), findMany: jest.fn(), count: jest.fn(), create: jest.fn(), update: jest.fn() },
     registroColeta: { findUnique: jest.fn(), create: jest.fn((args) => ({ operacao: 'registro', ...args })), update: jest.fn((args) => ({ operacao: 'resultado', ...args })) },
     notificacao: { create: jest.fn((args) => ({ operacao: 'notificacao', ...args })) },
@@ -93,6 +93,17 @@ describe('ColetasService', () => {
       expect(prisma.coleta.create).not.toHaveBeenCalled();
     });
 
+    it('pendente liberada pela equipe com exames a atualizar: pode informar o leite (decisão de 2026-11-19)', async () => {
+      prisma.doadora.findUnique.mockResolvedValue({ ...CADASTRO_OK, statusAptidao: 'pendente', coletaComExamesAAtualizar: true });
+      await service.solicitar(pedido, MARIA);
+      expect(prisma.coleta.create).toHaveBeenCalled();
+    });
+
+    it('não apta continua bloqueada mesmo com a marca de liberação', async () => {
+      prisma.doadora.findUnique.mockResolvedValue({ ...CADASTRO_OK, statusAptidao: 'nao_apta', coletaComExamesAAtualizar: true });
+      await expect(service.solicitar(pedido, MARIA)).rejects.toThrow(UnprocessableEntityException);
+    });
+
     it('422 se o kit ainda não foi entregue', async () => {
       prisma.coleta.findFirst.mockReset().mockResolvedValueOnce(null);
       await expect(service.solicitar(pedido, MARIA)).rejects.toThrow(/kit de coleta/);
@@ -138,7 +149,7 @@ describe('ColetasService', () => {
     it('agenda dentro da rota e avisa a doadora (notificação automática de confirmação)', async () => {
       await service.agendar(7, { dataAgendada: proximo(1), periodo: 'tarde' });
 
-      expect(prisma.coleta.update.mock.calls[0][0].data).toMatchObject({ statusColeta: 'agendada', periodo: 'tarde', confirmadaEm: null });
+      expect(prisma.coleta.update.mock.calls[0][0].data).toMatchObject({ statusColeta: 'agendada', periodo: 'tarde', confirmadaEm: null, pediuOutraDataEm: null });
       const notificacao = prisma.notificacao.create.mock.calls[0][0].data;
       expect(notificacao).toMatchObject({ doadoraId: 2, tipo: 'confirmacao' });
       expect(notificacao).not.toHaveProperty('enviadaPor'); // automática: sem profissional
@@ -161,6 +172,26 @@ describe('ColetasService', () => {
       expect(erro).toBeInstanceOf(UnprocessableEntityException);
       expect(erro.message).toMatch(/segunda ou quarta-feira à tarde/);
       expect(prisma.coleta.update).not.toHaveBeenCalled(); // nada foi alterado
+    });
+
+    it('fora da rota COM motivo (feriado): aceita, grava o motivo e avisa a doadora (decisão de 2026-11-20)', async () => {
+      await service.agendar(7, { dataAgendada: proximo(4), periodo: 'manha', motivoForaDaRota: 'Feriado de Natal', recado: 'Vamos ligar antes.' });
+
+      expect(prisma.coleta.update.mock.calls[0][0].data).toMatchObject({ motivoForaDaRota: 'Feriado de Natal', periodo: 'manha', statusColeta: 'agendada' });
+      const mensagem = prisma.notificacao.create.mock.calls[0][0].data.mensagem;
+      expect(mensagem).toMatch(/Fora do dia de costume da rota: Feriado de Natal\./);
+      // O recado continua no fim, onde o app separa o "Recado da equipe".
+      expect(mensagem).toMatch(/Recado da equipe: Vamos ligar antes\.$/);
+    });
+
+    it('motivo informado num dia que já está na rota: não grava exceção', async () => {
+      await service.agendar(7, { dataAgendada: proximo(1), periodo: 'tarde', motivoForaDaRota: 'Feriado' });
+      expect(prisma.coleta.update.mock.calls[0][0].data.motivoForaDaRota).toBeNull();
+      expect(prisma.notificacao.create.mock.calls[0][0].data.mensagem).not.toMatch(/Fora do dia/);
+    });
+
+    it('com motivo, as outras regras continuam: data no passado é 422', async () => {
+      await expect(service.agendar(7, { dataAgendada: '2026-01-05', periodo: 'tarde', motivoForaDaRota: 'Feriado' })).rejects.toThrow(/passado/);
     });
 
     it('422 para hoje quando o período já acabou (ex.: tarde, depois das 17h)', async () => {
@@ -266,7 +297,10 @@ describe('ColetasService', () => {
       prisma.coleta.findUnique.mockResolvedValue(agendada);
       prisma.coleta.update.mockResolvedValue(coletaDoBanco());
       const coleta = await service.pedirOutraData(7, MARIA);
-      expect(prisma.coleta.update.mock.calls[0][0].data).toEqual({ statusColeta: 'solicitada', dataAgendada: null, periodo: null, confirmadaEm: null });
+      const dados = prisma.coleta.update.mock.calls[0][0].data;
+      expect(dados).toMatchObject({ statusColeta: 'solicitada', dataAgendada: null, periodo: null, confirmadaEm: null, motivoForaDaRota: null });
+      // A equipe passa a ver "Pediu outra data" (decisão de 2026-11-20).
+      expect(dados.pediuOutraDataEm).toBeInstanceOf(Date);
       expect(coleta.statusColeta).toBe('solicitada');
       expect(prisma.notificacao.create).not.toHaveBeenCalled();
     });
@@ -281,7 +315,10 @@ describe('ColetasService', () => {
       prisma.coleta.findUnique.mockResolvedValue({ ...agendada, tipo: 'entrega_kit' });
       prisma.coleta.update.mockResolvedValue(coletaDoBanco());
       await service.pedirOutraData(7, MARIA);
-      expect(prisma.coleta.update.mock.calls[0][0].data).toEqual({ statusColeta: 'solicitada', dataAgendada: null, periodo: null, confirmadaEm: null });
+      const dados = prisma.coleta.update.mock.calls[0][0].data;
+      expect(dados).toMatchObject({ statusColeta: 'solicitada', dataAgendada: null, periodo: null, confirmadaEm: null, motivoForaDaRota: null });
+      // A equipe passa a ver "Pediu outra data" (decisão de 2026-11-20).
+      expect(dados.pediuOutraDataEm).toBeInstanceOf(Date);
     });
 
     it.each(['solicitada', 'realizada', 'cancelada'])('409 se a coleta está %s', async (statusColeta) => {
@@ -299,7 +336,7 @@ describe('ColetasService', () => {
   // ---------------------------------------------------------------------------
   describe('registrar (UC12)', () => {
     const hoje = hojeNoBlh().toISOString().slice(0, 10);
-    const leite: RegistrarColetaDto = { dataRealizada: hoje, volumeMl: 150, numeroFrasco: '001/10/26', tipoFrasco: 'vidro', statusConformidade: 'conforme' };
+    const leite: RegistrarColetaDto = { dataRealizada: hoje, volumeMl: 150, numeroFrasco: '001/10/26', tipoFrasco: 'vidro_nescafe', statusConformidade: 'conforme' };
     const agendada = (tipo: string) => ({ id: 7, doadoraId: 2, tipo, statusColeta: 'agendada' });
 
     beforeEach(() => prisma.coleta.update.mockResolvedValue(coletaDoBanco({ statusColeta: 'realizada' })));
@@ -313,6 +350,8 @@ describe('ColetasService', () => {
       expect(registro.dataPasteurizacao).toBeUndefined();
       expect(prisma.coleta.update.mock.calls[0][0].data).toEqual({ statusColeta: 'realizada' });
       expect(prisma.notificacao.create.mock.calls[0][0].data.tipo).toBe('agradecimento');
+      // Frasco recolhido: a contagem dos 15 dias recomeça no próximo.
+      expect(prisma.doadora.update.mock.calls[0][0]).toEqual({ where: { id: 2 }, data: { dataInicioFrasco: null } });
     });
 
     it('coleta de leite: 400 sem volume, frasco ou conformidade', async () => {
@@ -335,6 +374,7 @@ describe('ColetasService', () => {
       expect(registro).not.toHaveProperty('volumeMl');
       expect(registro).not.toHaveProperty('resultadoLaboratorio');
       expect(prisma.notificacao.create.mock.calls[0][0].data.tipo).toBe('kit_entregue');
+      expect(prisma.doadora.update).not.toHaveBeenCalled();
     });
 
     it('entrega de kit: 400 se vierem dados de leite', async () => {
@@ -350,11 +390,11 @@ describe('ColetasService', () => {
 
   // ---------------------------------------------------------------------------
   describe('registrarResultado (UC17, depois da coleta)', () => {
-    const registro = (tipo: string, resultadoLaboratorio = 'aguardando') => ({
+    const registro = (tipo: string, resultadoLaboratorio = 'aguardando', statusAptidao = 'apta') => ({
       coletaId: 7,
       dataRealizada: new Date('2026-10-05T15:00:00Z'),
       resultadoLaboratorio,
-      coleta: { tipo, doadoraId: 2 },
+      coleta: { tipo, doadoraId: 2, doadora: { statusAptidao } },
     });
 
     beforeEach(() => prisma.coleta.findUniqueOrThrow.mockResolvedValue(coletaDoBanco({ statusColeta: 'realizada' })));
@@ -376,6 +416,15 @@ describe('ColetasService', () => {
     it('400 se a pasteurização é antes da coleta', async () => {
       prisma.registroColeta.findUnique.mockResolvedValue(registro('coleta_leite'));
       await expect(service.registrarResultado(3, { resultadoLaboratorio: 'aproveitado', dataPasteurizacao: '2026-10-01' })).rejects.toThrow(BadRequestException);
+    });
+
+    it('exames a atualizar: 422 para "aproveitado" enquanto a doadora não está apta; o descarte é permitido', async () => {
+      prisma.registroColeta.findUnique.mockResolvedValue(registro('coleta_leite', 'aguardando', 'pendente'));
+      await expect(service.registrarResultado(3, { resultadoLaboratorio: 'aproveitado', dataPasteurizacao: '2026-10-06' })).rejects.toThrow(/exames atualizados/);
+      expect(prisma.registroColeta.update).not.toHaveBeenCalled();
+
+      await service.registrarResultado(3, { resultadoLaboratorio: 'descartado', dataPasteurizacao: '2026-10-06' });
+      expect(prisma.registroColeta.update.mock.calls[0][0].data).toMatchObject({ resultadoLaboratorio: 'descartado' });
     });
 
     it('422 em entrega de kit (não tem leite para analisar)', async () => {

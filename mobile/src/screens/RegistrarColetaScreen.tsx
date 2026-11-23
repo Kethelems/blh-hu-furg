@@ -9,6 +9,7 @@ import { dataBrParaIso, dataNoFuturo, hojeIso, isoParaDataBr, mascaraData, numer
 import { mensagemDeErro, useAvisoAoSair, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { buscarColeta, registrarColeta } from '../services/coletas';
+import { buscarDoadora } from '../services/doadoras';
 import { CONFORMIDADES, Coleta, FREEZERS, GAVETAS, RegistroColeta, TIPOS_FRASCO } from '../tipos';
 
 type Conformidade = NonNullable<RegistroColeta['statusConformidade']>;
@@ -16,7 +17,14 @@ type Conformidade = NonNullable<RegistroColeta['statusConformidade']>;
 /** UC12: registrar a coleta, como no protótipo. */
 export function RegistrarColetaScreen({ navigation, route }: PropsTela<'RegistrarColeta'>) {
   const { coletaId } = route.params;
-  const { dados: coleta, erro, recarregar } = useCarregar(() => buscarColeta(coletaId));
+  // Na coleta de leite, busca também o dia em que a doadora começou o frasco, para já preencher
+  // a "Data da 1ª ordenha" (decisão da autora em 2026-11-19).
+  const { dados, erro, recarregar } = useCarregar(async () => {
+    const encontrada = await buscarColeta(coletaId);
+    const doadora = encontrada.tipo === 'coleta_leite' ? await buscarDoadora(encontrada.doadora.id) : null;
+    return { coleta: encontrada, inicioFrasco: doadora?.dataInicioFrasco ?? null };
+  });
+  const coleta = dados?.coleta;
 
   // A mesma tela registra coleta de leite e entrega de kit: o título acompanha o tipo da visita.
   useLayoutEffect(() => {
@@ -25,22 +33,21 @@ export function RegistrarColetaScreen({ navigation, route }: PropsTela<'Registra
 
   if (erro && !coleta) return <ErroAoCarregar mensagem={erro} aoTentarDeNovo={recarregar} />;
   if (!coleta) return <Carregando />;
-  return <FormularioRegistro coleta={coleta} aoSalvar={() => navigation.goBack()} />;
+  return <FormularioRegistro coleta={coleta} inicioFrasco={dados?.inicioFrasco ?? null} aoSalvar={() => navigation.goBack()} />;
 }
 
 /**
  * Entrega de kit só tem data e observações (sem dados de leite). Coleta de leite tem volume, frasco,
  * armazenamento e conformidade; o resultado do laboratório é registrado depois (UC17).
  */
-function FormularioRegistro({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: () => void }) {
+function FormularioRegistro({ coleta, inicioFrasco, aoSalvar }: { coleta: Coleta; inicioFrasco: string | null; aoSalvar: () => void }) {
   const ehLeite = coleta.tipo === 'coleta_leite';
   const [v, setV] = useState({
     dataRealizada: isoParaDataBr(hojeIso()),
     volumeMl: '',
     numeroFrasco: '',
     tipoFrasco: null as RegistroColeta['tipoFrasco'],
-    numeroAtendimento: '',
-    dataPrimeiraColeta: '',
+    dataPrimeiraColeta: inicioFrasco ? isoParaDataBr(inicioFrasco) : '',
     freezer: 'freezer1' as RegistroColeta['freezer'], // o BLH tem um freezer só
     gaveta: null as RegistroColeta['gaveta'],
     numeroCaixa: '',
@@ -94,7 +101,6 @@ function FormularioRegistro({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: ()
           volumeMl: numeroBrParaNumero(v.volumeMl),
           numeroFrasco: v.numeroFrasco.trim(),
           tipoFrasco: v.tipoFrasco,
-          numeroAtendimento: textoOuNulo(v.numeroAtendimento),
           dataPrimeiraColeta: v.dataPrimeiraColeta ? dataBrParaIso(v.dataPrimeiraColeta) : null,
           freezer: v.freezer,
           gaveta: v.gaveta,
@@ -128,13 +134,18 @@ function FormularioRegistro({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: ()
             <Campo rotulo="Nº do frasco" value={v.numeroFrasco} onChangeText={(t) => alterar('numeroFrasco', t)} placeholder="001/10/26" dica="Nº/mês/ano, recomeça em 001 a cada mês" erro={erros.numeroFrasco} maxLength={20} obrigatorio />
           </LadoALado>
           <Opcoes rotulo="Tipo de frasco" opcoes={TIPOS_FRASCO} valor={v.tipoFrasco} aoMudar={(t) => alterar('tipoFrasco', t)} erro={erros.tipoFrasco} obrigatorio />
-          <LadoALado>
-            <Campo rotulo="Nº do atendimento" value={v.numeroAtendimento} onChangeText={(t) => alterar('numeroAtendimento', t)} maxLength={30} />
-            <Campo rotulo="Data da 1ª ordenha" value={v.dataPrimeiraColeta} onChangeText={(t) => alterar('dataPrimeiraColeta', mascaraData(t))} placeholder="dd/mm/aaaa" keyboardType="number-pad" erro={erros.dataPrimeiraColeta} />
-          </LadoALado>
+          <Campo
+            rotulo="Data da 1ª ordenha"
+            value={v.dataPrimeiraColeta}
+            onChangeText={(t) => alterar('dataPrimeiraColeta', mascaraData(t))}
+            placeholder="dd/mm/aaaa"
+            keyboardType="number-pad"
+            erro={erros.dataPrimeiraColeta}
+            dica={inicioFrasco ? 'Preenchida com o dia que a doadora informou no app.' : undefined}
+          />
           <Opcoes rotulo="Freezer" opcoes={FREEZERS} valor={v.freezer} aoMudar={(t) => alterar('freezer', t)} />
           <Opcoes rotulo="Gaveta" opcoes={GAVETAS} valor={v.gaveta} aoMudar={(t) => alterar('gaveta', t)} />
-          <Campo rotulo="Nº da caixa (dentro da gaveta)" value={v.numeroCaixa} onChangeText={(t) => alterar('numeroCaixa', t)} maxLength={20} />
+          <Campo rotulo="Nº da caixa" value={v.numeroCaixa} onChangeText={(t) => alterar('numeroCaixa', t)} maxLength={20} />
           <Opcoes<Conformidade> rotulo="Conformidade" opcoes={CONFORMIDADES} valor={v.statusConformidade} aoMudar={(t) => t && alterar('statusConformidade', t)} obrigatorio />
           {v.statusConformidade === 'descartado' && (
             <Campo rotulo="Volume descartado (ml)" value={v.volumeDescartadoMl} onChangeText={(t) => alterar('volumeDescartadoMl', t)} keyboardType="decimal-pad" erro={erros.volumeDescartadoMl} obrigatorio />

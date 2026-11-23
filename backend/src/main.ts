@@ -4,6 +4,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { criarValidationPipe } from './common/pipes/validation.pipe';
+import { cabecalhosDeSeguranca } from './common/seguranca';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -17,6 +18,9 @@ async function bootstrap() {
   // como no desenvolvimento. O acesso é por token, e não por cookie, então isso é uma camada a mais.
   const origens = process.env.CORS_ORIGENS?.split(',').map((o) => o.trim()).filter(Boolean);
   app.enableCors(origens?.length ? { origin: origens } : undefined);
+
+  // Cabeçalhos HTTP de segurança (Helmet) em todas as rotas: ver common/seguranca.ts.
+  app.use(cabecalhosDeSeguranca());
 
   app.useGlobalPipes(criarValidationPipe());
 

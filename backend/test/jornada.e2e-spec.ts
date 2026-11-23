@@ -197,7 +197,7 @@ describe('Jornada completa da doadora (e2e, banco de teste)', () => {
     const agendada = esperar(await pedir('PATCH', `/coletas/${coletaLeiteId}/agendar`, { token: tokenEquipe, corpo: { dataAgendada: PROXIMA_SEGUNDA, periodo: 'tarde', recado: 'Até segunda!' } }), 200);
     expect(agendada.data.observacoes).toBe('Prefiro que liguem antes.');
 
-    const registro = { dataRealizada: HOJE, volumeMl: 150, numeroFrasco: 'F-01', tipoFrasco: 'vidro', statusConformidade: 'conforme', freezer: 'freezer1', gaveta: 'gaveta1' };
+    const registro = { dataRealizada: HOJE, volumeMl: 150, numeroFrasco: 'F-01', tipoFrasco: 'vidro_nescafe', statusConformidade: 'conforme', freezer: 'freezer1', gaveta: 'gaveta1' };
     const realizada = esperar(await pedir('POST', `/coletas/${coletaLeiteId}/registrar`, { token: tokenEquipe, corpo: registro }), 201);
     expect(realizada.data.statusColeta).toBe('realizada');
     registroId = realizada.data.registro.id;

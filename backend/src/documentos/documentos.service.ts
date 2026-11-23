@@ -108,6 +108,8 @@ export class DocumentosService {
     }
 
     const dados: Prisma.DoadoraUpdateInput = { statusAptidao: dto.statusAptidao };
+    // Aptidão definida: a liberação com exames a atualizar deixa de valer (decisão de 2026-11-19).
+    if (dto.statusAptidao !== 'pendente') dados.coletaComExamesAAtualizar = false;
     let primeiraAprovacao = false;
 
     if (dto.statusAptidao === 'apta') {

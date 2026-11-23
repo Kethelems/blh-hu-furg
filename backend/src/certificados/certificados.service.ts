@@ -13,7 +13,12 @@ import { PrismaService } from '../prisma/prisma.service';
 export class CertificadosService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async dados(doadoraId: number) {
+  /**
+   * A doadora também pode buscar o próprio certificado, para baixá-lo quando pede para sair
+   * (decisão da autora em 2026-11-19). Outra doadora recebe 403.
+   */
+  async dados(doadoraId: number, usuario: UsuarioAutenticado) {
+    garantirAcessoProprio(doadoraId, usuario);
     const doadora = await this.prisma.doadora.findUnique({
       where: { id: doadoraId },
       select: { matricula: true, usuario: { select: { nome: true } } },

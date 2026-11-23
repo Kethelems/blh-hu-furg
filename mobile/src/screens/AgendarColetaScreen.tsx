@@ -1,4 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { Contador, EscolherDia } from '../componentes/Coletas';
@@ -10,22 +12,72 @@ import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { agendarColeta, buscarColeta, criarVisita } from '../services/coletas';
 import { buscarDoadora } from '../services/doadoras';
+import { cores } from '../theme';
 import { Coleta, LOCAIS_COLETA, LocalColeta, MAXIMO_FRASCOS, PERIODOS, POSTOS, Periodo, Posto, TIPOS_COLETA, TipoColeta } from '../tipos';
+import { fontes } from '../tipografia';
 
 
-/** Dia, período e recado para a doadora, comuns às duas telas. */
+/**
+ * Dia, período e recado para a doadora, comuns às duas telas. "Fora da rota" (decisão da autora em
+ * 2026-11-20): em feriado ou ponto facultativo, a equipe agenda em outro dia, com motivo obrigatório.
+ */
 function useDataEPeriodo(periodoInicial: Periodo | null) {
   const [dia, setDia] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<Periodo | null>(periodoInicial);
   const [recado, setRecado] = useState('');
-  const [erros, setErros] = useState<{ dia?: string; periodo?: string }>({});
+  const [foraDaRota, setForaDaRota] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [erros, setErros] = useState<{ dia?: string; periodo?: string; motivo?: string }>({});
 
   function validar(): boolean {
-    const encontrados = { dia: dia ? undefined : 'Escolha o dia.', periodo: periodo ? undefined : 'Escolha o período.' };
+    const encontrados = {
+      dia: dia ? undefined : 'Escolha o dia.',
+      periodo: periodo ? undefined : 'Escolha o período.',
+      motivo: foraDaRota && !motivo.trim() ? 'Informe o motivo (ex.: feriado de Natal).' : undefined,
+    };
     setErros(encontrados);
-    return !encontrados.dia && !encontrados.periodo;
+    return !encontrados.dia && !encontrados.periodo && !encontrados.motivo;
   }
-  return { dia, setDia, periodo, setPeriodo, recado, setRecado, erros, setErros, validar };
+  /** Motivo enviado à API: só quando "fora da rota" está marcado. */
+  const motivoParaApi = foraDaRota ? textoOuNulo(motivo) : null;
+  return { dia, setDia, periodo, setPeriodo, recado, setRecado, foraDaRota, setForaDaRota, motivo, setMotivo, motivoParaApi, erros, setErros, validar };
+}
+
+type Campos = ReturnType<typeof useDataEPeriodo>;
+
+/** Opção "Agendar fora da rota" e o motivo. Ao trocar, o dia escolhido deixa de valer. */
+function ForaDaRota({ campos, periodoDaRota }: { campos: Campos; periodoDaRota: Periodo | null }) {
+  function alternar() {
+    const marcar = !campos.foraDaRota;
+    campos.setForaDaRota(marcar);
+    campos.setDia(null);
+    // Voltando para a rota, o período volta a ser o dela.
+    if (!marcar && periodoDaRota) campos.setPeriodo(periodoDaRota);
+    campos.setErros((e) => ({ ...e, dia: undefined, motivo: undefined }));
+  }
+  return (
+    <>
+      <Pressable onPress={alternar} accessibilityRole="checkbox" accessibilityState={{ checked: campos.foraDaRota }} style={estilos.opcao}>
+        <Ionicons name={campos.foraDaRota ? 'checkbox' : 'square-outline'} size={24} color={cores.rosaForte} />
+        <Text style={estilos.opcaoTexto}>Agendar fora da rota (feriado, ponto facultativo...)</Text>
+      </Pressable>
+      {campos.foraDaRota && (
+        <Campo
+          rotulo="Motivo"
+          obrigatorio
+          value={campos.motivo}
+          onChangeText={(t) => {
+            campos.setMotivo(t);
+            campos.setErros((e) => ({ ...e, motivo: undefined }));
+          }}
+          erro={campos.erros.motivo}
+          placeholder="Ex.: feriado de Natal"
+          dica="Libera qualquer dia e período. O motivo vai no aviso que a doadora recebe."
+          maxLength={200}
+        />
+      )}
+    </>
+  );
 }
 
 /** UC10: agendar ou remarcar. Só oferece os dias e o período da rota da coleta (RN01). */
@@ -49,14 +101,16 @@ function FormularioAgendar({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: () 
   const campos = useDataEPeriodo(coleta.rota.periodo);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const periodos = coleta.rota.periodo ? PERIODOS.filter((p) => p.valor === coleta.rota.periodo) : PERIODOS;
+  // Fora da rota: qualquer dia e período.
+  const periodos = coleta.rota.periodo && !campos.foraDaRota ? PERIODOS.filter((p) => p.valor === coleta.rota.periodo) : PERIODOS;
+  const dias = campos.foraDaRota ? null : coleta.rota.dias;
 
   async function salvar() {
     if (salvando || !campos.validar()) return;
     setErro(null);
     setSalvando(true);
     try {
-      await agendarColeta(coleta.id, { dataAgendada: campos.dia!, periodo: campos.periodo!, recado: textoOuNulo(campos.recado) });
+      await agendarColeta(coleta.id, { dataAgendada: campos.dia!, periodo: campos.periodo!, recado: textoOuNulo(campos.recado), motivoForaDaRota: campos.motivoParaApi });
       aoSalvar();
     } catch (e) {
       setErro(mensagemDeErro(e));
@@ -67,7 +121,8 @@ function FormularioAgendar({ coleta, aoSalvar }: { coleta: Coleta; aoSalvar: () 
   return (
     <Tela rodape={<Botao titulo={coleta.statusColeta === 'agendada' ? 'Remarcar' : 'Confirmar agendamento'} aoPressionar={salvar} carregando={salvando} />} avisoRodape={erro && <Mensagem texto={erro} />}>
       <Mensagem tipo="info" texto={`${coleta.doadora.nome}: ${coleta.rota.descricao}.`} />
-      <EscolherDia dias={coleta.rota.dias} periodo={campos.periodo} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
+      {coleta.rota.dias && <ForaDaRota campos={campos} periodoDaRota={coleta.rota.periodo} />}
+      <EscolherDia dias={dias} periodo={campos.periodo} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
       <Opcoes<Periodo> rotulo="Período" opcoes={periodos} valor={campos.periodo} aoMudar={(p) => campos.setPeriodo(p)} erro={campos.erros.periodo} obrigatorio />
       {/* O que a doadora escreveu ao informar o leite: continua guardado, a equipe só lê. */}
       {coleta.observacoes && <Mensagem tipo="info" texto={`Observação da doadora: ${coleta.observacoes}`} />}
@@ -91,7 +146,7 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
 
   // Regra da rota do local escolhido (RN01), vinda do backend: só oferece os dias e o período dela.
   const regra = !doadora ? null : local === 'domiciliar' ? doadora.rotasDeColeta.domiciliar : posto ? doadora.rotasDeColeta.postos[posto] : null;
-  const periodos = regra?.periodo ? PERIODOS.filter((p) => p.valor === regra.periodo) : PERIODOS;
+  const periodos = regra?.periodo && !campos.foraDaRota ? PERIODOS.filter((p) => p.valor === regra.periodo) : PERIODOS;
   useEffect(() => {
     // Trocou o local ou o posto: o dia escolhido pode não valer mais.
     campos.setDia(null);
@@ -120,6 +175,7 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
         dataAgendada: campos.dia!,
         periodo: campos.periodo!,
         recado: textoOuNulo(campos.recado),
+        motivoForaDaRota: campos.motivoParaApi,
       });
       navigation.goBack();
     } catch (e) {
@@ -159,13 +215,19 @@ export function NovaVisitaScreen({ navigation, route }: PropsTela<'NovaVisita'>)
               : 'Escolha o posto para ver os dias de entrega.'
         }
       />
-      <EscolherDia dias={regra?.dias ?? null} periodo={campos.periodo} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
+      {regra?.dias && <ForaDaRota campos={campos} periodoDaRota={regra.periodo} />}
+      <EscolherDia dias={campos.foraDaRota ? null : (regra?.dias ?? null)} periodo={campos.periodo} valor={campos.dia} aoMudar={(d) => { campos.setDia(d); campos.setErros((e) => ({ ...e, dia: undefined })); }} erro={campos.erros.dia} />
       <Opcoes<Periodo> rotulo="Período" opcoes={periodos} valor={campos.periodo} aoMudar={(p) => campos.setPeriodo(p)} erro={campos.erros.periodo} obrigatorio />
       <CampoRecado valor={campos.recado} aoMudar={campos.setRecado} exemplo="Ex.: vamos ligar antes de chegar" />
       {tipo === 'entrega_kit' && <Mensagem tipo="info" texto="Ao registrar a entrega do kit, a doadora passa a poder informar disponibilidade de leite pelo aplicativo." />}
     </Tela>
   );
 }
+
+const estilos = StyleSheet.create({
+  opcao: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginBottom: 6 },
+  opcaoTexto: { flex: 1, fontFamily: fontes.medio, fontSize: 15, color: cores.tinta },
+});
 
 /** Recado para a doadora: vai junto na notificação de agendamento que ela recebe no app. */
 function CampoRecado({ valor, aoMudar, exemplo }: { valor: string; aoMudar: (texto: string) => void; exemplo: string }) {

@@ -17,7 +17,7 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 ## Conta administrativa (equipe)
 
 - RN — Conta de equipe é única e compartilhada entre a equipe do BLH (decisão explícita após feedback da equipe). Não há coluna `ativo` em `profissional_blh`: quando necessário, uma nova linha é inserida para uma conta administrativa adicional, em vez de desativar uma existente.
-- RN — Emissão de certificado é operação exclusiva da equipe — não existe fluxo de solicitação pela doadora.
+- RN — Emissão de certificado é feita pela equipe; a doadora não pede certificado pelo app. Exceção (decisão da autora em 2026-11-19, pedido da equipe do BLH): quando a doadora sai, ela recebe o certificado — no "Não quero mais ser doadora" (Meu cadastro) o app busca o certificado **antes** de arquivar e abre o PDF para ela salvar (sem a assinatura à mão); quando a equipe inativa o cadastro, o certificado já abre para imprimir e assinar. Quem nunca teve coleta de leite registrada não tem certificado. A rota `GET /doadoras/:id/certificado` aceita a própria doadora (403 para outra).
 
 ## Documentos e aptidão
 
@@ -90,3 +90,20 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 ## LGPD
 
 - RN — A base legal para tratamento de dados é "tutela da saúde" (art. 11, II, f da LGPD), não consentimento — não implementar checkbox de consentimento; usar aviso de privacidade em linguagem simples.
+
+## Pedidos da equipe do BLH na apresentação (decisões da autora em 2026-11-19)
+
+- RN — **Coleta com exames a atualizar**: mães recém-cadastradas que só começam a doar quando o bebê já está maior podem estar com os exames da gestação vencidos. A equipe pode **liberar** kit e coleta para uma doadora **ativa e pendente** (botão "Liberar coleta com exames a atualizar", campo `coleta_com_exames_a_atualizar`). As demais pendentes continuam bloqueadas, porque ainda não foram analisadas. Não apta nunca é liberada. A liberação não muda a aptidão nem preenche a matrícula (regra 3). Ela desliga sozinha quando a equipe define a aptidão (apta ou não apta) e na reativação.
+  - O leite coletado nessa situação fica guardado: o laboratório **não pode marcar "aproveitado"** (422) enquanto a doadora não estiver apta. O descarte continua sendo registrado manualmente pela equipe (não é automático quando ela fica não apta). A coleta em aberto mostra o aviso `exames_a_atualizar`.
+- RN — **Validade de 15 dias do leite**: depois de receber o kit, a doadora informa no app o dia em que começou a guardar o leite (`data_inicio_frasco`, não pode ser antes da entrega do kit nem no futuro). A tela inicial mostra até quando o leite vale (início + 15 dias) e quantos dias faltam. A rotina diária manda a notificação automática `validade_leite` **3 dias antes** (no 12º dia), uma por frasco. Quando a equipe registra a coleta de leite, a data volta a null (próximo frasco) e a "Data da 1ª ordenha" do registro já vem preenchida com ela.
+- RN — Registro da coleta: o campo "Nº do atendimento" foi retirado (coluna `numero_atendimento` removida) e o rótulo da caixa passou a ser só "Nº da caixa".
+- Trabalho futuro (não implementar agora): perfil de médico que só consulta se os exames da doadora estão aptos ou não.
+
+## Agendamento fora da rota (decisão da autora em 2026-11-20)
+
+- RN — Exceção à RN01: em feriado, ponto facultativo ou outro impedimento, a **equipe** pode agendar ou remarcar uma visita fora do dia e do período da rota, marcando "Agendar fora da rota" e informando o **motivo** (obrigatório, até 200 caracteres). O motivo fica gravado na coleta (`motivo_fora_da_rota`) e vai na notificação de agendamento da doadora ("Fora do dia de costume da rota: ..."). Sem motivo, fora da rota continua sendo **422**. As outras regras continuam valendo com o motivo (sem data no passado, sem período de hoje já encerrado). Se o dia escolhido já está na rota, o motivo é ignorado. Pedir outra data ou remarcar dentro da rota limpa o motivo. A doadora não agenda, então não usa a exceção.
+- RN — Doadora **não apta** (decisão da autora em 2026-11-20): a tela inicial dela mostra um texto neutro ("Aguardando contato da equipe"), sem pedir que reenvie documentos, porque "não apta" pode ser algo a corrigir ou um impedimento definitivo (por exemplo, exame reagente). Quem explica o motivo é a equipe do BLH, pessoalmente ou por telefone; o app não modela o impedimento definitivo.
+- RN — Pendência que dá para corrigir (foto ilegível, data errada, exame vencido) não é "não apta": a equipe mantém "Em análise" (pendente) e manda a mensagem opcional pedindo o reenvio; a doadora continua vendo "Em análise" e reenvia os documentos. "Não apta" fica para impedimento, com mensagem obrigatória. O selo de situação mostra "Não apta" (antes "Pendências nos exames", que sugeria algo a corrigir).
+- RN — Tipos de frasco (decisão da autora em 2026-11-20, pedido da equipe do BLH): **Vidro Nescafé**, **Pote Maionese** e **Saco** (`vidro_nescafe`, `pote_maionese`, `saco`); "plástico" e "vidro" deixaram de existir (registros antigos convertidos: vidro → vidro_nescafe, plástico → saco).
+- RN — "Pediu outra data" (decisão da autora em 2026-11-20): quando a doadora toca em "Não posso nesse dia", a coleta guarda o momento (`pediu_outra_data_em`) e a equipe vê o selo amarelo "Pediu outra data" na agenda e no detalhe da visita, até reagendar. A doadora não vê o selo.
+
