@@ -4,7 +4,7 @@ import * as bcrypt from 'bcrypt';
 import { MENSAGEM_CADASTRO_INATIVO } from '../common/guards/jwt-auth.guard';
 import { DoadorasService } from '../doadoras/doadoras.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthService, MENSAGEM_CONTA_SEM_GOOGLE, MENSAGEM_CREDENCIAIS_INVALIDAS, MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE } from './auth.service';
+import { AuthService, MENSAGEM_CONTA_DO_GOOGLE, MENSAGEM_CONTA_SEM_GOOGLE, MENSAGEM_CREDENCIAIS_INVALIDAS, MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE } from './auth.service';
 import { CadastroDto } from './dto/cadastro.dto';
 import { GoogleService, MENSAGEM_GOOGLE_INVALIDO } from './google.service';
 
@@ -241,7 +241,7 @@ describe('AuthService', () => {
       id: 1,
       dataNascimento: new Date('1995-04-20T00:00:00Z'),
       statusCadastro: 'ativo',
-      usuario: { senhaHash: null },
+      usuario: { senhaHash: null, googleSub: null },
       ...extra,
     });
 
@@ -272,6 +272,13 @@ describe('AuthService', () => {
       prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe({ usuario: { senhaHash: 'hash-existente' } }));
 
       await expect(service.primeiroAcesso(dados)).rejects.toThrow(ConflictException);
+      expect(prisma.usuario.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('409 para conta criada pelo Google: CPF e nascimento não bastam para criar senha nela', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe({ usuario: { senhaHash: null, googleSub: 'google-123' } }));
+
+      await expect(service.primeiroAcesso(dados)).rejects.toThrow(new ConflictException(MENSAGEM_CONTA_DO_GOOGLE));
       expect(prisma.usuario.updateMany).not.toHaveBeenCalled();
     });
 

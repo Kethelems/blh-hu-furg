@@ -64,12 +64,14 @@ export class NotificacoesService {
 
   /**
    * RF18/UC13: aviso da equipe para um grupo. Vira uma notificação "manual" para cada doadora,
-   * com enviada_por preenchido. Só doadoras ativas e aptas: as demais não têm coleta a combinar.
+   * com enviada_por preenchido. "aptas": todas as ativas e aptas. "coleta_no_dia": quem tem
+   * coleta agendada no dia, inclusive a doadora liberada com exames a atualizar (o agendamento
+   * já passou pela regra de quem pode ter visita).
    */
   async enviarAviso(dto: EnviarAvisoDto, equipe: UsuarioAutenticado) {
     const where: Prisma.DoadoraWhereInput = {
       statusCadastro: 'ativo',
-      statusAptidao: 'apta',
+      statusAptidao: dto.grupo === 'aptas' ? 'apta' : undefined,
       bairro: dto.bairro ? { contains: dto.bairro, mode: 'insensitive' } : undefined,
       coletas: dto.grupo === 'coleta_no_dia' ? { some: { statusColeta: 'agendada', dataAgendada: dataParaBanco(dto.data!) } } : undefined,
     };

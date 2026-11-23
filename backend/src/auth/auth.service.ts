@@ -23,6 +23,7 @@ export const MENSAGEM_CREDENCIAIS_INVALIDAS = 'E-mail/CPF ou senha incorretos.';
 // No primeiro acesso, a mesma mensagem para CPF inexistente e para nascimento errado.
 export const MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE =
   'CPF ou data de nascimento não conferem com um cadastro do BLH. Confira os dados ou fale com a equipe.';
+export const MENSAGEM_CONTA_DO_GOOGLE = 'Este cadastro foi criado com a conta Google. Entre tocando em "Entrar com Google".';
 
 // Cadastro existe com o e-mail do Google, mas não foi criado pelo Google (ex.: feito pela equipe).
 export const MENSAGEM_CONTA_SEM_GOOGLE =
@@ -111,7 +112,7 @@ export class AuthService {
   async primeiroAcesso(dto: PrimeiroAcessoDto): Promise<SessaoDto> {
     const doadora = await this.prisma.doadora.findUnique({
       where: { cpf: dto.cpf },
-      select: { id: true, dataNascimento: true, statusCadastro: true, usuario: { select: { senhaHash: true } } },
+      select: { id: true, dataNascimento: true, statusCadastro: true, usuario: { select: { senhaHash: true, googleSub: true } } },
     });
 
     const nascimentoConfere = doadora?.dataNascimento.toISOString().slice(0, 10) === dto.dataNascimento;
@@ -120,6 +121,11 @@ export class AuthService {
     }
     if (doadora.usuario.senhaHash) {
       throw new ConflictException('Este cadastro já tem senha. Entre com seu e-mail ou CPF e sua senha.');
+    }
+    // Conta criada pelo Google também não tem senha, mas não é "primeiro acesso": senão, quem
+    // soubesse o CPF e a data de nascimento criaria uma senha e entraria na conta dela.
+    if (doadora.usuario.googleSub) {
+      throw new ConflictException(MENSAGEM_CONTA_DO_GOOGLE);
     }
     if (doadora.statusCadastro === 'arquivado') {
       throw new CadastroInativoException();

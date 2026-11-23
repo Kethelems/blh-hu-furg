@@ -103,7 +103,7 @@ describe('NotificacoesService', () => {
       expect(prisma.doadora.findMany.mock.calls[0][0].where).toMatchObject({ statusCadastro: 'ativo', statusAptidao: 'apta' });
     });
 
-    it('coleta_no_dia com bairro: filtra pela coleta agendada na data e pelo bairro', async () => {
+    it('coleta_no_dia com bairro: filtra pela coleta agendada na data e pelo bairro, sem exigir aptidão', async () => {
       prisma.doadora.findMany.mockResolvedValue([{ id: 2 }]);
       prisma.notificacao.createMany.mockResolvedValue({ count: 1 });
 
@@ -113,6 +113,9 @@ describe('NotificacoesService', () => {
         bairro: { contains: 'Quinta', mode: 'insensitive' },
         coletas: { some: { statusColeta: 'agendada', dataAgendada: new Date('2026-10-16T00:00:00Z') } },
       });
+      // Quem tem visita agendada já passou pela regra de quem pode ter visita (inclui a liberada
+      // com exames a atualizar); exigir "apta" aqui deixaria essa doadora sem o aviso.
+      expect(prisma.doadora.findMany.mock.calls[0][0].where.statusAptidao).toBeUndefined();
     });
 
     it('422 quando ninguém está no grupo, sem criar nada', async () => {

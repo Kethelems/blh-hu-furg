@@ -39,5 +39,8 @@ services:
         value: "-52.1027608"
       - key: GEOCODIFICACAO_URL
         value: https://nominatim.openstreetmap.org/search
+      # Só o site da equipe pode chamar a API pelo navegador (o app do celular não manda origem).
+      - key: CORS_ORIGENS
+        value: https://app-blh-equipe.onrender.com
       - key: GEOCODIFICACAO_USER_AGENT
         value: App-BLH-HU-FURG/0.1
