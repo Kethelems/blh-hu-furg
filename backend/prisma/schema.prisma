@@ -311,6 +311,7 @@ model Lactente {
 
   doadora Doadora @relation(fields: [doadoraId], references: [id])
 
+  @@index([doadoraId])
   @@map("lactente")
 }
 
@@ -325,6 +326,7 @@ model DocumentoExame {
 
   doadora Doadora @relation(fields: [doadoraId], references: [id])
 
+  @@index([doadoraId])
   @@map("documento_exame")
 }
 
@@ -358,6 +360,10 @@ model Coleta {
   doadora        Doadora         @relation(fields: [doadoraId], references: [id])
   registroColeta RegistroColeta?
 
+  // Índices das buscas mais usadas (RNF10): o Prisma só cria índice para campos únicos.
+  @@index([doadoraId])
+  // Agenda da equipe: filtra por situação e ordena por data.
+  @@index([statusColeta, dataAgendada])
   @@map("coleta")
 }
 
@@ -417,6 +423,7 @@ model CaixaTermica {
 
   relatorioRota RelatorioRota @relation(fields: [relatorioRotaId], references: [id])
 
+  @@index([relatorioRotaId])
   @@map("caixa_termica")
 }
 
@@ -457,6 +464,7 @@ model Notificacao {
   doadora         Doadora          @relation(fields: [doadoraId], references: [id])
   profissionalBlh ProfissionalBlh? @relation(fields: [enviadaPor], references: [id])
 
+  @@index([doadoraId])
   @@map("notificacao")
 }
 
@@ -472,5 +480,6 @@ model Mensagem {
   doadora         Doadora         @relation(fields: [doadoraId], references: [id])
   profissionalBlh ProfissionalBlh @relation(fields: [profissionalBlhId], references: [id])
 
+  @@index([doadoraId])
   @@map("mensagem")
 }
