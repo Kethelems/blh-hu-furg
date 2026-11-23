@@ -15,6 +15,7 @@ import {
   ValidationArguments,
   registerDecorator,
 } from 'class-validator';
+import { CIDADES_ATENDIDAS } from '../../coletas/rotas';
 import { IsCpf, somenteDigitos } from '../../common/validators/cpf.validator';
 import { IsDataPassada } from '../../common/validators/data.validator';
 import { cepFormatado, digitosOpcionais, textoOpcional } from '../../common/validators/transformacoes';
@@ -149,11 +150,11 @@ export class DadosCadastraisDto {
   @MaxLength(100, { message: 'O bairro deve ter no máximo 100 caracteres.' })
   bairro?: string | null;
 
-  @ApiPropertyOptional({ example: 'Rio Grande/RS' })
+  @ApiPropertyOptional({ example: 'Rio Grande/RS', enum: CIDADES_ATENDIDAS })
   @IsOptional()
   @Transform(textoOpcional)
-  @IsString({ message: 'Cidade inválida.' })
-  @MaxLength(100, { message: 'A cidade deve ter no máximo 100 caracteres.' })
+  // Só as cidades atendidas: a coleta em casa e os postos dependem da cidade.
+  @IsIn(CIDADES_ATENDIDAS, { message: 'O BLH atende doadoras de Rio Grande, Pelotas e São José do Norte. Escolha uma dessas cidades.' })
   cidade?: string | null;
 
   @ApiPropertyOptional({ example: 'Perto do mercado X' })

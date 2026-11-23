@@ -35,6 +35,11 @@ export const CHAVES_POSTOS = Object.keys(POSTOS) as Posto[];
 
 // Coleta em casa só em Rio Grande; Pelotas e São José do Norte entregam num posto.
 export const CIDADE_COLETA_DOMICILIAR = 'Rio Grande/RS';
+/**
+ * Cidades atendidas pelo BLH (decisão da autora em 2026-11-23): Rio Grande (coleta em casa),
+ * Pelotas (postos de coleta) e São José do Norte (hidroviária de Rio Grande). A mesma lista do app.
+ */
+export const CIDADES_ATENDIDAS = [CIDADE_COLETA_DOMICILIAR, 'Pelotas/RS', 'São José do Norte/RS'] as const;
 
 export interface RegraRota {
   /** Dias da semana permitidos; null = qualquer dia. */

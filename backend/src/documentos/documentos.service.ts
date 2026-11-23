@@ -7,7 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma, StatusAnalise, TipoDocumento } from '@prisma/client';
-import { hojeNoBlh } from '../common/datas';
+import { hojeNoBlh, somarDias } from '../common/datas';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { garantirAcessoProprio, garantirDoadoraExiste } from '../common/permissoes';
 import { doadoraParaApi, selecaoDoadora } from '../doadoras/doadora.mapper';
@@ -97,8 +97,15 @@ export class DocumentosService {
    * nunca notificação automática. Tudo numa transação.
    */
   async definirAptidao(doadoraId: number, dto: DefinirAptidaoDto, equipe: UsuarioAutenticado) {
-    const doadora = await this.prisma.doadora.findUnique({ where: { id: doadoraId }, select: { id: true, matricula: true } });
+    const doadora = await this.prisma.doadora.findUnique({
+      where: { id: doadoraId },
+      select: { id: true, matricula: true, statusCadastro: true, statusAptidao: true, dataValidadeExames: true },
+    });
     if (!doadora) throw new NotFoundException('Doadora não encontrada.');
+    // Decisão da autora em 2026-11-23: cadastro arquivado não recebe aptidão; reativa antes.
+    if (doadora.statusCadastro === 'arquivado') {
+      throw new UnprocessableEntityException('O cadastro desta doadora está arquivado. Reative o cadastro antes de definir a aptidão.');
+    }
 
     if (dto.statusAptidao !== 'apta' && dto.matricula) {
       throw new BadRequestException('A matrícula só é informada na aprovação (apta).');
@@ -112,8 +119,10 @@ export class DocumentosService {
     if (dto.statusAptidao !== 'pendente') dados.coletaComExamesAAtualizar = false;
     let primeiraAprovacao = false;
 
-    if (dto.statusAptidao === 'apta') {
+    if (dto.statusAptidao === 'apta' && (await this.renovaValidade(doadora))) {
       dados.dataValidadeExames = daquiAMeses(MESES_VALIDADE_EXAMES);
+    }
+    if (dto.statusAptidao === 'apta') {
 
       if (doadora.matricula === null) {
         if (!dto.matricula) {
@@ -149,6 +158,24 @@ export class DocumentosService {
   }
 
   // ---------------------------------------------------------------------------
+
+  /**
+   * Salvar "apta" renova os 6 meses dos exames (RF30) quando a doadora ainda não estava apta ou
+   * quando enviou documento depois da última validação. Confirmar "apta" de novo, sem exame novo,
+   * mantém a data (decisão da autora em 2026-11-23): senão a validade cresceria sem exame algum.
+   */
+  private async renovaValidade(doadora: { id: number; statusAptidao: string; dataValidadeExames: Date | null }): Promise<boolean> {
+    if (doadora.statusAptidao !== 'apta' || !doadora.dataValidadeExames) return true;
+    // Dia da última validação = validade - 6 meses. Conta só documento de um dia POSTERIOR: os
+    // documentos que levaram à validação costumam ser enviados no mesmo dia da aprovação.
+    const ultimaValidacao = daquiAMeses(-MESES_VALIDADE_EXAMES, doadora.dataValidadeExames);
+    const diaSeguinteNoBlh = new Date(somarDias(ultimaValidacao, 1).getTime() + 3 * 60 * 60 * 1000);
+    const documentoNovo = await this.prisma.documentoExame.findFirst({
+      where: { doadoraId: doadora.id, dataEnvio: { gte: diaSeguinteNoBlh } },
+      select: { id: true },
+    });
+    return documentoNovo !== null;
+  }
 
   private async garantirMatriculaLivre(matricula: string): Promise<void> {
     const emUso = await this.prisma.doadora.findUnique({ where: { matricula }, select: { id: true } });

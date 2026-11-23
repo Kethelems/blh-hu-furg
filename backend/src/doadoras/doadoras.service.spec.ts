@@ -288,7 +288,10 @@ describe('DoadorasService', () => {
 
       const doadora = await service.informarInicioFrasco(2, { data: '2026-11-12' }, MARIA);
 
-      expect(prisma.doadora.update.mock.calls[0][0].data).toEqual({ dataInicioFrasco: new Date('2026-11-12T00:00:00Z') });
+      const { data } = prisma.doadora.update.mock.calls[0][0];
+      expect(data.dataInicioFrasco).toEqual(new Date('2026-11-12T00:00:00Z'));
+      // Guarda quando a data foi informada: corrigir a data faz o aviso dos 15 dias valer de novo.
+      expect(data.inicioFrascoInformadoEm).toEqual(expect.any(Date));
       expect(doadora.dataInicioFrasco).toBe('2026-11-12');
     });
 

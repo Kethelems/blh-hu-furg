@@ -5,6 +5,7 @@ import { Freezer, Gaveta, LocalColeta, Periodo, ResultadoLab, StatusColeta, Stat
 import { Transform, Type } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { IsDataPassada, IsDataValida } from '../../common/validators/data.validator';
+import { MAIOR_INTEIRO_DO_BANCO } from '../../common/limites';
 import { textoOpcional } from '../../common/validators/transformacoes';
 import { CHAVES_POSTOS, Posto } from '../rotas';
 
@@ -246,5 +247,6 @@ export class ListarColetasDto extends PaginacaoDto {
   @Type(() => Number)
   @IsInt({ message: 'Doadora inválida.' })
   @Min(1, { message: 'Doadora inválida.' })
+  @Max(MAIOR_INTEIRO_DO_BANCO, { message: 'Doadora inválida.' })
   doadoraId?: number;
 }

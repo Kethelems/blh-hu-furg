@@ -50,4 +50,15 @@ describe('ValidadeLeiteService', () => {
     expect(prisma.notificacao.findFirst.mock.calls[0][0].where).toEqual({ doadoraId: 2, tipo: 'validade_leite', dataEnvio: { gte: dia('2026-11-07') } });
     expect(prisma.notificacao.create).not.toHaveBeenCalled();
   });
+
+  it('data corrigida depois de um aviso: o aviso antigo não vale para a data nova (decisão de 2026-11-23)', async () => {
+    // Informou 01/11 por engano (aviso saiu em 13/11) e corrigiu para 07/11 no dia 14/11.
+    const corrigidaEm = new Date('2026-11-14T13:00:00Z');
+    prisma.doadora.findMany.mockResolvedValue([{ id: 2, dataInicioFrasco: dia('2026-11-07'), inicioFrascoInformadoEm: corrigidaEm }]);
+
+    expect(await service.verificar(AGORA)).toBe(1);
+    // Procura aviso só a partir da correção, então o de 13/11 não conta e o aviso sai de novo.
+    expect(prisma.notificacao.findFirst.mock.calls[0][0].where.dataEnvio).toEqual({ gte: corrigidaEm });
+    expect(prisma.notificacao.create.mock.calls[0][0].data.mensagem).toMatch(/desde 07\/11 vale até 22\/11/);
+  });
 });

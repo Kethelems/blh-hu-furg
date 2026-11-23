@@ -18,7 +18,7 @@ const arquivo = (buffer: Buffer, size = buffer.length) => ({ buffer, size, origi
 function criarPrismaFalso() {
   return {
     doadora: { findUnique: jest.fn(), update: jest.fn() },
-    documentoExame: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    documentoExame: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     mensagem: { create: jest.fn((args) => ({ operacao: 'mensagem', ...args })) },
     notificacao: { create: jest.fn((args) => ({ operacao: 'notificacao', ...args })) },
     $transaction: jest.fn(async (operacoes: unknown[]) => operacoes),
@@ -148,6 +148,34 @@ describe('DocumentosService', () => {
       expect(prisma.notificacao.create.mock.calls[0][0].data).not.toHaveProperty('enviadaPor'); // automática
       expect(prisma.mensagem.create).not.toHaveBeenCalled();
       expect(operacoesGravadas()).toHaveLength(2); // tudo na mesma transação
+    });
+
+    // Decisões da autora em 2026-11-23 (auditoria).
+    it('422 para cadastro arquivado: reativa antes de definir a aptidão, sem gravar nada', async () => {
+      prisma.doadora.findUnique.mockResolvedValueOnce({ id: 2, matricula: '0142', statusCadastro: 'arquivado', statusAptidao: 'pendente' });
+      await expect(service.definirAptidao(2, { statusAptidao: 'apta' }, EQUIPE)).rejects.toThrow(/arquivado/);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('confirmar "apta" de novo SEM documento novo mantém a validade (não ganha 6 meses sem exame)', async () => {
+      const validade = new Date('2027-03-10T00:00:00Z'); // última validação em 10/09/2026
+      prisma.doadora.findUnique.mockResolvedValueOnce({ id: 2, matricula: '0142', statusCadastro: 'ativo', statusAptidao: 'apta', dataValidadeExames: validade });
+      prisma.documentoExame.findFirst.mockResolvedValue(null);
+
+      await service.definirAptidao(2, { statusAptidao: 'apta' }, EQUIPE);
+
+      expect(prisma.doadora.update.mock.calls[0][0].data).not.toHaveProperty('dataValidadeExames');
+      // Só conta documento de um dia POSTERIOR à validação (início de 11/09 em Rio Grande = 03h UTC).
+      expect(prisma.documentoExame.findFirst.mock.calls[0][0].where).toEqual({ doadoraId: 2, dataEnvio: { gte: new Date('2026-09-11T03:00:00Z') } });
+    });
+
+    it('confirmar "apta" de novo COM documento enviado depois da validação renova os 6 meses', async () => {
+      prisma.doadora.findUnique.mockResolvedValueOnce({ id: 2, matricula: '0142', statusCadastro: 'ativo', statusAptidao: 'apta', dataValidadeExames: new Date('2027-03-10T00:00:00Z') });
+      prisma.documentoExame.findFirst.mockResolvedValue({ id: 9 });
+
+      await service.definirAptidao(2, { statusAptidao: 'apta' }, EQUIPE);
+
+      expect(prisma.doadora.update.mock.calls[0][0].data.dataValidadeExames).toEqual(daquiAMeses(6));
     });
 
     it('400 na 1ª aprovação sem matrícula', async () => {

@@ -235,7 +235,8 @@ export class DoadorasService {
     if (kit.dataRealizada && data < hojeNoBlh(kit.dataRealizada)) {
       throw new UnprocessableEntityException(`A data não pode ser antes da entrega do kit (${diaMes(hojeNoBlh(kit.dataRealizada))}).`);
     }
-    return this.alterarStatus(id, { dataInicioFrasco: data });
+    // Guardar o momento faz a correção da data valer para o aviso dos 15 dias (decisão de 2026-11-23).
+    return this.alterarStatus(id, { dataInicioFrasco: data, inicioFrascoInformadoEm: new Date() });
   }
 
   /**

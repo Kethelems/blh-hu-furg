@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TipoNotificacao } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { MAIOR_INTEIRO_DO_BANCO } from '../../common/limites';
 import { PaginacaoDto } from '../../common/dto/paginacao.dto';
 import { IsDataValida } from '../../common/validators/data.validator';
 import { textoOpcional } from '../../common/validators/transformacoes';
@@ -26,6 +27,7 @@ export class ListarNotificacoesDto extends PaginacaoDto {
   @Type(() => Number)
   @IsInt({ message: 'Doadora inválida.' })
   @Min(1, { message: 'Doadora inválida.' })
+  @Max(MAIOR_INTEIRO_DO_BANCO, { message: 'Doadora inválida.' })
   doadoraId?: number;
 }
 

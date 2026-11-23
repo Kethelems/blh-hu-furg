@@ -230,6 +230,8 @@ model Doadora {
   // Dia em que a doadora começou a encher o frasco atual (ela informa depois de receber o kit).
   // O leite vale 15 dias a partir dessa data; volta a null quando a coleta de leite é registrada.
   dataInicioFrasco          DateTime?      @map("data_inicio_frasco") @db.Date
+  // Quando a doadora informou (ou corrigiu) a data acima: o aviso dos 15 dias só conta se saiu depois.
+  inicioFrascoInformadoEm   DateTime?      @map("inicio_frasco_informado_em") @db.Timestamptz(6)
   // Equipe liberou kit e coleta com os exames ainda a atualizar (doadora pendente). O leite só
   // pode ser aproveitado depois que ela ficar apta. Volta a false quando a aptidão é definida.
   coletaComExamesAAtualizar Boolean        @default(false) @map("coleta_com_exames_a_atualizar")

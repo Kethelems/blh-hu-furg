@@ -475,4 +475,55 @@ describe('ColetasService', () => {
       await expect(service.buscar(7, MARIA)).rejects.toThrow(ForbiddenException);
     });
   });
+
+  // ---------------------------------------------------------------------------
+  describe('decisões da autora em 2026-11-23 (auditoria)', () => {
+    const visitaKit = { tipo: 'entrega_kit' as const, localColeta: 'domiciliar' as const, dataAgendada: proximo(3), periodo: 'tarde' as const };
+    const visitaLeite = { ...visitaKit, tipo: 'coleta_leite' as const, quantidadeFrascos: 2 };
+
+    it('equipe: coleta de leite só com o kit já entregue (422 sem kit, sem criar nada)', async () => {
+      prisma.coleta.findFirst.mockResolvedValueOnce(null); // nenhum kit entregue
+      await expect(service.criarVisita(2, visitaLeite)).rejects.toThrow(/ainda não recebeu o kit/);
+      expect(prisma.coleta.create).not.toHaveBeenCalled();
+    });
+
+    it('equipe: não cria visita do mesmo tipo com outra em aberto (409), conferindo dentro da trava', async () => {
+      prisma.coleta.findFirst.mockResolvedValueOnce({ id: 40 }); // já há entrega de kit em aberto
+      await expect(service.criarVisita(2, visitaKit)).rejects.toThrow(ConflictException);
+      expect(prisma.$queryRaw).toHaveBeenCalled(); // trava a doadora antes de conferir
+      expect(prisma.coleta.findFirst.mock.calls[0][0].where).toMatchObject({ doadoraId: 2, tipo: 'entrega_kit', statusColeta: { in: ['solicitada', 'agendada'] } });
+      expect(prisma.coleta.create).not.toHaveBeenCalled();
+      expect(prisma.notificacao.create).not.toHaveBeenCalled();
+    });
+
+    it('equipe: com kit entregue e sem coleta em aberto, agenda a coleta de leite e avisa', async () => {
+      prisma.coleta.findFirst.mockResolvedValueOnce({ id: 1 }).mockResolvedValueOnce(null);
+      prisma.coleta.create.mockResolvedValue(coletaDoBanco({ statusColeta: 'agendada' }));
+      await service.criarVisita(2, visitaLeite);
+      expect(prisma.coleta.create.mock.calls[0][0].data).toMatchObject({ tipo: 'coleta_leite', statusColeta: 'agendada' });
+      expect(prisma.notificacao.create.mock.calls[0][0].data.tipo).toBe('confirmacao');
+    });
+
+    it('registro: 400 com data anterior ao dia em que a visita foi pedida', async () => {
+      prisma.coleta.findUnique.mockResolvedValue({ id: 7, doadoraId: 2, tipo: 'entrega_kit', statusColeta: 'agendada', criadoEm: new Date('2026-10-06T15:00:00Z') });
+      await expect(service.registrar(7, { dataRealizada: '2026-10-05' })).rejects.toThrow(/anterior ao dia em que a visita foi pedida \(06\/10\)/);
+      expect(prisma.registroColeta.create).not.toHaveBeenCalled();
+    });
+
+    it('registro: no próprio dia do pedido é aceito', async () => {
+      prisma.coleta.findUnique.mockResolvedValue({ id: 7, doadoraId: 2, tipo: 'entrega_kit', statusColeta: 'agendada', criadoEm: new Date('2026-10-06T15:00:00Z') });
+      prisma.coleta.update.mockResolvedValue(coletaDoBanco({ tipo: 'entrega_kit', statusColeta: 'realizada' }));
+      await service.registrar(7, { dataRealizada: '2026-10-06' });
+      expect(prisma.registroColeta.create).toHaveBeenCalled();
+    });
+
+    it('laboratório: frasco descartado na coleta não vira "aproveitado" (422); o descarte segue aceito', async () => {
+      const descartado = { coletaId: 7, dataRealizada: new Date('2026-10-05T15:00:00Z'), resultadoLaboratorio: 'aguardando', statusConformidade: 'descartado', coleta: { tipo: 'coleta_leite', doadoraId: 2, doadora: { statusAptidao: 'apta' } } };
+      prisma.registroColeta.findUnique.mockResolvedValue(descartado);
+      prisma.coleta.findUniqueOrThrow.mockResolvedValue(coletaDoBanco({ statusColeta: 'realizada' }));
+      await expect(service.registrarResultado(3, { resultadoLaboratorio: 'aproveitado', dataPasteurizacao: '2026-10-06' })).rejects.toThrow(/descartado na coleta/);
+      await service.registrarResultado(3, { resultadoLaboratorio: 'descartado', dataPasteurizacao: '2026-10-06' });
+      expect(prisma.registroColeta.update.mock.calls[0][0].data).toMatchObject({ resultadoLaboratorio: 'descartado' });
+    });
+  });
 });

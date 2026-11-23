@@ -108,3 +108,15 @@ Resumo das regras que já foram decididas ao longo do TCC (requisitos, casos de 
 - RN — Tipos de frasco (decisão da autora em 2026-11-20, pedido da equipe do BLH): **Vidro Nescafé**, **Pote Maionese** e **Saco** (`vidro_nescafe`, `pote_maionese`, `saco`); "plástico" e "vidro" deixaram de existir (registros antigos convertidos: vidro → vidro_nescafe, plástico → saco).
 - RN — "Pediu outra data" (decisão da autora em 2026-11-20): quando a doadora toca em "Não posso nesse dia", a coleta guarda o momento (`pediu_outra_data_em`) e a equipe vê o selo amarelo "Pediu outra data" na agenda e no detalhe da visita, até reagendar. A doadora não vê o selo.
 
+
+## Decisões da autora em 2026-11-23 (auditoria, etapa 2)
+
+- RN — **Cidades atendidas**: o cadastro só aceita Rio Grande/RS (coleta em casa), Pelotas/RS (postos de coleta) e São José do Norte/RS (hidroviária de Rio Grande). Outra cidade é 400. A mesma lista do app; no backend fica em `coletas/rotas.ts` (`CIDADES_ATENDIDAS`).
+- RN — **Renovação da validade dos exames**: salvar "apta" renova os 6 meses quando a doadora ainda não estava apta ou quando enviou documento em um dia **posterior** ao da última validação. Confirmar "apta" de novo sem exame novo mantém a data.
+- RN — **Doadora arquivada não recebe aptidão**: definir a aptidão de cadastro arquivado é 422 ("reative o cadastro antes"), como no agendamento.
+- RN — **Visitas da equipe**: uma visita de cada tipo em aberto (solicitada ou agendada) por doadora; a segunda é 409. Coleta de leite agendada pela equipe exige o kit entregue, como no pedido da doadora (422).
+- RN — **Posto de entrega**: não é conferido com a cidade da doadora; ela pode entregar em qualquer posto.
+- RN — **Data da coleta registrada**: não pode ser anterior ao dia em que a visita foi pedida (400). Registrar com atraso continua permitido.
+- RN — **Frasco descartado na coleta** (sujidade, cabelo etc.) vai fora: nunca pode ser marcado "aproveitado" no laboratório (422).
+- RN — **Correção da data do frasco**: o momento em que a doadora informa a data fica em `inicio_frasco_informado_em`; o aviso dos 15 dias só conta como enviado se saiu depois disso. Corrigir a data faz o aviso valer para a data nova, sem apagar notificações antigas.
+- Técnico — ids da URL e inteiros dos DTOs têm limite máximo (coluna Int do banco, quilometragem até 7 dígitos etc.): fora do limite é 400 com mensagem, nunca 500.

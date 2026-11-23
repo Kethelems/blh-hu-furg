@@ -44,15 +44,18 @@ export class ValidadeLeiteService implements OnApplicationBootstrap {
 
     const doadoras = await this.prisma.doadora.findMany({
       where: { statusCadastro: 'ativo', dataInicioFrasco: { lte: limite } },
-      select: { id: true, dataInicioFrasco: true },
+      select: { id: true, dataInicioFrasco: true, inicioFrascoInformadoEm: true },
     });
 
     let avisadas = 0;
     for (const doadora of doadoras) {
       const inicio = doadora.dataInicioFrasco!;
-      // Já avisou sobre este frasco (aviso enviado depois do início dele)? Não repete.
+      // Já avisou sobre este frasco? Conta só aviso enviado depois do início do frasco E depois de
+      // a data ser informada: se a doadora corrigiu a data, o aviso antigo não vale para a nova.
+      const informadoEm = doadora.inicioFrascoInformadoEm;
+      const desde = informadoEm && informadoEm > inicio ? informadoEm : inicio;
       const jaAvisada = await this.prisma.notificacao.findFirst({
-        where: { doadoraId: doadora.id, tipo: 'validade_leite', dataEnvio: { gte: inicio } },
+        where: { doadoraId: doadora.id, tipo: 'validade_leite', dataEnvio: { gte: desde } },
         select: { id: true },
       });
       if (jaAvisada) continue;

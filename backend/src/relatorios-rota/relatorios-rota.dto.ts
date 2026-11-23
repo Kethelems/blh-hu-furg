@@ -27,6 +27,7 @@ export class CaixaTermicaDto {
   @IsOptional()
   @Type(() => Number)
   @Min(1, { message: 'Número da caixa inválido.' })
+  @Max(999, { message: 'Número da caixa inválido.' })
   @IsInt({ message: 'Número da caixa inválido.' })
   numero?: number | null;
 
@@ -68,6 +69,8 @@ export class CriarRelatorioRotaDto {
   @IsOptional()
   @Type(() => Number)
   @Min(0, { message: 'Quilometragem inicial inválida.' })
+  // Hodômetro de carro: até 7 dígitos.
+  @Max(9_999_999, { message: 'Quilometragem inicial inválida.' })
   @IsInt({ message: 'Quilometragem inicial inválida (só números inteiros).' })
   kmInicial?: number | null;
 
@@ -75,6 +78,7 @@ export class CriarRelatorioRotaDto {
   @IsOptional()
   @Type(() => Number)
   @Min(0, { message: 'Quilometragem final inválida.' })
+  @Max(9_999_999, { message: 'Quilometragem final inválida.' })
   @IsInt({ message: 'Quilometragem final inválida (só números inteiros).' })
   kmFinal?: number | null;
 
@@ -102,6 +106,7 @@ export class CriarRelatorioRotaDto {
   @IsOptional()
   @Type(() => Number)
   @Min(0, { message: 'Total de visitas inválido.' })
+  @Max(999, { message: 'Total de visitas inválido.' })
   @IsInt({ message: 'Total de visitas inválido.' })
   totalVisitasEfetuadas?: number | null;
 

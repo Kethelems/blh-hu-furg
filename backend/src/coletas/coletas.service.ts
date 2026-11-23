@@ -109,11 +109,38 @@ export class ColetasService {
       throw new BadRequestException('A quantidade de frascos só é informada em coleta de leite.');
     }
 
+    // Coleta de leite só depois da entrega do kit, como no pedido da doadora (decisão da autora em 2026-11-23).
+    if (dto.tipo === 'coleta_leite') {
+      const kitEntregue = await this.prisma.coleta.findFirst({
+        where: { doadoraId, tipo: 'entrega_kit', statusColeta: 'realizada' },
+        select: { id: true },
+      });
+      if (!kitEntregue) {
+        throw new UnprocessableEntityException('Esta doadora ainda não recebeu o kit de coleta. Agende antes a entrega do kit.');
+      }
+    }
+
     const local = this.localDaColeta(dto.localColeta, dto.postoSelecionado, cadastro, 'equipe');
     const { data: dataAgendada, foraDaRota } = this.dataDoAgendamento(dto.dataAgendada, dto.periodo, regraDaRota(local), dto.motivoForaDaRota);
 
-    const [coleta] = await this.prisma.$transaction([
-      this.prisma.coleta.create({
+    const coleta = await this.prisma.$transaction(async (tx) => {
+      // Uma visita de cada tipo em aberto por doadora (decisão da autora em 2026-11-23). A trava
+      // na linha da doadora faz dois cliques quase juntos passarem um de cada vez: o segundo já
+      // encontra a primeira visita (409), como no pedido da doadora.
+      await tx.$queryRaw`SELECT id FROM doadora WHERE id = ${doadoraId} FOR UPDATE`;
+      const emAberto = await tx.coleta.findFirst({
+        where: { doadoraId, tipo: dto.tipo, statusColeta: { in: ['solicitada', 'agendada'] } },
+        select: { id: true },
+      });
+      if (emAberto) {
+        throw new ConflictException(
+          dto.tipo === 'entrega_kit'
+            ? 'Esta doadora já tem uma entrega de kit em aberto. Remarque essa visita em vez de criar outra.'
+            : 'Esta doadora já tem uma coleta de leite em aberto. Agende ou remarque essa coleta em vez de criar outra.',
+        );
+      }
+
+      const criada = await tx.coleta.create({
         data: {
           doadoraId,
           tipo: dto.tipo,
@@ -125,13 +152,16 @@ export class ColetasService {
           statusColeta: 'agendada',
         },
         select: selecaoColeta,
-      }),
-      this.notificacoes.notificar(
-        doadoraId,
-        'confirmacao',
-        comRecado(comForaDaRota(`${nomeDaVisita(dto.tipo)} agendada para ${quando(dataAgendada, dto.periodo)}.`, foraDaRota), dto.recado),
-      ),
-    ]);
+      });
+      await tx.notificacao.create({
+        data: {
+          doadoraId,
+          tipo: 'confirmacao',
+          mensagem: comRecado(comForaDaRota(`${nomeDaVisita(dto.tipo)} agendada para ${quando(dataAgendada, dto.periodo)}.`, foraDaRota), dto.recado),
+        },
+      });
+      return criada;
+    });
     return coletaParaApi(coleta);
   }
 
@@ -282,6 +312,13 @@ export class ColetasService {
     if (coleta.statusColeta === 'realizada') throw new ConflictException('Esta coleta já foi registrada.');
     if (coleta.statusColeta === 'cancelada') throw new ConflictException('Esta coleta foi cancelada e não pode ser registrada.');
 
+    // A visita não pode ter acontecido antes de ser pedida (decisão da autora em 2026-11-23): uma
+    // data muito antiga mudaria os números de um mês já fechado nos relatórios.
+    const diaDoPedido = hojeNoBlh(coleta.criadoEm);
+    if (dataParaBanco(dto.dataRealizada)! < diaDoPedido) {
+      throw new BadRequestException(`A data da coleta não pode ser anterior ao dia em que a visita foi pedida (${diaMes(diaDoPedido)}).`);
+    }
+
     const ehLeite = coleta.tipo === 'coleta_leite';
     if (ehLeite) validarDadosDoLeite(dto);
     else if (temDadosDeLeite(dto)) {
@@ -327,12 +364,17 @@ export class ColetasService {
         coletaId: true,
         dataRealizada: true,
         resultadoLaboratorio: true,
+        statusConformidade: true,
         coleta: { select: { tipo: true, doadoraId: true, doadora: { select: { statusAptidao: true } } } },
       },
     });
     if (!registro) throw new NotFoundException('Registro de coleta não encontrado.');
     if (registro.coleta.tipo !== 'coleta_leite') {
       throw new UnprocessableEntityException('Entrega de kit não tem análise de laboratório.');
+    }
+    // Descartado na coleta (ex.: sujidade, cabelo) vai fora: nunca vira "aproveitado" (decisão da autora em 2026-11-23).
+    if (dto.resultadoLaboratorio === 'aproveitado' && registro.statusConformidade === 'descartado') {
+      throw new UnprocessableEntityException('Este frasco foi descartado na coleta e não pode ser aproveitado.');
     }
     // Leite coletado com exames a atualizar (decisão da autora em 2026-11-19): só vai para o bebê
     // depois que a doadora for considerada apta. O descarte continua liberado.
@@ -377,7 +419,7 @@ export class ColetasService {
   private async buscarParaAlterar(id: number) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id },
-      select: { id: true, doadoraId: true, tipo: true, statusColeta: true, localColeta: true, postoSelecionado: true, bairro: true, dataAgendada: true, periodo: true },
+      select: { id: true, doadoraId: true, tipo: true, statusColeta: true, localColeta: true, postoSelecionado: true, bairro: true, dataAgendada: true, periodo: true, criadoEm: true },
     });
     if (!coleta) throw new NotFoundException('Coleta não encontrada.');
     return coleta;

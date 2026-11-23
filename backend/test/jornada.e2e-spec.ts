@@ -252,7 +252,11 @@ describe('Jornada completa da doadora (e2e, banco de teste)', () => {
 
   it('15. a doadora inativa o cadastro: não entra mais, mas nada é excluído', async () => {
     esperar(await pedir('PATCH', `/doadoras/${doadoraId}/arquivar`, { token: tokenDoadora }), 200);
-    erroPadrao(await pedir('POST', '/auth/login', { corpo: { emailOuCpf: 'maria.e2e@email.com', senha: 'senhaDeTeste123' } }), 403, '');
+    // 403 com o código fixo CADASTRO_INATIVO, a única exceção do formato de erro
+    // (docs/convencoes-tecnicas.md): é ele que faz o app encerrar a sessão.
+    const login = await pedir('POST', '/auth/login', { corpo: { emailOuCpf: 'maria.e2e@email.com', senha: 'senhaDeTeste123' } });
+    esperar(login, 403);
+    expect(login.corpo).toEqual({ statusCode: 403, error: expect.any(String), message: expect.any(String), codigo: 'CADASTRO_INATIVO' });
 
     const doadora = await prisma.doadora.findUniqueOrThrow({ where: { id: doadoraId }, include: { coletas: true } });
     expect(doadora.statusCadastro).toBe('arquivado');
