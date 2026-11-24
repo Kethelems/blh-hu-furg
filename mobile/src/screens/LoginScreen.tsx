@@ -212,6 +212,10 @@ export function LoginScreen({ navigation, route }: PropsTela<'Login'>) {
                   Já tem cadastro mas nunca acessou o app? <Text style={estilos.link}>Criar senha</Text>
                 </Text>
               </Pressable>
+              {/* Mesma tela do primeiro acesso: com o código da equipe, a doadora cria uma senha nova. */}
+              <Pressable onPress={() => navigation.navigate('PrimeiroAcesso')} disabled={ocupado} accessibilityRole="button" style={estilos.primeiroAcesso}>
+                <Text style={estilos.link}>Esqueci minha senha</Text>
+              </Pressable>
             </>
           ) : (
             <View style={estilos.avisoEquipe}>

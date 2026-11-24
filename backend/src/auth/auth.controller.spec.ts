@@ -16,8 +16,10 @@ describe('Rotas /auth (integração)', () => {
   let url: string;
   const google = { verificar: jest.fn() };
   const prisma = {
-    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
-    doadora: { findUnique: jest.fn() },
+    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), updateMany: jest.fn(), update: jest.fn() },
+    doadora: { findUnique: jest.fn(), updateMany: jest.fn() },
+    // Transação interativa (primeiro acesso): roda com o próprio prisma falso.
+    $transaction: jest.fn(async (fn: (tx: unknown) => unknown): Promise<unknown> => fn(prisma)),
     $connect: jest.fn(),
     $disconnect: jest.fn(),
   };
@@ -215,7 +217,7 @@ describe('Rotas /auth (integração)', () => {
   it('primeiro acesso com IP forjado: 6ª tentativa no mesmo CPF → 429 (5 por hora)', async () => {
     prisma.doadora.findUnique.mockResolvedValue(null);
     const tentar = (n: number) =>
-      post('/auth/primeiro-acesso', { cpf: '529.982.247-25', dataNascimento: '1990-01-01', senha: 'minhaSenha123' }, { 'X-Forwarded-For': `198.51.100.${n}` });
+      post('/auth/primeiro-acesso', { cpf: '529.982.247-25', codigo: '000000', senha: 'minhaSenha123' }, { 'X-Forwarded-For': `198.51.100.${n}` });
 
     for (let n = 1; n <= 5; n++) expect((await tentar(n)).status).toBe(401);
     expect((await tentar(6)).status).toBe(429);
@@ -232,24 +234,33 @@ describe('Rotas /auth (integração)', () => {
     expect(resposta.status).toBe(401);
   });
 
-  it('primeiro acesso válido → 200 com token; dados inválidos → 400; 6ª tentativa no mesmo CPF → 429', async () => {
-    prisma.doadora.findUnique.mockResolvedValue({ id: 1, dataNascimento: new Date('1995-04-20T00:00:00Z'), statusCadastro: 'ativo', usuario: { senhaHash: null } });
-    prisma.usuario.updateMany.mockResolvedValue({ count: 1 });
+  it('primeiro acesso com o código (espaço no meio é aceito) → 200 com token; dados inválidos → 400; 6ª tentativa no mesmo CPF → 429', async () => {
+    prisma.doadora.findUnique.mockResolvedValue({
+      id: 1,
+      statusCadastro: 'ativo',
+      codigoAcessoHash: await bcrypt.hash('483920', 4),
+      codigoAcessoExpiraEm: new Date(Date.now() + 60 * 60 * 1000),
+      usuario: { googleSub: null },
+    });
+    prisma.doadora.updateMany.mockResolvedValue({ count: 1 });
     prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadora);
+    // O beforeEach zera os mocks: a transação interativa volta a rodar com o próprio prisma falso.
+    prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
 
-    const ok = await post('/auth/primeiro-acesso', { cpf: '111.444.777-35', dataNascimento: '1995-04-20', senha: 'minhaSenha123' });
+    const ok = await post('/auth/primeiro-acesso', { cpf: '111.444.777-35', codigo: '483 920', senha: 'minhaSenha123' });
     expect(ok.status).toBe(200);
     expect((await ok.json()).data.token).toEqual(expect.any(String));
 
-    const invalido = await post('/auth/primeiro-acesso', { cpf: '123', dataNascimento: '20/04/1995', senha: '1' });
+    const invalido = await post('/auth/primeiro-acesso', { cpf: '123', codigo: '12ab', senha: '1' });
     const corpo = await invalido.json();
     expect(invalido.status).toBe(400);
     expect(corpo.message).toContain('CPF válido');
     expect(corpo.message).toContain('pelo menos 8 caracteres');
+    expect(corpo.message).toContain('código de 6 números');
 
     // Limite de tentativas por IP + CPF (a 1ª chamada acima já contou para este CPF).
     prisma.doadora.findUnique.mockResolvedValue(null);
-    const tentar = () => post('/auth/primeiro-acesso', { cpf: '111.444.777-35', dataNascimento: '1990-01-01', senha: 'minhaSenha123' });
+    const tentar = () => post('/auth/primeiro-acesso', { cpf: '111.444.777-35', codigo: '000000', senha: 'minhaSenha123' });
     for (let n = 0; n < 4; n++) expect((await tentar()).status).toBe(401);
     expect((await tentar()).status).toBe(429);
   });

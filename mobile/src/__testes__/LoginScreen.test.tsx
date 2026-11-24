@@ -49,6 +49,12 @@ describe('LoginScreen', () => {
     expect(mockEntrou).toHaveBeenCalledWith(usuario);
   });
 
+  it('"Esqueci minha senha" leva à tela de criar senha com o código da equipe', async () => {
+    await render(<LoginScreen {...props} />);
+    await fireEvent.press(screen.getByText('Esqueci minha senha'));
+    expect(props.navigation.navigate).toHaveBeenCalledWith('PrimeiroAcesso');
+  });
+
   it('o botão do Google não aparece fora do app próprio (ex.: Expo Go e testes)', async () => {
     await render(<LoginScreen {...props} />);
     expect(screen.queryByText('Entrar com Google')).toBeNull();

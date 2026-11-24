@@ -232,6 +232,10 @@ model Doadora {
   dataInicioFrasco          DateTime?      @map("data_inicio_frasco") @db.Date
   // Quando a doadora informou (ou corrigiu) a data acima: o aviso dos 15 dias só conta se saiu depois.
   inicioFrascoInformadoEm   DateTime?      @map("inicio_frasco_informado_em") @db.Timestamptz(6)
+  // Código de acesso de uso único, gerado pela equipe para criar ou redefinir a senha (decisão da
+  // autora em 2026-11-24). Guardado só como hash bcrypt, como a senha; vale até a data abaixo.
+  codigoAcessoHash          String?        @map("codigo_acesso_hash") @db.VarChar(100)
+  codigoAcessoExpiraEm      DateTime?      @map("codigo_acesso_expira_em") @db.Timestamptz(6)
   // Equipe liberou kit e coleta com os exames ainda a atualizar (doadora pendente). O leite só
   // pode ser aproveitado depois que ela ficar apta. Volta a false quando a aptidão é definida.
   coletaComExamesAAtualizar Boolean        @default(false) @map("coleta_com_exames_a_atualizar")

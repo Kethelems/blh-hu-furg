@@ -20,9 +20,9 @@ export const CUSTO_BCRYPT = 10;
 // Mesma mensagem para qualquer falha de login, para não revelar se o erro foi no usuário ou na senha.
 export const MENSAGEM_CREDENCIAIS_INVALIDAS = 'E-mail/CPF ou senha incorretos.';
 
-// No primeiro acesso, a mesma mensagem para CPF inexistente e para nascimento errado.
+// No primeiro acesso, a mesma mensagem para CPF inexistente, código errado e código vencido.
 export const MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE =
-  'CPF ou data de nascimento não conferem com um cadastro do BLH. Confira os dados ou fale com a equipe.';
+  'CPF ou código de acesso não conferem, ou o código já venceu. Confira os dados ou peça um novo código à equipe do BLH.';
 export const MENSAGEM_CONTA_DO_GOOGLE = 'Este cadastro foi criado com a conta Google. Entre tocando em "Entrar com Google".';
 
 // Cadastro existe com o e-mail do Google, mas não foi criado pelo Google (ex.: feito pela equipe).
@@ -105,25 +105,25 @@ export class AuthService {
   }
 
   /**
-   * Primeiro acesso (RF27): doadora cadastrada pela equipe confirma CPF e data de nascimento e
-   * cria a senha. Erros de CPF ou nascimento têm a mesma mensagem; conta que já tem senha é 409
-   * e cadastro inativo é 403, como no login.
+   * Criar ou redefinir a senha (RF27): a doadora informa o CPF e o código de acesso de uso único que
+   * a equipe gerou para ela (decisão da autora em 2026-11-24). Serve ao primeiro acesso de quem foi
+   * cadastrada pela equipe e a quem esqueceu a senha. CPF inexistente, código errado e código
+   * vencido têm a mesma mensagem (não revela quais CPFs existem); cadastro inativo é 403.
    */
   async primeiroAcesso(dto: PrimeiroAcessoDto): Promise<SessaoDto> {
     const doadora = await this.prisma.doadora.findUnique({
       where: { cpf: dto.cpf },
-      select: { id: true, dataNascimento: true, statusCadastro: true, usuario: { select: { senhaHash: true, googleSub: true } } },
+      select: { id: true, statusCadastro: true, codigoAcessoHash: true, codigoAcessoExpiraEm: true, usuario: { select: { googleSub: true } } },
     });
 
-    const nascimentoConfere = doadora?.dataNascimento.toISOString().slice(0, 10) === dto.dataNascimento;
-    if (!doadora || !nascimentoConfere) {
+    // Compara sempre com algum hash, mesmo sem doadora ou sem código, para o tempo de resposta não
+    // indicar se o CPF existe.
+    const codigoConfere = await bcrypt.compare(dto.codigo, doadora?.codigoAcessoHash ?? HASH_FALSO);
+    const noPrazo = !!doadora?.codigoAcessoExpiraEm && doadora.codigoAcessoExpiraEm > new Date();
+    if (!doadora || !doadora.codigoAcessoHash || !codigoConfere || !noPrazo) {
       throw new UnauthorizedException(MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE);
     }
-    if (doadora.usuario.senhaHash) {
-      throw new ConflictException('Este cadastro já tem senha. Entre com seu e-mail ou CPF e sua senha.');
-    }
-    // Conta criada pelo Google também não tem senha, mas não é "primeiro acesso": senão, quem
-    // soubesse o CPF e a data de nascimento criaria uma senha e entraria na conta dela.
+    // Conta criada pelo Google entra pelo Google (a equipe nem consegue gerar código para ela).
     if (doadora.usuario.googleSub) {
       throw new ConflictException(MENSAGEM_CONTA_DO_GOOGLE);
     }
@@ -132,15 +132,21 @@ export class AuthService {
     }
 
     const senhaHash = await bcrypt.hash(dto.senha, CUSTO_BCRYPT);
+    const codigoUsado = doadora.codigoAcessoHash;
 
-    // Só grava se a conta ainda estiver sem senha. Em dois pedidos simultâneos, o segundo não
-    // altera nada (count = 0) e recebe 409.
-    const { count } = await this.prisma.usuario.updateMany({
-      where: { id: doadora.id, senhaHash: null },
-      data: { senhaHash },
+    // Uso único: apaga o código e grava a senha na mesma transação, só se o código ainda for o mesmo.
+    // Em dois pedidos simultâneos com o mesmo código, o segundo não acha mais o código (count = 0).
+    const gravou = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.doadora.updateMany({
+        where: { id: doadora.id, codigoAcessoHash: codigoUsado },
+        data: { codigoAcessoHash: null, codigoAcessoExpiraEm: null },
+      });
+      if (count === 0) return false;
+      await tx.usuario.update({ where: { id: doadora.id }, data: { senhaHash } });
+      return true;
     });
-    if (count === 0) {
-      throw new ConflictException('Este cadastro já tem senha. Entre com seu e-mail ou CPF e sua senha.');
+    if (!gravou) {
+      throw new UnauthorizedException(MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE);
     }
 
     const usuario = await this.prisma.usuario.findUniqueOrThrow({ where: { id: doadora.id }, select: selecaoUsuario });

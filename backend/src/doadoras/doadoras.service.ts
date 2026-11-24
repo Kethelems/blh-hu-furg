@@ -7,6 +7,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import { randomInt } from 'crypto';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { garantirAcessoProprio, garantirDoadoraExiste } from '../common/permissoes';
 import { PrismaService } from '../prisma/prisma.service';
@@ -22,6 +24,10 @@ import { ListarDoadorasDto } from './dto/listar-doadoras.dto';
 import { GeocodificacaoService } from './geocodificacao.service';
 
 const MENSAGEM_NAO_ENCONTRADA = 'Doadora não encontrada.';
+/** Validade do código de acesso (decisão da autora em 2026-11-24). */
+export const HORAS_VALIDADE_CODIGO = 24;
+/** Mesmo custo do bcrypt das senhas (AuthService); repetido aqui para não importar o módulo de autenticação. */
+const CUSTO_BCRYPT_CODIGO = 10;
 
 // Campos NOT NULL no banco: na edição podem não vir, mas não podem ser apagados.
 const CAMPOS_OBRIGATORIOS = {
@@ -250,6 +256,30 @@ export class DoadorasService {
       throw new UnprocessableEntityException('Só é possível liberar a coleta para doadoras ativas com aptidão pendente.');
     }
     return this.alterarStatus(id, { coletaComExamesAAtualizar: dto.liberada });
+  }
+
+  /**
+   * Código de acesso (decisão da autora em 2026-11-24): a equipe gera um código de 6 números, de uso
+   * único e válido por 24 horas, para a doadora criar a senha no primeiro acesso ou redefinir uma
+   * senha esquecida. O código sai da API só agora, uma vez; no banco fica apenas o hash. Gerar de
+   * novo substitui o anterior. A senha atual continua valendo até ela usar o código.
+   */
+  async gerarCodigoAcesso(id: number): Promise<{ codigo: string; validoAte: string }> {
+    const atual = await this.buscarNoBanco(id);
+    if (atual.usuario.googleSub) {
+      throw new UnprocessableEntityException('Esta doadora entra com a conta Google e não usa senha. Oriente-a a tocar em "Entrar com Google".');
+    }
+    if (atual.statusCadastro === 'arquivado') {
+      throw new UnprocessableEntityException('O cadastro desta doadora está arquivado. Reative o cadastro antes de gerar um código de acesso.');
+    }
+    // randomInt usa o gerador criptográfico do Node (imprevisível), não o Math.random.
+    const codigo = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const validoAte = new Date(Date.now() + HORAS_VALIDADE_CODIGO * 60 * 60 * 1000);
+    await this.prisma.doadora.update({
+      where: { id },
+      data: { codigoAcessoHash: await bcrypt.hash(codigo, CUSTO_BCRYPT_CODIGO), codigoAcessoExpiraEm: validoAte },
+    });
+    return { codigo, validoAte: validoAte.toISOString() };
   }
 
   // ---------------------------------------------------------------------------

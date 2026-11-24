@@ -60,6 +60,10 @@ export const informarInicioFrasco = (id: number, data: string) =>
 export const liberarColeta = (id: number, liberada: boolean) =>
   requisicao<Doadora>(`/doadoras/${id}/liberar-coleta`, { metodo: 'PATCH', corpo: { liberada }, autenticada: true });
 
+/** Equipe gera o código de acesso de uso único (24 h) para a doadora criar ou redefinir a senha. */
+export const gerarCodigoAcesso = (id: number) =>
+  requisicao<{ codigo: string; validoAte: string }>(`/doadoras/${id}/codigo-acesso`, { metodo: 'POST', autenticada: true });
+
 /** UC21: dados do certificado (equipe, e a própria doadora ao sair). */
 export const buscarCertificado = (id: number) => requisicao<DadosCertificado>(`/doadoras/${id}/certificado`, { autenticada: true });
 

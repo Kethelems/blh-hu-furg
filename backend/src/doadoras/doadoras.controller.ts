@@ -104,6 +104,15 @@ export class DoadorasController {
     return Resposta.comMensagem(doadora, 'Data salva. O leite pode ficar guardado até 15 dias a partir desse dia.');
   }
 
+  @Post(':id/codigo-acesso')
+  @Roles('equipe')
+  @ApiOperation({ summary: '(Equipe) Gerar código de acesso de uso único (24 h) para a doadora criar ou redefinir a senha' })
+  @ApiNotFoundResponse({ type: RespostaErro })
+  async gerarCodigoAcesso(@Param('id', IdPipe) id: number) {
+    const resultado = await this.doadorasService.gerarCodigoAcesso(id);
+    return Resposta.comMensagem(resultado, 'Código gerado. Passe o código à doadora: ela usa em "Criar senha", com o CPF, em até 24 horas.');
+  }
+
   @Patch(':id/liberar-coleta')
   @Roles('equipe')
   @ApiOperation({ summary: '(Equipe) Liberar kit e coleta com exames a atualizar (doadora pendente)' })

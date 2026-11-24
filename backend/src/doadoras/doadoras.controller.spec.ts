@@ -105,6 +105,8 @@ describe('Rotas /doadoras (integração)', () => {
     ['GET', '/doadoras'],
     ['POST', '/doadoras'],
     ['PATCH', '/doadoras/2/reativar'],
+    // Só a equipe gera código de acesso, nem para o próprio cadastro (decisão de 2026-11-24).
+    ['POST', '/doadoras/2/codigo-acesso'],
   ])('doadora em rota exclusiva da equipe (%s %s) → 403', async (metodo, rota) => {
     const resposta = await requisitar(metodo, rota, tokenMaria, metodo === 'GET' ? undefined : {});
     expect(resposta.status).toBe(403);

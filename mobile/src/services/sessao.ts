@@ -38,7 +38,8 @@ export async function cadastrar(ficha: Record<string, unknown>): Promise<Usuario
 }
 
 /** RF27: primeiro acesso com CPF e data de nascimento. */
-export async function primeiroAcesso(dados: { cpf: string; dataNascimento: string; senha: string }): Promise<Usuario> {
+/** Criar ou redefinir a senha com o CPF e o código de acesso gerado pela equipe (RF27). */
+export async function primeiroAcesso(dados: { cpf: string; codigo: string; senha: string }): Promise<Usuario> {
   const sessao = await requisicao<Sessao>('/auth/primeiro-acesso', { metodo: 'POST', corpo: dados });
   await salvarToken(sessao.token);
   return sessao.usuario;

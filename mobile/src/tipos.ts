@@ -51,6 +51,10 @@ export interface Doadora {
   dataInicioFrasco: string | null;
   /** Equipe liberou kit e coleta com os exames a atualizar (aptidão pendente). */
   coletaComExamesAAtualizar: boolean;
+  /** Conta criada pelo Google: entra pelo Google, sem senha nem código de acesso. */
+  contaGoogle: boolean;
+  /** Até quando vale o código de acesso gerado pela equipe (null = nenhum em aberto). */
+  codigoAcessoValidoAte: string | null;
   /** Dias e período permitidos em cada local (RN01), calculados pelo backend. domiciliar = null: não recebe em casa. */
   rotasDeColeta: { domiciliar: RegraRota | null; postos: Record<Posto, RegraRota> };
 }

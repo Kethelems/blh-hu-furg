@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 import { UsuarioAutenticado } from '../common/guards/usuario-autenticado';
 import { PrismaService } from '../prisma/prisma.service';
 import { MENSAGEM_SO_PROPRIO_CADASTRO } from '../common/permissoes';
@@ -346,6 +347,32 @@ describe('DoadorasService', () => {
       prisma.doadora.update.mockResolvedValue(doadoraNoBanco());
       await service.liberarColeta(2, { liberada: false });
       expect(prisma.doadora.update.mock.calls[0][0].data).toEqual({ coletaComExamesAAtualizar: false });
+    });
+  });
+
+  describe('código de acesso (criar ou redefinir senha, decisão de 2026-11-24)', () => {
+    it('gera 6 números, guarda só o hash (nunca o código) e vale 24 horas', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(doadoraNoBanco({ usuario: { ...doadoraNoBanco().usuario, googleSub: null } }));
+      prisma.doadora.update.mockResolvedValue(doadoraNoBanco());
+      const antes = Date.now();
+
+      const { codigo, validoAte } = await service.gerarCodigoAcesso(2);
+
+      expect(codigo).toMatch(/^\d{6}$/);
+      const { data } = prisma.doadora.update.mock.calls[0][0];
+      expect(data.codigoAcessoHash).not.toContain(codigo);
+      await expect(bcrypt.compare(codigo, data.codigoAcessoHash)).resolves.toBe(true);
+      const horas = (new Date(validoAte).getTime() - antes) / 3_600_000;
+      expect(horas).toBeGreaterThan(23.9);
+      expect(horas).toBeLessThan(24.1);
+    });
+
+    it('422 para conta criada pelo Google e para cadastro arquivado, sem gravar nada', async () => {
+      prisma.doadora.findUnique.mockResolvedValueOnce(doadoraNoBanco({ usuario: { ...doadoraNoBanco().usuario, googleSub: 'google-123' } }));
+      await expect(service.gerarCodigoAcesso(2)).rejects.toThrow(/conta Google/);
+      prisma.doadora.findUnique.mockResolvedValueOnce(doadoraNoBanco({ statusCadastro: 'arquivado', usuario: { ...doadoraNoBanco().usuario, googleSub: null } }));
+      await expect(service.gerarCodigoAcesso(2)).rejects.toThrow(/arquivado/);
+      expect(prisma.doadora.update).not.toHaveBeenCalled();
     });
   });
 

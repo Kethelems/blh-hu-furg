@@ -8,13 +8,13 @@ import { GrupoLista, ItemLista } from '../componentes/ItemLista';
 import { Opcoes } from '../componentes/Opcoes';
 import { Selo } from '../componentes/Selo';
 import { Carregando, ErroAoCarregar, Tela } from '../componentes/Tela';
-import { isoParaDataBr, mascaraCpf, mascaraTelefone } from '../formularios/conversores';
+import { isoParaDataBr, mascaraCpf, mascaraTelefone, momentoParaDataHoraBr as dataHoraBr } from '../formularios/conversores';
 import { Secao } from '../formularios/Formularios';
 import { mensagemDeErro, useCarregar } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { htmlDoCertificado } from '../certificadoPdf';
 import { imprimirOuCompartilhar } from '../pdf';
-import { arquivarDoadora, buscarCertificado, buscarDoadora, liberarColeta, reativarDoadora } from '../services/doadoras';
+import { arquivarDoadora, buscarCertificado, buscarDoadora, gerarCodigoAcesso, liberarColeta, reativarDoadora } from '../services/doadoras';
 import { definirAptidao, listarDocumentos } from '../services/documentos';
 import { cores, raio } from '../theme';
 import { StatusAptidao, TEXTO_APTIDAO, TEXTO_CADASTRO } from '../tipos';
@@ -41,6 +41,8 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
   const [salvandoAptidao, setSalvandoAptidao] = useState(false);
   const [acaoEmCurso, setAcaoEmCurso] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; tipo: 'sucesso' | 'erro' } | null>(null);
+  // Código de acesso recém-gerado: só aparece aqui, uma vez (a API guarda apenas o hash).
+  const [codigoGerado, setCodigoGerado] = useState<{ codigo: string; validoAte: string } | null>(null);
   const [emitindo, setEmitindo] = useState(false);
 
   if (carregando && !dados) return <Carregando />;
@@ -117,6 +119,26 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
       () => liberarColeta(doadoraId, liberada),
       liberada ? 'Coleta liberada. O leite espera os exames para ser aproveitado.' : 'Liberação retirada. Kit e coleta voltam a depender da aptidão.',
     );
+  }
+
+  /** Código de acesso (decisão da autora em 2026-11-24): primeiro acesso ou senha esquecida. */
+  async function confirmarGerarCodigo() {
+    const ok = await confirmar({
+      titulo: 'Gerar código de acesso',
+      mensagem: 'Confirme antes quem está pedindo (por exemplo, pela conversa no WhatsApp). A doadora usa o código em "Criar senha", com o CPF, em até 24 horas. Um código novo substitui o anterior, e a senha atual continua valendo até ela criar a nova.',
+      confirmar: 'Gerar código',
+    });
+    if (!ok) return;
+    setAviso(null);
+    setAcaoEmCurso(true);
+    try {
+      setCodigoGerado(await gerarCodigoAcesso(doadoraId));
+      recarregar();
+    } catch (e) {
+      setAviso({ texto: mensagemDeErro(e), tipo: 'erro' });
+    } finally {
+      setAcaoEmCurso(false);
+    }
   }
 
   async function confirmarReativar() {
@@ -275,6 +297,25 @@ export function DoadoraDetalheScreen({ navigation, route }: PropsTela<'DoadoraDe
       )}
       {liberadaComExames && !inativa && (
         <Botao titulo="Retirar liberação" variante="secundario" aoPressionar={() => alterarLiberacao(false)} carregando={acaoEmCurso} />
+      )}
+
+      <Secao titulo="Acesso ao app" />
+      {doadora.contaGoogle ? (
+        <Text style={estilos.texto}>Esta doadora entra com a conta Google, sem senha.</Text>
+      ) : codigoGerado ? (
+        <Mensagem
+          tipo="sucesso"
+          texto={`Código de acesso: ${codigoGerado.codigo.slice(0, 3)} ${codigoGerado.codigo.slice(3)}. Passe à doadora: ela usa em "Criar senha", com o CPF, até ${dataHoraBr(codigoGerado.validoAte)}. O código não aparece de novo.`}
+        />
+      ) : (
+        <>
+          <Text style={estilos.texto}>
+            {doadora.codigoAcessoValidoAte
+              ? `Há um código de acesso válido até ${dataHoraBr(doadora.codigoAcessoValidoAte)}. Se a doadora perdeu o código, gere outro.`
+              : 'Para o primeiro acesso de quem foi cadastrada aqui, ou se a doadora esqueceu a senha, gere um código de acesso.'}
+          </Text>
+          {!inativa && <Botao titulo="Gerar código de acesso" variante="secundario" aoPressionar={confirmarGerarCodigo} carregando={acaoEmCurso} />}
+        </>
       )}
 
       <Secao titulo="Ficha da doadora" />

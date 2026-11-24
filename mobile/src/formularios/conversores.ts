@@ -47,6 +47,13 @@ export function momentoParaDataBr(iso: string): string {
   return `${doisDigitos(data.getDate())}/${doisDigitos(data.getMonth() + 1)}/${data.getFullYear()}`;
 }
 
+/** Momento ISO para "25/11 às 16:30" (horário do aparelho), por exemplo a validade do código de acesso. */
+export function momentoParaDataHoraBr(iso: string): string {
+  const data = new Date(iso);
+  const doisDigitos = (n: number) => String(n).padStart(2, '0');
+  return `${doisDigitos(data.getDate())}/${doisDigitos(data.getMonth() + 1)} às ${doisDigitos(data.getHours())}:${doisDigitos(data.getMinutes())}`;
+}
+
 /** A data "AAAA-MM-DD" é depois de hoje (em Rio Grande)? */
 export function dataNoFuturo(iso: string): boolean {
   return iso > hojeIso(); // no formato AAAA-MM-DD, a ordem alfabética é a ordem das datas

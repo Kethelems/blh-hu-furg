@@ -172,7 +172,7 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
             <Pilha.Screen name="BoasVindas" component={BoasVindasScreen} options={{ headerShown: false }} />
             <Pilha.Screen name="Login" component={LoginScreen} options={{ title: '' }} initialParams={NA_WEB ? { perfil: 'equipe' } : undefined} />
             <Pilha.Screen name="Cadastro" component={CadastroScreen} options={{ title: 'Criar cadastro' }} />
-            <Pilha.Screen name="PrimeiroAcesso" component={PrimeiroAcessoScreen} options={{ title: 'Primeiro acesso' }} />
+            <Pilha.Screen name="PrimeiroAcesso" component={PrimeiroAcessoScreen} options={{ title: 'Criar senha' }} />
           </>
         ) : (
           <>

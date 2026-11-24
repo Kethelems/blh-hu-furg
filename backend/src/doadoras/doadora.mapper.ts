@@ -43,18 +43,25 @@ export const selecaoDoadora = {
   statusCadastro: true,
   dataInicioFrasco: true,
   coletaComExamesAAtualizar: true,
-  usuario: { select: { nome: true, email: true, telefone: true } },
+  codigoAcessoExpiraEm: true,
+  usuario: { select: { nome: true, email: true, telefone: true, googleSub: true } },
 } satisfies Prisma.DoadoraSelect;
 
 type DoadoraDoBanco = Prisma.DoadoraGetPayload<{ select: typeof selecaoDoadora }>;
 
 export function doadoraParaApi(d: DoadoraDoBanco) {
-  const { usuario, dataNascimento, dataDoacaoAnterior, dataValidadeExames, dataInicioFrasco, distanciaKmBlh, ...resto } = d;
+  const { usuario, dataNascimento, dataDoacaoAnterior, dataValidadeExames, dataInicioFrasco, distanciaKmBlh, codigoAcessoExpiraEm, ...resto } = d;
   return {
     ...resto,
     nome: usuario.nome,
     email: usuario.email,
     telefone: usuario.telefone,
+    // Conta criada pelo Google: entra pelo Google, sem senha nem código de acesso. O id da conta
+    // Google não sai da API, só o fato de existir.
+    contaGoogle: !!usuario.googleSub,
+    // Até quando vale o código de acesso gerado pela equipe (null = nenhum em aberto). O código em si
+    // nunca sai daqui: só é mostrado uma vez, na hora em que é gerado.
+    codigoAcessoValidoAte: codigoAcessoExpiraEm && codigoAcessoExpiraEm > new Date() ? codigoAcessoExpiraEm.toISOString() : null,
     dataNascimento: dataParaApi(dataNascimento),
     dataDoacaoAnterior: dataParaApi(dataDoacaoAnterior),
     dataValidadeExames: dataParaApi(dataValidadeExames),

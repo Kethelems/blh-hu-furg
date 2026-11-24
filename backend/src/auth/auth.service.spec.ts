@@ -11,10 +11,14 @@ import { GoogleService, MENSAGEM_GOOGLE_INVALIDO } from './google.service';
 const jwt = new JwtService({ secret: 'segredo-de-teste-com-mais-de-32-caracteres', signOptions: { expiresIn: '1h' } });
 
 function criarPrismaFalso() {
-  return {
-    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), updateMany: jest.fn() },
-    doadora: { findUnique: jest.fn() },
+  const falso = {
+    usuario: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), updateMany: jest.fn(), update: jest.fn() },
+    doadora: { findUnique: jest.fn(), updateMany: jest.fn() },
+    $transaction: jest.fn(),
   };
+  // Transação interativa: roda com o próprio prisma falso.
+  falso.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(falso));
+  return falso;
 }
 
 const dadosCadastro: CadastroDto = {
@@ -235,66 +239,77 @@ describe('AuthService', () => {
     });
   });
 
-  describe('primeiroAcesso (RF27)', () => {
-    const dados = { cpf: '52998224725', dataNascimento: '1995-04-20', senha: 'minhaSenha123' };
-    const cadastradaPelaEquipe = (extra: Record<string, unknown> = {}) => ({
+  describe('primeiroAcesso (RF27: criar ou redefinir a senha com o código da equipe)', () => {
+    const CODIGO = '483920';
+    const HASH_CODIGO = bcrypt.hashSync(CODIGO, 4);
+    const dados = { cpf: '52998224725', codigo: CODIGO, senha: 'minhaSenha123' };
+    const daquiAUmaHora = () => new Date(Date.now() + 60 * 60 * 1000);
+    const comCodigo = (extra: Record<string, unknown> = {}) => ({
       id: 1,
-      dataNascimento: new Date('1995-04-20T00:00:00Z'),
       statusCadastro: 'ativo',
-      usuario: { senhaHash: null, googleSub: null },
+      codigoAcessoHash: HASH_CODIGO,
+      codigoAcessoExpiraEm: daquiAUmaHora(),
+      usuario: { googleSub: null },
       ...extra,
     });
 
-    it('cria a senha (só como hash bcrypt) e já abre a sessão', async () => {
-      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe());
-      prisma.usuario.updateMany.mockResolvedValue({ count: 1 });
+    it('com o código certo e no prazo: grava a senha (só como hash), apaga o código e abre a sessão', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(comCodigo());
+      prisma.doadora.updateMany.mockResolvedValue({ count: 1 });
       prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadoraNoBanco);
 
       const sessao = await service.primeiroAcesso(dados);
 
-      const { where, data } = prisma.usuario.updateMany.mock.calls[0][0];
-      expect(where).toEqual({ id: 1, senhaHash: null }); // só grava se continuar sem senha
-      await expect(bcrypt.compare('minhaSenha123', data.senhaHash)).resolves.toBe(true);
+      // Uso único: só apaga se o código ainda for o mesmo (dois pedidos juntos: o segundo falha).
+      expect(prisma.doadora.updateMany.mock.calls[0][0]).toEqual({
+        where: { id: 1, codigoAcessoHash: HASH_CODIGO },
+        data: { codigoAcessoHash: null, codigoAcessoExpiraEm: null },
+      });
+      const { senhaHash } = prisma.usuario.update.mock.calls[0][0].data;
+      await expect(bcrypt.compare('minhaSenha123', senhaHash)).resolves.toBe(true);
       expect(sessao.token).toEqual(expect.any(String));
+    });
+
+    it('também redefine a senha de quem já tinha senha (esqueci minha senha)', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(comCodigo());
+      prisma.doadora.updateMany.mockResolvedValue({ count: 1 });
+      prisma.usuario.findUniqueOrThrow.mockResolvedValue(doadoraNoBanco);
+      await service.primeiroAcesso(dados);
+      expect(prisma.usuario.update).toHaveBeenCalledTimes(1);
     });
 
     it.each([
       ['CPF não cadastrado', null],
-      ['data de nascimento que não confere', cadastradaPelaEquipe({ dataNascimento: new Date('1990-01-01T00:00:00Z') })],
+      ['nenhum código gerado', comCodigo({ codigoAcessoHash: null, codigoAcessoExpiraEm: null })],
+      ['código errado', comCodigo({ codigoAcessoHash: bcrypt.hashSync('111111', 4) })],
+      ['código vencido', comCodigo({ codigoAcessoExpiraEm: new Date(Date.now() - 1000) })],
     ])('401 com a MESMA mensagem: %s (não revela quais CPFs existem)', async (_caso, encontrada) => {
       prisma.doadora.findUnique.mockResolvedValue(encontrada);
 
       await expect(service.primeiroAcesso(dados)).rejects.toThrow(new UnauthorizedException(MENSAGEM_PRIMEIRO_ACESSO_NAO_CONFERE));
-      expect(prisma.usuario.updateMany).not.toHaveBeenCalled();
+      expect(prisma.usuario.update).not.toHaveBeenCalled();
     });
 
-    it('409 quando o cadastro já tem senha (não sobrescreve)', async () => {
-      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe({ usuario: { senhaHash: 'hash-existente' } }));
+    it('401 se outro pedido usou o mesmo código no mesmo instante (o código só vale uma vez)', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(comCodigo());
+      prisma.doadora.updateMany.mockResolvedValue({ count: 0 });
 
-      await expect(service.primeiroAcesso(dados)).rejects.toThrow(ConflictException);
-      expect(prisma.usuario.updateMany).not.toHaveBeenCalled();
+      await expect(service.primeiroAcesso(dados)).rejects.toThrow(UnauthorizedException);
+      expect(prisma.usuario.update).not.toHaveBeenCalled();
     });
 
-    it('409 para conta criada pelo Google: CPF e nascimento não bastam para criar senha nela', async () => {
-      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe({ usuario: { senhaHash: null, googleSub: 'google-123' } }));
+    it('409 para conta criada pelo Google: ela entra pelo Google', async () => {
+      prisma.doadora.findUnique.mockResolvedValue(comCodigo({ usuario: { googleSub: 'google-123' } }));
 
       await expect(service.primeiroAcesso(dados)).rejects.toThrow(new ConflictException(MENSAGEM_CONTA_DO_GOOGLE));
-      expect(prisma.usuario.updateMany).not.toHaveBeenCalled();
-    });
-
-    it('409 se outro pedido criou a senha no mesmo instante (gravação condicional não altera nada)', async () => {
-      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe());
-      prisma.usuario.updateMany.mockResolvedValue({ count: 0 });
-
-      await expect(service.primeiroAcesso(dados)).rejects.toThrow(ConflictException);
-      expect(prisma.usuario.findUniqueOrThrow).not.toHaveBeenCalled();
+      expect(prisma.usuario.update).not.toHaveBeenCalled();
     });
 
     it('403 para cadastro inativo (arquivada não acessa o app)', async () => {
-      prisma.doadora.findUnique.mockResolvedValue(cadastradaPelaEquipe({ statusCadastro: 'arquivado' }));
+      prisma.doadora.findUnique.mockResolvedValue(comCodigo({ statusCadastro: 'arquivado' }));
 
       await expect(service.primeiroAcesso(dados)).rejects.toThrow(new ForbiddenException(MENSAGEM_CADASTRO_INATIVO));
-      expect(prisma.usuario.updateMany).not.toHaveBeenCalled();
+      expect(prisma.usuario.update).not.toHaveBeenCalled();
     });
   });
 

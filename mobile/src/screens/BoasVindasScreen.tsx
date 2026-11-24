@@ -8,9 +8,7 @@ import { cores } from '../theme';
 import { fontes } from '../tipografia';
 import { avisar } from '../dialogos';
 
-// Teleamamentação do HU-FURG (número do protótipo).
-const TELEFONE_EXIBIDO = '(53) 3233-8880';
-const TELEFONE_INTERNACIONAL = '555332338880';
+import { TELEFONE_EXIBIDO, TELEFONE_INTERNACIONAL } from '../contatoBlh';
 
 /** Boas-vindas, para quem está deslogado. */
 export function BoasVindasScreen({ navigation }: PropsTela<'BoasVindas'>) {

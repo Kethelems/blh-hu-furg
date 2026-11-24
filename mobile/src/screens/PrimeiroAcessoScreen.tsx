@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { Linking } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { LadoALado } from '../componentes/LadoALado';
 import { Mensagem } from '../componentes/Mensagem';
 import { Tela } from '../componentes/Tela';
-import { cpfValido, dataBrParaIso, dataNoFuturo, mascaraCpf, mascaraData, somenteDigitos } from '../formularios/conversores';
+import { MENSAGEM_PEDIR_CODIGO, TELEFONE_EXIBIDO, linkWhatsApp } from '../contatoBlh';
+import { avisar } from '../dialogos';
+import { cpfValido, mascaraCpf, somenteDigitos } from '../formularios/conversores';
 import { mensagemDeErro } from '../hooks';
 import { PropsTela } from '../navegacao';
 import { primeiroAcesso } from '../services/sessao';
@@ -12,38 +15,50 @@ import { useSessao } from '../sessao/SessaoContext';
 
 interface Erros {
   cpf?: string;
-  dataNascimento?: string;
+  codigo?: string;
   senha?: string;
   confirmacao?: string;
 }
 
-/** RF27: doadora cadastrada pela equipe cria a senha confirmando CPF e data de nascimento. */
+/**
+ * Criar ou redefinir a senha (RF27): primeiro acesso de quem foi cadastrada pela equipe e "Esqueci
+ * minha senha". A doadora informa o CPF e o código de acesso de uso único que a equipe gerou para
+ * ela (decisão da autora em 2026-11-24; antes era a data de nascimento, que outras pessoas sabem).
+ */
 export function PrimeiroAcessoScreen(_props: PropsTela<'PrimeiroAcesso'>) {
   const { entrou } = useSessao();
   const [cpf, setCpf] = useState('');
-  const [nascimento, setNascimento] = useState('');
+  const [codigo, setCodigo] = useState('');
   const [senha, setSenha] = useState('');
   const [confirmacao, setConfirmacao] = useState('');
   const [erros, setErros] = useState<Erros>({});
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
+  async function pedirCodigo() {
+    try {
+      await Linking.openURL(linkWhatsApp(MENSAGEM_PEDIR_CODIGO));
+    } catch {
+      avisar('Pedir código de acesso', `Não foi possível abrir o WhatsApp. Ligue ou mande mensagem para ${TELEFONE_EXIBIDO}.`);
+    }
+  }
+
   async function enviar() {
     if (enviando) return;
-    const iso = dataBrParaIso(nascimento);
+    const digitosCodigo = somenteDigitos(codigo);
     const encontrados: Erros = {};
     if (!cpfValido(cpf)) encontrados.cpf = 'Informe um CPF válido.';
-    if (!iso || dataNoFuturo(iso)) encontrados.dataNascimento = 'Informe a data no formato dd/mm/aaaa.';
+    if (digitosCodigo.length !== 6) encontrados.codigo = 'Informe o código de 6 números.';
     if (senha.length < 8) encontrados.senha = 'A senha deve ter pelo menos 8 caracteres.';
     else if (senha.length > 72) encontrados.senha = 'A senha deve ter no máximo 72 caracteres.';
     if (confirmacao !== senha) encontrados.confirmacao = 'As senhas não conferem.';
     setErros(encontrados);
-    if (Object.keys(encontrados).length > 0 || !iso) return;
+    if (Object.keys(encontrados).length > 0) return;
 
     setErroEnvio(null);
     setEnviando(true);
     try {
-      const usuario = await primeiroAcesso({ cpf: somenteDigitos(cpf), dataNascimento: iso, senha });
+      const usuario = await primeiroAcesso({ cpf: somenteDigitos(cpf), codigo: digitosCodigo, senha });
       entrou(usuario);
     } catch (e) {
       // A API já manda a mensagem certa para cada caso.
@@ -58,8 +73,9 @@ export function PrimeiroAcessoScreen(_props: PropsTela<'PrimeiroAcesso'>) {
     <Tela rodape={<Botao titulo="Criar senha e entrar" aoPressionar={enviar} carregando={enviando} />} avisoRodape={erroEnvio && <Mensagem texto={erroEnvio} />}>
       <Mensagem
         tipo="info"
-        texto="Se você já é cadastrada no BLH, pelo aplicativo ou por atendimento presencial, mas nunca criou uma senha, confirme os dados abaixo para criar seu acesso."
+        texto="Para criar sua senha pela primeira vez, ou uma nova se esqueceu a antiga, peça à equipe do BLH um código de acesso. Ele vale por 24 horas e só pode ser usado uma vez."
       />
+      <Botao titulo="Pedir código pelo WhatsApp" variante="secundario" aoPressionar={pedirCodigo} />
 
       <LadoALado>
         <Campo
@@ -75,16 +91,17 @@ export function PrimeiroAcessoScreen(_props: PropsTela<'PrimeiroAcesso'>) {
           placeholder="000.000.000-00"
         />
         <Campo
-          rotulo="Data de nascimento"
+          rotulo="Código de acesso"
           obrigatorio
-          value={nascimento}
+          value={codigo}
           onChangeText={(t) => {
-            setNascimento(mascaraData(t));
-            limparErro('dataNascimento');
+            setCodigo(somenteDigitos(t).slice(0, 6));
+            limparErro('codigo');
           }}
-          erro={erros.dataNascimento}
+          erro={erros.codigo}
           keyboardType="number-pad"
-          placeholder="dd/mm/aaaa"
+          placeholder="6 números"
+          maxLength={6}
         />
       </LadoALado>
       <Campo
