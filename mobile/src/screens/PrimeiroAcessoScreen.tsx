@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { Botao } from '../componentes/Botao';
 import { Campo } from '../componentes/Campo';
 import { LadoALado } from '../componentes/LadoALado';
@@ -75,7 +75,10 @@ export function PrimeiroAcessoScreen(_props: PropsTela<'PrimeiroAcesso'>) {
         tipo="info"
         texto="Para criar sua senha pela primeira vez, ou uma nova se esqueceu a antiga, peça à equipe do BLH um código de acesso. Ele vale por 24 horas e só pode ser usado uma vez."
       />
-      <Botao titulo="Pedir código pelo WhatsApp" variante="secundario" aoPressionar={pedirCodigo} />
+      {/* Espaço abaixo do botão: sem ele, o botão encosta no rótulo "CPF". */}
+      <View style={estilos.pedirCodigo}>
+        <Botao titulo="Pedir código pelo WhatsApp" variante="secundario" aoPressionar={pedirCodigo} />
+      </View>
 
       <LadoALado>
         <Campo
@@ -133,3 +136,7 @@ export function PrimeiroAcessoScreen(_props: PropsTela<'PrimeiroAcesso'>) {
     </Tela>
   );
 }
+
+const estilos = StyleSheet.create({
+  pedirCodigo: { marginBottom: 16 },
+});

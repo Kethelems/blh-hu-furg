@@ -28,8 +28,13 @@ const POR_PAGINA = 20;
 
 export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
   const { width: largura } = useWindowDimensions();
+  // "Nova mensagem" (Mensagens): escolhe a doadora e abre a conversa, em vez do cadastro. Abre em
+  // "Todas" porque a equipe pode escrever a qualquer doadora, não só às que estão em análise.
+  const paraMensagem = route.params?.paraMensagem === true;
   // Vindo do painel, abre na aba pedida.
-  const [aba, setAba] = useState<(typeof ABAS)[number]>(ABAS.find((a) => a.chave === route.params?.aba) ?? ABAS[0]);
+  const [aba, setAba] = useState<(typeof ABAS)[number]>(
+    ABAS.find((a) => a.chave === (paraMensagem ? 'todas' : route.params?.aba)) ?? ABAS[0],
+  );
   const [busca, setBusca] = useState('');
   const buscaAplicada = useComEspera(busca);
 
@@ -54,7 +59,10 @@ export function DoadorasScreen({ navigation, route }: PropsTela<'Doadoras'>) {
         cabecalho={tabela ? <CabecalhoTabela /> : undefined}
         vazio={buscaAplicada ? `Nenhuma doadora encontrada para "${buscaAplicada}".` : aba.vazio}
         renderItem={(item) => {
-          const abrir = () => navigation.navigate('DoadoraDetalhe', { doadoraId: item.id });
+          // replace: ao voltar da conversa, a equipe cai em Mensagens, não na lista de escolha.
+          const abrir = paraMensagem
+            ? () => navigation.replace('Conversa', { doadoraId: item.id, nome: item.nome })
+            : () => navigation.navigate('DoadoraDetalhe', { doadoraId: item.id });
           return tabela ? <LinhaTabela doadora={item} aoPressionar={abrir} /> : <ItemDoadora doadora={item} aoPressionar={abrir} />;
         }}
       />

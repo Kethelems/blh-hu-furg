@@ -24,13 +24,19 @@ export function MensagensScreen({ navigation }: PropsTela<'Mensagens'>) {
     <View style={estilos.tela}>
       <TopoLista>
         <View style={estilos.acoes}>
-          <Botao titulo="Aviso para um grupo" variante="secundario" aoPressionar={() => navigation.navigate('AvisoGrupo')} />
+          {/* Começar uma conversa sem esperar a doadora escrever primeiro. */}
+          <View style={estilos.acao}>
+            <Botao titulo="Nova mensagem" aoPressionar={() => navigation.navigate('Doadoras', { paraMensagem: true })} />
+          </View>
+          <View style={estilos.acao}>
+            <Botao titulo="Aviso para um grupo" variante="secundario" aoPressionar={() => navigation.navigate('AvisoGrupo')} />
+          </View>
         </View>
       </TopoLista>
       <ListaPaginada
         lista={lista}
         contagem={(n) => `${n} ${n === 1 ? 'conversa' : 'conversas'}`}
-        vazio="Nenhuma conversa ainda. Para escrever a uma doadora, abra o cadastro dela e toque em Mensagens."
+        vazio="Nenhuma conversa ainda. Para escrever a uma doadora, toque em Nova mensagem."
         renderItem={(c) => <LinhaConversa conversa={c} aoPressionar={() => navigation.navigate('Conversa', { doadoraId: c.doadoraId, nome: c.nome })} />}
       />
     </View>
@@ -77,7 +83,8 @@ function LinhaConversa({ conversa, aoPressionar }: { conversa: Conversa; aoPress
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.creme },
-  acoes: { alignSelf: 'flex-start', minWidth: 220 },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  acao: { minWidth: 200 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: cores.cartao, borderRadius: raio.pequeno, borderWidth: 1, borderColor: cores.borda, padding: 14, marginBottom: 8 },
   linhaNaoLida: { backgroundColor: cores.branco, borderColor: cores.rosaMedio },
   linhaDestacada: { backgroundColor: cores.cremeEscuro },

@@ -202,7 +202,7 @@ function Navegacao({ avisoInicial }: { avisoInicial?: string }) {
             {/* Telas da equipe: para a doadora, nem existem. */}
             {usuario.perfil === 'equipe' && (
               <>
-                <Pilha.Screen name="Doadoras" component={DoadorasScreen} options={{ title: 'Doadoras' }} />
+                <Pilha.Screen name="Doadoras" component={DoadorasScreen} options={({ route }) => ({ title: route.params?.paraMensagem ? 'Nova mensagem' : 'Doadoras' })} />
                 <Pilha.Screen name="DoadoraDetalhe" component={DoadoraDetalheScreen} options={{ title: 'Cadastro da doadora' }} />
                 <Pilha.Screen name="CadastrarDoadora" component={CadastrarDoadoraScreen} options={{ title: 'Cadastrar doadora' }} />
                 <Pilha.Screen name="Coletas" component={ColetasScreen} options={({ route }) => ({ title: route.params?.doadoraId ? 'Coletas da doadora' : 'Agenda de coletas' })} />

@@ -39,8 +39,8 @@ export type Rotas = {
   Orientacao: { id: string };
   Meta: undefined;
   // Só equipe
-  /** aba: em qual aba abrir. */
-  Doadoras: { aba?: 'analise' | 'kit' } | undefined;
+  /** aba: em qual aba abrir. paraMensagem: escolher a doadora para começar uma conversa (Nova mensagem). */
+  Doadoras: { aba?: 'analise' | 'kit'; paraMensagem?: boolean } | undefined;
   DoadoraDetalhe: { doadoraId: number };
   CadastrarDoadora: undefined;
   /** Com doadoraId, só as coletas dessa doadora. */
