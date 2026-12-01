@@ -18,12 +18,6 @@ Thumbs.db
 .idea/
 *.log
 
-# Ferramentas de apoio ao desenvolvimento (fora do escopo do repositório)
-.claude/
-CLAUDE.md
-docs/prompts-por-modulo.md
-*.bat
-
 # Arquivos de referência de grande porte (entregues à banca por outro meio)
 docs/*.pdf
 docs/blh-prototipo-v3.html
