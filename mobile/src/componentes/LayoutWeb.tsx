@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ComponentProps, ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useSessao, useUsuarioOpcional } from '../sessao/SessaoContext';
 import { cores, raio } from '../theme';
 import { fontes, rotuloMaiusculo } from '../tipografia';
@@ -70,7 +70,7 @@ export function BarraLateral({ telaAtual, irPara }: { telaAtual: string | undefi
   const ativa = secaoDaTela(telaAtual);
 
   return (
-    <View style={estilos.barra} role="navigation">
+    <ScrollView style={estilos.barra} contentContainerStyle={estilos.barraConteudo} role="navigation">
       <View style={estilos.marca}>
         <Text style={estilos.marcaSobre}>HU-FURG · Rio Grande</Text>
         <Text style={estilos.marcaNome}>Banco de Leite</Text>
@@ -107,17 +107,21 @@ export function BarraLateral({ telaAtual, irPara }: { telaAtual: string | undefi
         <Ionicons name="log-out-outline" size={19} color={cores.tinta} />
         <Text style={estilos.textoItem}>Sair da conta</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const estilos = StyleSheet.create({
-  barra: { width: 248, backgroundColor: cores.branco, borderRightWidth: 1, borderRightColor: cores.borda, paddingVertical: 24, paddingHorizontal: 14, justifyContent: 'space-between' },
+  // ScrollView: em tela baixa a barra rola, em vez de o "Sair da conta" ficar por cima dos últimos itens.
+  barra: { width: 248, flexGrow: 0, backgroundColor: cores.branco, borderRightWidth: 1, borderRightColor: cores.borda },
+  // flexGrow: 1 no conteúdo mantém o "Sair" no fim da barra quando sobra espaço.
+  barraConteudo: { flexGrow: 1, paddingVertical: 24, paddingHorizontal: 14, justifyContent: 'space-between' },
   marca: { paddingHorizontal: 12, paddingBottom: 20, marginBottom: 12, borderBottomWidth: 1, borderBottomColor: cores.borda },
   marcaSobre: { ...rotuloMaiusculo, fontSize: 11 },
   marcaNome: { fontFamily: fontes.titulo, fontSize: 22, color: cores.tinta, marginTop: 4 },
   marcaEquipe: { fontFamily: fontes.texto, fontSize: 13, color: cores.tintaSuave, marginTop: 2 },
-  itens: { flex: 1, gap: 4 },
+  // flexGrow (e não flex: 1): a lista cresce para empurrar o "Sair" para baixo, mas nunca fica menor que o conteúdo.
+  itens: { flexGrow: 1, gap: 4 },
   grupo: { ...rotuloMaiusculo, fontSize: 11, paddingHorizontal: 12, marginTop: 16, marginBottom: 4 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 12, borderRadius: raio.pequeno },
   itemAtivo: { backgroundColor: cores.rosaForte },
